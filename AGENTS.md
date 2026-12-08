@@ -4,16 +4,17 @@ This file provides guidance to AI coding agents (Codex, Claude Code…) when wor
 
 ## Project
 
-Lanista is a gladiator-management game written in Rust (solo developer, Steam target, Windows + Linux/Steam Deck). Phases 0 to 6 bis are done (tags `phase-0` to `phase-4`, later tags pending); phase 5 bis (combat accuracy, stuns, body parts and cuts, lasting effects, staff market, club wealth) is still growing, and phase 7 (learning AI) has begun. Each finished phase's milestone is a test: phase 4 `a_whole_season_is_played_saved_and_reloaded`, phase 6 `three_fights_are_watched_together_one_of_them_a_melee_of_twenty`, phase 6 bis `three_seasons_where_a_club_becomes_a_rival_one_closes_and_one_is_founded` (all in `club_screen.rs`), phase 5 `three_seasons_live_without_the_player` (`state.rs`).
+Lanista is a gladiator-management game written in Rust (solo developer, Steam target, Windows + Linux/Steam Deck). What is done, in progress and next: the « En cours / prochaine étape » section at the top of the roadmap README. Each finished phase's milestone is a test: phase 4 `a_whole_season_is_played_saved_and_reloaded`, phase 6 `three_fights_are_watched_together_one_of_them_a_melee_of_twenty`, phase 6 bis `three_seasons_where_a_club_becomes_a_rival_one_closes_and_one_is_founded` (all in `club_screen.rs`), phase 5 `three_seasons_live_without_the_player` (`state.rs`).
 
 ## Docs
 
 All in French. Read only the parts the task needs:
 
-- [docs/feuille_de_route/README.md](docs/feuille_de_route/README.md): the technical roadmap: stack, architecture, determinism rules, the list of phases and their milestones.
+- [docs/feuille_de_route/README.md](docs/feuille_de_route/README.md): the technical roadmap: current state, stack, crates and their dependency rules, determinism rules, the list of phases and their milestones.
 - `docs/feuille_de_route/phase-<n>.md` (`phase-5-bis.md`, `phase-6-bis.md`): what each phase holds and how it was built, the place to look for how an existing feature works.
 - [docs/Gladiator_Manager_Plan_de_conception.md](docs/Gladiator_Manager_Plan_de_conception.md): gameplay rules (fighters, combat formulas, economy, colosseums, competitions).
 - [docs/Formats_graphiques.md](docs/Formats_graphiques.md): sprite, arena and sound formats, Aseprite export settings.
+- [docs/feuille_de_route/phase-7.md](docs/feuille_de_route/phase-7.md): also how to set up Python and train the learned AI (`lanista_py`, `python/`).
 - `crates/<crate>/AGENTS.md`: that crate's conventions and pitfalls.
 
 ## Source of truth
@@ -46,26 +47,13 @@ cargo llvm-cov --workspace --lcov --output-path lcov.info  # coverage for SonarQ
 
 On Linux, linking `lanista` needs the ALSA headers (`libasound2-dev`) for macroquad's audio.
 
-Python module `lanista_py` (PyO3, cdylib, no Rust tests): create `python/.venv` once (`py -m venv python/.venv`, then `pip install maturin gymnasium stable-baselines3 onnx tensorboard` inside it), activate it, then `maturin develop -m crates/lanista_py/Cargo.toml` and `python python/lanista_env.py` (checks the Gymnasium environment and plays duels in parallel); `python python/train.py <class> duel` trains a class (then `melee`), `--steps 4096 --envs 2 --check 20` as a quick check, and `python python/export.py --version N` exports the models.
-
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs all of the above; clippy and tests run on both Windows and Linux so determinism breaks show up. Each push to `main` also runs the SonarQube Cloud analysis with coverage (`sonar` job, `sonar-project.properties`, `SONAR_TOKEN` repository secret; automatic analysis is off in SonarQube Cloud). Any clippy warning fails CI, and the `pedantic` group is on for the whole workspace (`[workspace.lints.clippy]` in the root `Cargo.toml`; each crate has `[lints] workspace = true`, which a new crate must add too). Fix a lint rather than silencing it, or use a local `#[expect(clippy::…, reason = "…")]`. Package metadata (edition, authors, repository, `license-file`, `publish = false`) lives in `[workspace.package]` and each crate inherits it with `<field>.workspace = true`; a new crate must do the same. `publish = false` is what lets `deny.toml` skip license checks for workspace crates. The code is proprietary (all rights reserved, see `LICENSE`).
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs all of the above; clippy and tests run on both Windows and Linux so determinism breaks show up, and each push to `main` runs the SonarQube Cloud analysis (`sonar` job). Any clippy warning fails CI, and the `pedantic` group is on for the whole workspace (`[workspace.lints.clippy]` in the root `Cargo.toml`; each crate has `[lints] workspace = true`, which a new crate must add too). Fix a lint rather than silencing it, or use a local `#[expect(clippy::…, reason = "…")]`. Package metadata (edition, authors, repository, `license`, `publish = false`) lives in `[workspace.package]` and each crate inherits it with `<field>.workspace = true`; a new crate must do the same. The code is `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`); `assets/` is all rights reserved except third-party files (`assets/LICENSE`).
 
 `[profile.dev.package."*"] opt-level = 2` in the root `Cargo.toml` is deliberate: simulations are too slow with unoptimized dependencies in debug.
 
-## Crate naming vs. the roadmap
+## Crates
 
-The roadmap uses placeholder names; the actual crates are:
-
-| Roadmap name | Crate | Role |
-| --- | --- | --- |
-| `gladiator_core` | `lanista_core` | Pure game logic (combat, AI, fighters, world, economy, save) |
-| `moteur` | `reesch` | Generic engine (macroquad + egui: loop, sprites, input, audio, screens) |
-| `gladiator` | `lanista` | Game binary; wires core + engine |
-| `gladiator_py` | `lanista_py` | PyO3 module for RL training (the `Environment` class) |
-| `gladiator_ia_onnx` | `lanista_ia_onnx` | ONNX inference with `tract`, for tests only; the game plays the learned AI in `lanista_core::learned` |
-| `tools` | `tools` | Command-line binaries (`simulate`, `batch`, `career`, `calibrate`, `compare`, `temperaments`, `world_map`) |
-
-The workspace picks up any `crates/*` automatically.
+`lanista_core` (pure game logic), `reesch` (generic engine, macroquad + egui), `lanista` (the game binary), `lanista_py` (PyO3 module for RL training), `lanista_ia_onnx` (ONNX inference with `tract`, tests only: the game plays the learned AI in `lanista_core::learned`), `tools` (command-line binaries). The workspace picks up any `crates/*` automatically.
 
 ## Architecture rules (enforced by crate dependencies)
 
@@ -102,8 +90,8 @@ Tests: `proptest` for invariants (HP never above max, a combat always ends), `in
 
 - Never commit: the developer reviews and commits every change. After changing files, end the reply with a proposed commit message in a code block.
 - Commit messages: lowercase type, a space before the colon, short summary: `feat : …`, `fix : …`, `chore : …`, `docs : …`, `test : …`.
-- Never tag, push or publish without an explicit request.
+- Never tag, push or publish without an explicit request. A tag marks a numbered phase's milestone (`phase-0`, `phase-1`…); « bis » phases get none.
 - `Cargo.lock` is committed (binary project).
 - `.githooks/pre-commit` rejects unformatted code; enable once per clone with `git config core.hooksPath .githooks`.
 - Git LFS tracks `*.png`, `*.ogg`, `*.wav`, `*.aseprite`, `*.ttf`, `*.otf`; line endings normalized to LF.
-- Git convention: `main` always working, commit directly to `main` until the Steam release, then one branch per feature, a tag per phase (`phase-0`, `phase-1`…).
+- One branch per feature, merged into `main` by pull request; `main` is protected (pull request required, CI green) and always working.

@@ -2,6 +2,17 @@
 
 Version du 11 octobre 2026. Ce document remplace la partie technique du plan de conception du 27 septembre 2026 (architecture Godot, outils, feuille de route). Les règles du jeu (combattants, combat, économie, colisées, compétitions) restent décrites dans le plan de conception, qui demeure la référence pour le gameplay.
 
+## En cours / prochaine étape
+
+À jour au 8 décembre 2026.
+
+- **Terminées** : phases 0 à 6 bis. Tags `phase-0` à `phase-6` ; les phases « bis » n'ont pas de tag, un tag ne marque que le jalon d'une phase numérotée.
+- **En cours** :
+  - [phase 7 bis](phase-7-bis.md), le ludus : étapes 1 (plan et bâtiments en données) et 3 (l'écran) faites ;
+  - [phase 7](phase-7.md), l'IA apprenante : environnement, entraînement et inférence faits, les modèles de `assets/ai/` ne sont que des remplaçants en attendant le vrai entraînement ;
+  - [phase 5 bis](phase-5-bis.md) s'enrichit encore au fil des besoins.
+- **Prochaine étape** : l'étape 2 de la phase 7 bis, les effets des bâtiments.
+
 ## Changement de cap
 
 | Avant | Maintenant |
@@ -56,7 +67,7 @@ Un seul dépôt Git, organisé en **workspace Cargo** avec plusieurs crates. Le 
 
 ### Ce qu'apporte le workspace
 
-- La séparation reste stricte : `moteur` ne connaît pas `gladiator_core`, et `gladiator_core` ne connaît pas `moteur`. Toute dépendance interdite provoque une erreur de compilation.
+- La séparation reste stricte : `reesch` ne connaît pas `lanista_core`, et `lanista_core` ne connaît pas `reesch`. Toute dépendance interdite provoque une erreur de compilation.
 - Un seul `cargo build`, un seul `cargo test`, un seul historique.
 - Extraire le moteur plus tard reste simple.
 
@@ -70,10 +81,10 @@ Quand le moteur sera stable et réutilisé pour un autre projet :
 
 ```toml
 # Aujourd'hui (workspace)
-moteur = { path = "../moteur" }
+reesch = { path = "../reesch" }
 
 # Plus tard (dépôt séparé)
-moteur = { git = "https://github.com/<toi>/moteur", tag = "v0.2.0" }
+reesch = { git = "https://github.com/<toi>/reesch", tag = "v0.2.0" }
 ```
 
 Pas de fork, pas de sous-module Git : Cargo sait récupérer une dépendance depuis un dépôt et une version précise.
@@ -81,17 +92,18 @@ Pas de fork, pas de sous-module Git : Cargo sait récupérer une dépendance dep
 ## Architecture du workspace
 
 ```
-gladiator-manager/
+lanista/
 ├── Cargo.toml              # workspace, profils de compilation
 ├── Cargo.lock
 ├── crates/
-│   ├── moteur/             # générique : boucle, sprites, animations, input, audio,
+│   ├── reesch/             # générique : boucle, sprites, animations, input, audio,
 │   │                       # ressources, caméra, render targets, egui, pile d'écrans
-│   ├── gladiator_core/     # logique pure : combat, IA scriptée, combattants, monde,
-│   │                       # économie, classements, rivaux, sauvegarde
-│   ├── gladiator_ia_onnx/  # inférence ONNX derrière le trait CombatAi
-│   ├── gladiator/          # l'exécutable du jeu : écrans, rendu des combats, Steam
-│   ├── gladiator_py/       # module Python (PyO3) pour l'entraînement
+│   ├── lanista_core/       # logique pure : combat, IA scriptée et apprise, combattants,
+│   │                       # monde, économie, classements, rivaux, sauvegarde
+│   ├── lanista_ia_onnx/    # inférence ONNX (tract), pour les tests seulement : le jeu
+│   │                       # joue l'IA apprise dans lanista_core::learned
+│   ├── lanista/            # l'exécutable du jeu : écrans, rendu des combats, Steam
+│   ├── lanista_py/         # module Python (PyO3) pour l'entraînement
 │   └── tools/              # binaires en ligne de commande
 ├── python/                 # environnement Gymnasium, entraînement, export ONNX
 ├── data/                   # classes, sorts, arènes, noms (RON)
@@ -103,30 +115,29 @@ gladiator-manager/
 
 ```mermaid
 flowchart TD
-  CORE[gladiator_core<br/>logique pure]
-  MOTEUR[moteur<br/>rendu, input, UI]
-  ONNX[gladiator_ia_onnx<br/>inférence]
-  JEU[gladiator<br/>exécutable]
-  PY[gladiator_py<br/>module Python]
+  CORE[lanista_core<br/>logique pure]
+  MOTEUR[reesch<br/>rendu, input, UI]
+  ONNX[lanista_ia_onnx<br/>inférence]
+  JEU[lanista<br/>exécutable]
+  PY[lanista_py<br/>module Python]
   OUT[tools<br/>CLI]
   ONNX --> CORE
   JEU --> CORE
   JEU --> MOTEUR
-  JEU --> ONNX
   PY --> CORE
   OUT --> CORE
 ```
 
 | Crate | Peut dépendre de | Ne doit jamais dépendre de |
 | --- | --- | --- |
-| `gladiator_core` | serde, rand, libm | macroquad, egui, tract, pyo3 |
-| `moteur` | macroquad, egui | `gladiator_core` (il reste générique) |
-| `gladiator_ia_onnx` | `gladiator_core`, tract | macroquad |
-| `gladiator` | tout | — |
-| `gladiator_py` | `gladiator_core`, pyo3 | macroquad, egui |
-| `tools` | `gladiator_core`, rayon | macroquad |
+| `lanista_core` | serde, rand, libm | macroquad, egui, tract, pyo3 |
+| `reesch` | macroquad, egui | `lanista_core` (il reste générique) |
+| `lanista_ia_onnx` | `lanista_core`, tract | macroquad |
+| `lanista` | tout | — |
+| `lanista_py` | `lanista_core`, pyo3 | macroquad, egui |
+| `tools` | `lanista_core`, rayon | macroquad |
 
-### Modules de `gladiator_core`
+### Modules de `lanista_core`
 
 | Module | Responsabilité |
 | --- | --- |
@@ -165,7 +176,7 @@ flowchart TD
 
 | Piège | Pourquoi | Parade |
 | --- | --- | --- |
-| `HashMap` / `HashSet` | Ordre de parcours aléatoire à chaque lancement | `BTreeMap`, `Vec` triés, ou un hasher fixe ; une règle clippy `disallowed_types` pour l'interdire dans `gladiator_core` |
+| `HashMap` / `HashSet` | Ordre de parcours aléatoire à chaque lancement | `BTreeMap`, `Vec` triés, ou un hasher fixe ; une règle clippy `disallowed_types` pour l'interdire dans `lanista_core` |
 | `f32::sin`, `sqrt`, etc. | Peuvent différer entre Windows et Linux | Passer par `libm` partout dans la logique |
 | `thread_rng()` | Hasard non reproductible | Un seul `ChaCha8Rng` par combat, créé depuis la graine |
 | Temps réel (`Instant::now`) | Dépend de la machine | La logique ne connaît que des ticks |
@@ -185,7 +196,7 @@ Le développement se fait en onze phases (0 à 10), plus les phases 5 bis, 6 bis
 | --- | --- | --- |
 | 0. Préparation | Outils, workspace, Git, trois prototypes techniques | Une fenêtre avec un sprite et un bouton egui ; Python importe le module Rust |
 | 1. Combat de base | Moteur de combat en duel, sans affichage | La même graine redonne le même combat ; 10 000 duels simulés en ligne de commande |
-| 2. Socle du moteur | Crate `moteur` : boucle, sprites, animations, UI, écrans | Le duel de la phase 1 s'affiche en sprites animés avec contrôles de vitesse |
+| 2. Socle du moteur | Crate `reesch` : boucle, sprites, animations, UI, écrans | Le duel de la phase 1 s'affiche en sprites animés avec contrôles de vitesse |
 | 3. Le combattant complet | Forme, blessures, maladies, personnalité, mort, progression | Un combattant enchaîne 10 semaines avec des effets visibles |
 | 4. Management | Calendrier, économie, écrans principaux, sauvegarde | Une saison entière jouable avec un seul club |
 | 5. Le monde | Colisées, Elo, rivaux, marché, personnel, modèle statistique | Plusieurs saisons où les classements vivent sans le joueur |
@@ -246,9 +257,5 @@ Chaque phase a son fichier : ce qu'elle contient, comment elle est faite, son ja
 - [x] Cadence de la logique et fréquence de décision de l'IA : 30 ticks par seconde, 5 décisions par seconde, retenus en phase 1 (à revoir si l'équilibrage l'exige).
 - [ ] Production des graphismes et des sons (sprites, arènes, effets, interface, musique), à décider avant la phase 9 : dessinés soi-même dans Aseprite, repris de bibliothèques libres (Kenney.nl en CC0, OpenGameArt en vérifiant la licence de chaque fichier), ou commandés à un artiste et un compositeur (budget, droits cédés par contrat). Le choix dépend aussi de la licence retenue pour les graphismes et les sons (point suivant). Inventaire de ce qui est provisoire : [phase 9](phase-9.md).
 - [ ] Extraction du moteur dans son propre dépôt : à reconsidérer après la publication, pas avant.
-- [ ] Ouverture du code : le jeu sera gratuit, sans microtransactions, et son code open-source sur GitHub. Le dépôt dit encore le contraire (`LICENSE` « all rights reserved », « proprietary » dans AGENTS.md). Reste à décider et à faire :
-  - la licence du code : MIT/Apache-2.0 (réutilisable partout, même dans un jeu fermé) ou GPL-3.0 (les versions modifiées restent ouvertes) ;
-  - une licence à part pour les graphismes et les sons (par exemple CC BY-NC, ou tous droits réservés) ;
-  - mettre le dépôt d'accord : `LICENSE`, AGENTS.md, `license-file` dans `[workspace.package]`, et `deny.toml`, qui ne vérifie pas aujourd'hui la licence des crates du workspace grâce à `publish = false` (vérifier que les licences des dépendances sont compatibles, surtout avec une GPL) ;
-  - la langue des documents de conception, en français pour l'instant ;
-  - accueillir les contributeurs : README qui présente le jeu, CONTRIBUTING (règles de déterminisme, outils), modèles d'issues, et un AGENTS.md plus court qui renvoie le détail des phases ici.
+- [x] Licence : le jeu sera gratuit, sans microtransactions, et son code open-source sur GitHub. Tranché le 8 décembre 2026 : le code sous MIT ou Apache-2.0 au choix (`LICENSE-MIT`, `LICENSE-APACHE`, `license` dans `[workspace.package]`, que `deny.toml` vérifie maintenant pour les crates du workspace), tout `assets/` (graphismes, sons, textes, modèles) tous droits réservés (`assets/LICENSE`), sauf les fichiers repris d'ailleurs, qui gardent leur licence (les polices, sous OFL ; crédits prévus en [phase 9](phase-9.md)).
+- [ ] Ouverture aux contributeurs : la langue des documents de conception (en français pour l'instant), un CONTRIBUTING (règles de déterminisme, outils) et des modèles d'issues.

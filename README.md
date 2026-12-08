@@ -28,4 +28,4 @@ cargo test
 
 ## License
 
-All rights reserved; see [LICENSE](LICENSE).
+The code is licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option. The game's assets (graphics, sounds, texts, AI models) are all rights reserved, except files taken from elsewhere, which keep their own license; see [assets/LICENSE](assets/LICENSE).
