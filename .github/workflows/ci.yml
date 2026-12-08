@@ -10,9 +10,11 @@ permissions:
   contents: read
 
 jobs:
-  # Platform-independent checks: run once.
   lint:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
@@ -22,12 +24,13 @@ jobs:
       - uses: taiki-e/install-action@1e29709c0ec63babbe8f266397a465f29a825f91 # v2
         with:
           tool: cargo-machete,cargo-deny
-      # Dependencies declared in a Cargo.toml but never used.
       - run: cargo machete
-      # Vulnerabilities, licenses and sources of dependencies (deny.toml).
       - run: cargo deny check
+      - if: failure() && github.base_ref == 'develop'
+        run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
 
-  # The training scripts: lint and format (python/ruff.toml).
   python:
     runs-on: ubuntu-latest
     steps:
@@ -38,37 +41,31 @@ jobs:
           src: python
       - run: ruff format --check python
 
-  # Windows and Linux: the same seed must replay the same combat on both.
   test:
     strategy:
-      fail-fast: false
+      fail-fast: ${{ github.base_ref == 'develop' }}
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The theme embeds its fonts, kept in LFS.
           lfs: true
       - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
         with:
           components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      # macroquad audio (quad-snd) links against ALSA on Linux.
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
 
-  # SonarQube Cloud analysis of main, with test coverage (sonar-project.properties).
-  # Needs the SONAR_TOKEN repository secret; automatic analysis must be off in SonarQube Cloud.
   sonar:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Full history, so SonarQube Cloud can tell new code from old.
           fetch-depth: 0
           lfs: true
       - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
