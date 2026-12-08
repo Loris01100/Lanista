@@ -12,9 +12,6 @@ permissions:
 jobs:
   lint:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
@@ -26,8 +23,16 @@ jobs:
           tool: cargo-machete,cargo-deny
       - run: cargo machete
       - run: cargo deny check
-      - if: failure() && github.base_ref == 'develop'
-        run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
+
+  # Into develop, a lint failure cancels the tests; a separate job, so lint itself shows as failed.
+  cancel-on-lint-failure:
+    needs: lint
+    if: failure() && github.base_ref == 'develop'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
         env:
           GH_TOKEN: ${{ github.token }}
 
