@@ -5,6 +5,8 @@ use crate::calendar::SeasonPhase;
 use crate::design_data::DesignData;
 use crate::economy::{Flow, Transaction, Wealth};
 use crate::fighter::career::Status;
+use crate::ludus::Ludus;
+use crate::relations::Club;
 use crate::rivals::{self, RivalId};
 use crate::staff::{self, Staff, StaffMove, StaffNews};
 
@@ -99,6 +101,59 @@ pub(super) fn rival_staff(state: &mut GameState, data: &DesignData) {
         rival.money -= i64::from(salaries) * shares;
     }
     staff::age_market(market);
+}
+
+/// The families, by index, whose specialty title `ludus` holds.
+pub(super) fn held_titles(ludus: &Ludus, data: &DesignData) -> Vec<usize> {
+    let held: Vec<&String> = ludus.titles(&data.ludus).map(|f| &f.key).collect();
+    (0..data.ludus.families.len())
+        .filter(|&i| held.contains(&&data.ludus.families[i].key))
+        .collect()
+}
+
+/// Tells the world of each title in `now` that `club` did not hold `before`.
+pub(super) fn tell_titles(state: &mut GameState, club: Club, before: &[usize], now: &[usize]) {
+    for &family in now.iter().filter(|f| !before.contains(f)) {
+        state.news.push(News {
+            week: state.week,
+            what: WorldNews::Specialty(club, family),
+        });
+    }
+}
+
+/// Each open rival club's ludus this week: one move toward its wealth's plan
+/// (`Ludus::rival_move`), keeping its `Rival::building_reserve` and only if it would not
+/// change its staff's moves (the staff first), then the upkeep of its buildings, even
+/// into debt, and a week of work; the titles it wins are news.
+pub(super) fn rival_ludus(state: &mut GameState, data: &DesignData) {
+    for club in 0..state.rivals.len() {
+        let market = &state.staff_market;
+        let rival = &mut state.rivals[club];
+        if !rival.is_open() {
+            continue;
+        }
+        let before = held_titles(&rival.ludus, data);
+        let reserve = rival.building_reserve(data);
+        let shares = i64::from(data.economy.staff.salary_shares(rival.active()));
+        let rules = (rival.rules(data), rivals::staff_posts(rival.wealth));
+        let staff_with =
+            |money: i64| rivals::staff_moves(&rival.staff, money / shares, rules, market);
+        let wanted = rival
+            .ludus
+            .rival_move(rival.wealth, (rival.money, reserve), &data.ludus)
+            .and_then(|m| Some((m, rival.ludus.cost(m, &data.ludus)?)))
+            .filter(|&(_, cost)| {
+                staff_with(rival.money - i64::from(cost)) == staff_with(rival.money)
+            });
+        if let Some((m, cost)) = wanted {
+            rival.ludus.make(m, rival.money, &data.ludus);
+            rival.money -= i64::from(cost);
+        }
+        let (upkeep, _) = rival.ludus.week(&data.ludus);
+        rival.money -= i64::from(upkeep);
+        let now = held_titles(&rival.ludus, data);
+        tell_titles(state, Club::Rival(club), &before, &now);
+    }
 }
 
 /// The changes of staff `moves` made before the week, the first for each post, each

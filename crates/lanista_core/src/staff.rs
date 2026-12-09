@@ -12,7 +12,7 @@ use crate::fighter::care::CareRules;
 use crate::fighter::illness::ByLevel;
 use crate::fighter::injury::BySeverity;
 use crate::fighter::{percent_of, pick};
-use crate::ludus::LudusEffects;
+use crate::ludus::{Ludus, LudusEffects, LudusRules};
 
 /// The staff levels, from `data/economy.ron`; each list starts at level 1. A candidate's
 /// stats and salary are drawn around those of its level.
@@ -500,6 +500,22 @@ impl Staff {
             medicine: self.doctor().map(|d| d.medicine).unwrap_or_default(),
             ludus: LudusEffects::default(),
         }
+    }
+
+    /// `effects` with what the club's `ludus` adds: training to the trainer's chances of
+    /// progress, healing to the doctor's care only with a doctor, the title's after-effects
+    /// spared with or without one; the rest in `StaffEffects::ludus`.
+    #[must_use]
+    pub fn with_ludus(&self, ludus: &Ludus, rules: &LudusRules) -> StaffEffects {
+        let mut effects = self.effects();
+        let ludus = ludus.effects(rules);
+        effects.coaching.progress_percent += ludus.training;
+        if self.doctor().is_some() {
+            effects.medicine.care_weeks_off_percent += ludus.healing;
+        }
+        effects.medicine.after_effect_spared_percent += ludus.after_effects_spared;
+        effects.ludus = ludus;
+        effects
     }
 
     /// The price of a training session: the trainer's, `without` a trainer.

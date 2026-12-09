@@ -61,8 +61,8 @@ use crate::texts::{
     ludus_move_text, market_news_text, money_line, move_text, named_club, origin_place,
     potential_text, priced, range_texts, result_text, rival_fighter_name, school_name,
     staff_move_text, staff_news_text, stage_name, stat_names, temperament_name, temperament_text,
-    title_article, title_changed, trait_memory, trait_name, trait_text, wealth_name, wealth_text,
-    week_lines, world_article, year_text,
+    title_article, title_changed, titles_text, trait_memory, trait_name, trait_text, wealth_name,
+    wealth_text, week_lines, world_article, year_text,
 };
 use crate::theme::{self, Icon};
 use crate::title_screen::{Slot, read_slots, slot_text};
@@ -485,6 +485,9 @@ impl ClubScreen {
         // club and its main actions, then where to go.
         ui.horizontal_wrapped(|ui| {
             ui.strong(named_club(&self.state.name));
+            if let Some(titles) = titles_text(&self.state.ludus, &self.data) {
+                ui.label(egui::RichText::new(titles).color(theme::BRONZE));
+            }
             ui.separator();
             ui.strong(tr!(
                 "top-date",
@@ -2358,7 +2361,7 @@ fn opponent(
     if others > 0 {
         ui.label(egui::RichText::new(tr!("plan-likely-others", others = others)).weak());
     }
-    let scouting = state.scouting();
+    let scouting = state.scouting(data);
     egui::Grid::new("likely opponent").show(ui, |ui| {
         for (stat, seen) in stat_names()
             .into_iter()
@@ -3434,7 +3437,7 @@ mod tests {
         assert_eq!(screen.decisions.staff, []);
         // The recruiter sees the observed fighter's potential, personality and ease.
         let state = &screen.state;
-        let scouting = state.scouting();
+        let scouting = state.scouting(&screen.data);
         let observed = state.rival_fighter(id).unwrap();
         assert_eq!(observed.observed_weeks, 1);
         assert_ne!(potential_text(observed, &scouting), "?");

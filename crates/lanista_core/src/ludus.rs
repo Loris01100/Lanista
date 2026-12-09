@@ -4,7 +4,10 @@
 //! [`LudusMove`]s, then pays the upkeep of the buildings standing and moves the
 //! constructions on ([`Ludus::week`]).
 
+use crate::economy::Wealth;
 use crate::fighter::percent_of;
+use crate::relations::TieRules;
+use crate::staff::Scouting;
 use serde::{Deserialize, Serialize};
 
 /// The ludus's rules, from `data/ludus.ron`.
@@ -26,6 +29,29 @@ pub struct LudusRules {
     pub families: Vec<Family>,
     /// `Site::building` is an index here.
     pub buildings: Vec<BuildingData>,
+    /// What the rival clubs build, by wealth (`Ludus::rival_move`).
+    pub rival_plans: RivalPlans,
+}
+
+/// The ludus a rival club builds toward, by its wealth: building keys in the order it
+/// builds them, a key twice for a second copy.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RivalPlans {
+    pub poor: Vec<String>,
+    pub modest: Vec<String>,
+    pub rich: Vec<String>,
+}
+
+impl RivalPlans {
+    #[must_use]
+    pub fn get(&self, wealth: Wealth) -> &[String] {
+        match wealth {
+            Wealth::Poor => &self.poor,
+            Wealth::Modest => &self.modest,
+            Wealth::Rich => &self.rich,
+        }
+    }
 }
 
 impl LudusRules {
@@ -44,6 +70,24 @@ pub struct Family {
     pub key: String,
     /// Names the club's title in the language files (`specialty-<key>`).
     pub specialty: String,
+    /// What the title does.
+    pub title: Title,
+}
+
+/// What a specialty title does to the world around the club.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum Title {
+    /// Fighters up to `LudusRules::youth_age` sign for this percent less, and the
+    /// recruiter's range of potential is this percent narrower.
+    Renowned {
+        young_wage_off: u32,
+        potential_range_off: u32,
+    },
+    /// Percentage points added to the chance an injury leaves no after-effect, with or
+    /// without a doctor.
+    Doctors { spared: u32 },
+    /// Percent added to the tie the club's fighters gain with it each week.
+    WellKept { ties: u32 },
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -94,6 +138,11 @@ pub struct LudusEffects {
     pub morale: u32,
     pub upkeep: u32,
     pub big_fights: u32,
+    /// The titles' (`Title`), 0 without them.
+    pub young_wage_off: u32,
+    pub potential_range_off: u32,
+    pub after_effects_spared: u32,
+    pub ties: u32,
 }
 
 impl LudusEffects {
@@ -101,6 +150,35 @@ impl LudusEffects {
     #[must_use]
     pub fn fighter_upkeep(self, usual: u32) -> u32 {
         percent_of(usual, 100_u32.saturating_sub(self.upkeep))
+    }
+
+    /// The recruiter's `scouting`, its range of potential narrowed by the title.
+    #[must_use]
+    pub fn scouting(self, scouting: Scouting) -> Scouting {
+        let off = 100_u32.saturating_sub(self.potential_range_off);
+        Scouting {
+            potential_range_percent: percent_of(scouting.potential_range_percent, off),
+            ..scouting
+        }
+    }
+
+    /// The tie rules for the club's fighters: `ties` with the weekly gain the title adds.
+    #[must_use]
+    pub fn ties(self, ties: &TieRules) -> TieRules {
+        TieRules {
+            weekly: percent_of(ties.weekly, 100 + self.ties),
+            ..ties.clone()
+        }
+    }
+
+    /// Percent off the least wage of a fighter of `age`, under `rules.youth_age`.
+    #[must_use]
+    pub fn wage_off(self, age: u32, rules: &LudusRules) -> u32 {
+        if age <= rules.youth_age {
+            self.young_wage_off
+        } else {
+            0
+        }
     }
 }
 
@@ -200,10 +278,37 @@ impl Ludus {
             .count()
     }
 
-    /// What its buildings standing do; one being built does nothing.
+    /// The families whose title the club holds: `SPECIALTY_BUILDINGS` of them standing.
+    pub fn titles<'a>(&self, rules: &'a LudusRules) -> impl Iterator<Item = &'a Family> {
+        let standing: Vec<bool> = rules
+            .families
+            .iter()
+            .map(|f| self.family_standing(&f.key, rules) >= SPECIALTY_BUILDINGS)
+            .collect();
+        rules
+            .families
+            .iter()
+            .zip(standing)
+            .filter_map(|(f, s)| s.then_some(f))
+    }
+
+    /// What its buildings standing do, and its titles; one being built does nothing.
     #[must_use]
     pub fn effects(&self, rules: &LudusRules) -> LudusEffects {
         let mut total = LudusEffects::default();
+        for family in self.titles(rules) {
+            match family.title {
+                Title::Renowned {
+                    young_wage_off,
+                    potential_range_off,
+                } => {
+                    total.young_wage_off += young_wage_off;
+                    total.potential_range_off += potential_range_off;
+                }
+                Title::Doctors { spared } => total.after_effects_spared += spared,
+                Title::WellKept { ties } => total.ties += ties,
+            }
+        }
         for (b, data) in rules.buildings.iter().enumerate() {
             let standing = self
                 .plots
@@ -272,6 +377,36 @@ impl Ludus {
         Some(cost)
     }
 
+    /// A rival club's move this week toward its wealth's plan (`RivalPlans`), with
+    /// `money`, keeping `reserve`: the first building of the plan it lacks, on its first
+    /// free plot, or else the first parcel it may buy; `None` when the plan is done or
+    /// the move would eat into the reserve. Never demolishes.
+    #[must_use]
+    pub fn rival_move(
+        &self,
+        wealth: Wealth,
+        (money, reserve): (i64, i64),
+        rules: &LudusRules,
+    ) -> Option<LudusMove> {
+        let plan = rules.rival_plans.get(wealth);
+        let wanted = plan.iter().enumerate().find_map(|(k, key)| {
+            let building = rules.buildings.iter().position(|b| &b.key == key)?;
+            let asked = plan[..=k].iter().filter(|&other| other == key).count();
+            (self.copies(building) < asked).then_some(building)
+        })?;
+        let free = (0..self.plots.len())
+            .find(|&p| self.owned.get(p).copied().unwrap_or(false) && self.plots[p].is_none());
+        let m = match free {
+            Some(plot) => LudusMove::Build {
+                plot,
+                building: wanted,
+            },
+            None => LudusMove::BuyParcel((0..self.plots.len()).find(|&p| self.buyable(p, rules))?),
+        };
+        let cost = i64::from(self.cost(m, rules)?);
+        (money - cost >= reserve).then_some(m)
+    }
+
     /// The upkeep of the buildings standing, then a week of work on each construction;
     /// returns the upkeep and the plots whose construction ended this week.
     pub fn week(&mut self, rules: &LudusRules) -> (u32, Vec<usize>) {
@@ -314,8 +449,17 @@ mod tests {
             parcel_prices: vec![100, 300],
             copy_percents: vec![100, 60],
             youth_age: 22,
-            families: Vec::new(),
+            families: vec![Family {
+                key: "entrainement".to_owned(),
+                specialty: "ecole".to_owned(),
+                title: Title::WellKept { ties: 100 },
+            }],
             buildings: vec![building("a", 50, 2), building("b", 80, 0)],
+            rival_plans: RivalPlans {
+                poor: vec!["b".to_owned(), "b".to_owned(), "a".to_owned()],
+                modest: Vec::new(),
+                rich: Vec::new(),
+            },
         }
     }
 
@@ -435,5 +579,80 @@ mod tests {
             )
             .unwrap();
         assert_eq!(ludus.effects(&rules).training, 26);
+    }
+
+    #[test]
+    fn three_buildings_of_a_family_standing_give_its_title() {
+        let mut rules = rules();
+        rules.parcel_prices = vec![0, 0, 0];
+        let mut ludus = Ludus::new(&rules);
+        for plot in 1..4 {
+            ludus.make(LudusMove::BuyParcel(plot), 0, &rules).unwrap();
+        }
+        let build = |plot, building| LudusMove::Build { plot, building };
+        ludus.make(build(0, 1), 1000, &rules).unwrap();
+        ludus.make(build(1, 1), 1000, &rules).unwrap();
+        assert_eq!(ludus.titles(&rules).count(), 0);
+        // A third one being built does not count yet.
+        ludus.make(build(2, 0), 1000, &rules).unwrap();
+        assert_eq!(ludus.effects(&rules).ties, 0);
+        ludus.week(&rules);
+        ludus.week(&rules);
+        assert_eq!(ludus.titles(&rules).count(), 1);
+        assert_eq!(ludus.effects(&rules).ties, 100);
+        let ties = TieRules {
+            weekly: 3,
+            decay: 1,
+            released: 0,
+            sold: 0,
+            refuses_below: 0,
+            refusal_percent: 0,
+        };
+        assert_eq!(ludus.effects(&rules).ties(&ties).weekly, 6);
+        // Lost with one of them.
+        ludus.make(LudusMove::Demolish(0), 0, &rules).unwrap();
+        assert_eq!(ludus.titles(&rules).count(), 0);
+    }
+
+    #[test]
+    fn a_rival_follows_its_plan_buying_room_and_keeping_its_reserve() {
+        let rules = rules();
+        let mut ludus = Ludus::new(&rules);
+        let wealth = Wealth::Poor;
+        assert_eq!(ludus.rival_move(wealth, (100, 21), &rules), None);
+        let first = ludus.rival_move(wealth, (100, 20), &rules);
+        assert_eq!(
+            first,
+            Some(LudusMove::Build {
+                plot: 0,
+                building: 1
+            })
+        );
+        ludus.make(first.unwrap(), 100, &rules).unwrap();
+        // No free plot: the first parcel next to its own.
+        let second = ludus.rival_move(wealth, (1000, 0), &rules);
+        assert_eq!(second, Some(LudusMove::BuyParcel(1)));
+        ludus.make(second.unwrap(), 1000, &rules).unwrap();
+        // The second copy of b, then a.
+        let third = ludus.rival_move(wealth, (1000, 0), &rules);
+        assert_eq!(
+            third,
+            Some(LudusMove::Build {
+                plot: 1,
+                building: 1
+            })
+        );
+        ludus.make(third.unwrap(), 1000, &rules).unwrap();
+        ludus.make(LudusMove::BuyParcel(2), 1000, &rules).unwrap();
+        let fourth = ludus.rival_move(wealth, (1000, 0), &rules);
+        assert_eq!(
+            fourth,
+            Some(LudusMove::Build {
+                plot: 2,
+                building: 0
+            })
+        );
+        ludus.make(fourth.unwrap(), 1000, &rules).unwrap();
+        assert_eq!(ludus.rival_move(wealth, (1000, 0), &rules), None);
     }
 }

@@ -146,20 +146,27 @@ impl ContractRules {
     }
 
     /// Whether `fighter` accepts `terms`: for 1 to `max_seasons`, its wage plus the win
-    /// bonus it expects each week (`bonus_percent`) at least its asked wage, less its
-    /// `haggle_percent` of it at a morale of 100.
+    /// bonus it expects each week (`bonus_percent`) at least its least wage
+    /// (`least_wage`, `off` percent less).
     #[must_use]
-    pub fn accepts(&self, fighter: &CareerFighter, terms: Terms, market: &MarketRules) -> bool {
+    pub fn accepts(
+        &self,
+        fighter: &CareerFighter,
+        terms: Terms,
+        (market, off): (&MarketRules, u32),
+    ) -> bool {
         (1..=self.max_seasons).contains(&terms.seasons)
-            && self.worth(fighter, terms) >= u64::from(self.least_wage(fighter, market))
+            && self.worth(fighter, terms) >= u64::from(self.least_wage(fighter, (market, off)))
     }
 
     /// The least weekly worth `fighter` accepts: its asked wage, less its
-    /// `haggle_percent` of it at a morale of 100.
+    /// `haggle_percent` of it at a morale of 100, then `off` percent less (a renowned
+    /// school's young fighters, `LudusEffects::wage_off`).
     #[must_use]
-    pub fn least_wage(&self, fighter: &CareerFighter, market: &MarketRules) -> u32 {
+    pub fn least_wage(&self, fighter: &CareerFighter, (market, off): (&MarketRules, u32)) -> u32 {
         let haggle = self.haggle_percent * fighter.morale.value() / Morale::MAX;
-        percent_of(self.asked_wage(fighter, market), 100 - haggle.min(100))
+        let least = percent_of(self.asked_wage(fighter, market), 100 - haggle.min(100));
+        percent_of(least, 100_u32.saturating_sub(off))
     }
 
     /// What `terms` are worth to `fighter` each week: the wage and the share of the win
@@ -384,7 +391,8 @@ mod tests {
     fn morale_lowers_the_wage_accepted_and_a_good_record_counts_the_win_bonus() {
         let (mut fighter, market) = fighter();
         let asked = CONTRACTS.asked_wage(&fighter, &market);
-        let accepts = |fighter: &CareerFighter, terms| CONTRACTS.accepts(fighter, terms, &market);
+        let accepts =
+            |fighter: &CareerFighter, terms| CONTRACTS.accepts(fighter, terms, (&market, 0));
         assert!(accepts(&fighter, terms(asked, 0)));
         assert!(!accepts(&fighter, terms(asked - 1, 0)));
         for seasons in [0, 5] {
