@@ -292,13 +292,6 @@ impl GameState {
             .collect()
     }
 
-    /// What the club pays to register a fighter in colosseum `id`
-    /// (`WorldRules::entry_fee`).
-    #[must_use]
-    pub fn entry_fee(&self, id: ColosseumId, data: &DesignData) -> Option<u32> {
-        data.world.entry_fee(id)
-    }
-
     /// The rival fighter `id`.
     #[must_use]
     pub fn rival_fighter(&self, id: RivalId) -> Option<&CareerFighter> {

@@ -13,15 +13,16 @@ pub mod screen;
 pub use animation::{Animation, AnimationEvent, AnimationPlayer, SpriteSheet};
 pub use assets::Assets;
 pub use audio::Audio;
-pub use camera::{blend_views, fit_camera, fit_view, pixel_camera, pixel_view};
+pub use camera::{blend_views, fit_camera, pixel_camera, pixel_view};
 /// The egui version egui-macroquad was built with: use this one, never a
 /// separate egui dependency.
 pub use egui_macroquad::egui;
 pub use fixed_step::FixedStep;
 pub use frame::{NineSlice, load_smooth_texture, load_texture};
 pub use input::{Bindings, Button};
-pub use render_target::{SceneTarget, target_camera};
-pub use screen::{Screen, ScreenStack, Transition};
+pub use render_target::SceneTarget;
+use screen::ScreenStack;
+pub use screen::{Screen, Transition};
 
 /// Screen height the UI is designed for (Steam Deck, 1280 × 800): the UI is
 /// scaled to keep the same layout at any window height.

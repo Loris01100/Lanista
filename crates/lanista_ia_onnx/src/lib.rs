@@ -5,13 +5,11 @@
 use std::error::Error;
 use std::path::Path;
 
-type BoxResult<T> = Result<T, Box<dyn Error + Send + Sync>>;
-
 /// Runs a model with one `[1, n]` float input and one float output.
 ///
 /// # Errors
 /// If the model cannot be loaded or run.
-pub fn infer(model: &Path, input: &[f32]) -> BoxResult<Vec<f32>> {
+pub fn infer(model: &Path, input: &[f32]) -> Result<Vec<f32>, Box<dyn Error + Send + Sync>> {
     use tract_onnx::prelude::*;
 
     let model = tract_onnx::onnx()

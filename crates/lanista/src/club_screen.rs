@@ -766,7 +766,7 @@ impl ClubScreen {
             .filter(|_| self.state.opens_season(data))
             .map(|id| {
                 let activity = Activity::Melee(id);
-                let fee = self.state.entry_fee(id, data).unwrap_or(0);
+                let fee = data.world.entry_fee(id).unwrap_or(0);
                 (activity, priced(activity, fee, data))
             });
         let titles = (0..data.world.colosseums.len())

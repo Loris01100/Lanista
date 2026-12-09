@@ -343,7 +343,7 @@ fn a_fighter_travels_a_week_to_fight_abroad_and_pays_the_journey() {
     // Arles, in Europe, at its fee alone: first a week on the way, the journey paid,
     // and it arrives tired.
     let arles = ColosseumId(0);
-    assert_eq!(state.entry_fee(arles, &data), Some(0));
+    assert_eq!(data.world.entry_fee(arles), Some(0));
     let mut state = state;
     assert_eq!(state.fighters[0].location, Some(Continent::Asia));
     let to_arles = plan(Activity::Fight(arles), false);

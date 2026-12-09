@@ -134,8 +134,8 @@ impl WeekKind {
                 .world
                 .colosseums_of(here)
                 .find(|&id| {
-                    state
-                        .entry_fee(id, data)
+                    data.world
+                        .entry_fee(id)
                         .is_some_and(|fee| i64::from(fee) <= state.money)
                 })
                 .map(Activity::Fight),
@@ -332,7 +332,7 @@ fn fight_places(
 ) {
     let money = state.money;
     for id in data.world.colosseums_of(here(f, state)) {
-        let fee = state.entry_fee(id, data).unwrap_or(0);
+        let fee = data.world.entry_fee(id).unwrap_or(0);
         let affordable = i64::from(fee) <= money;
         let here =
             matches!(plan.activity, Activity::Fight(c) | Activity::Challenge(c, _) if c == id);
@@ -342,7 +342,7 @@ fn fight_places(
     }
     for &(activity, ref name) in special {
         if let Activity::TitleFight(id) = activity {
-            let fee = state.entry_fee(id, data).unwrap_or(0);
+            let fee = data.world.entry_fee(id).unwrap_or(0);
             if place_row(ui, plan.activity == activity, true, name.clone(), fee) {
                 plan.activity = activity;
             }
@@ -395,7 +395,7 @@ fn melee_places(
         let Activity::Melee(id) = activity else {
             continue;
         };
-        let fee = state.entry_fee(id, data).unwrap_or(0);
+        let fee = data.world.entry_fee(id).unwrap_or(0);
         let affordable = i64::from(fee) <= state.money;
         let selected = plan.activity == activity;
         if place_row(
@@ -635,7 +635,7 @@ fn forecast(
                 let risk = format!("{:.0}", f.injury_risk(&data.fighter) * 100.0);
                 ui.label(tr!("plan-forecast-injury", percent = risk))
                     .on_hover_text(tr!("plan-forecast-injury-hint"));
-                let fee = state.entry_fee(id, data).unwrap_or(0);
+                let fee = data.world.entry_fee(id).unwrap_or(0);
                 ui.horizontal(|ui| {
                     ui.label(tr!("plan-forecast-fee"));
                     fee_label(ui, fee);
