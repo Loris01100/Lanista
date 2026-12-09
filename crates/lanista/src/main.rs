@@ -3,6 +3,7 @@
 
 mod club_screen;
 mod combat_screen;
+mod debug;
 mod entrance;
 mod fatal_blow;
 mod fight_view;
