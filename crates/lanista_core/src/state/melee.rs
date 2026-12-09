@@ -305,7 +305,7 @@ pub(super) fn melee_entries(
             fighters.push(outsider(&state.rivals, &state.free_agents, entry)?.clone());
             entrants.push(Entrant {
                 refused: Refused::NONE,
-                medicine: outsider_effects(&state.rivals, entry).medicine,
+                medicine: outsider_effects(&state.rivals, entry, data).medicine,
                 of_club: false,
                 hunts_club: matches!(entry, Contender::Rival(id) if state.is_rival(id.club)),
                 pact_points: match entry {

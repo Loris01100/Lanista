@@ -483,7 +483,7 @@ impl ClubScreen {
             .show_inside(ui, |ui| {
                 pick = outside_moves(ui, (target, f), (state, moves), estimate, data);
             });
-        let scouting = state.scouting();
+        let scouting = state.scouting(data);
         egui::ScrollArea::vertical()
             .id_salt("market card")
             .show(ui, |ui| {
@@ -555,7 +555,7 @@ impl ClubScreen {
             Target::FreeAgent(a) => free_agent_name(a, f, data),
             Target::Rival(_) => name,
         };
-        let scouting = state.scouting();
+        let scouting = state.scouting(data);
         let starter = match target {
             Target::FreeAgent(a) => state.starters.contains(&a).then_some(a),
             Target::Rival(_) => None,
@@ -706,7 +706,8 @@ impl ClubScreen {
                 worth = worth,
                 season = worth.saturating_mul(season)
             ));
-            let least = u64::from(rules.least_wage(f, &data.economy.market));
+            let off = state.wage_off(f, data);
+            let least = u64::from(rules.least_wage(f, (&data.economy.market, off)));
             // How the fighter takes the terms; below `renewal_morale`, it renews on none.
             let unhappy =
                 matches!(draft, Move::Renew(..)) && f.morale.value() < rules.renewal_morale;

@@ -11,11 +11,14 @@
     copy_percents: [100, 60, 30],
     // `Youth` helps fighters up to this age: under 23.
     youth_age: 22,
-    // Three buildings of a family give the club its specialty (`specialty-<key>`).
+    // Three buildings of a family give the club its specialty (`specialty-<key>`), whose
+    // title acts on the world (crates/lanista_core/src/ludus.rs, `Title`): young fighters
+    // sign for less and the recruiter sees their potential better; fewer after-effects;
+    // the fighters grow attached to the club faster.
     families: [
-        (key: "entrainement", specialty: "ecole_renommee"),
-        (key: "soins", specialty: "club_medecins"),
-        (key: "intendance", specialty: "club_bien_tenu"),
+        (key: "entrainement", specialty: "ecole_renommee", title: Renowned(young_wage_off: 25, potential_range_off: 50)),
+        (key: "soins", specialty: "club_medecins", title: Doctors(spared: 30)),
+        (key: "intendance", specialty: "club_bien_tenu", title: WellKept(ties: 100)),
     ],
     // Price paid on deciding, upkeep each week once standing, weeks of construction,
     // and what the first copy does (crates/lanista_core/src/ludus.rs, `Effect`).
@@ -28,4 +31,12 @@
         (key: "grenier", family: "intendance", price: 1200, upkeep: 5, weeks: 3, effect: Upkeep(20)),
         (key: "sanctuaire", family: "intendance", price: 2000, upkeep: 15, weeks: 5, effect: BigFights(10)),
     ],
+    // What the rival clubs build, by wealth, in order (a key twice for a second copy),
+    // keeping enough money to stay at their level: a poor club trains and forms young
+    // fighters to sell them, a rich one cares, a modest one does some of both.
+    rival_plans: (
+        poor: ["terrain_entrainement", "ecole_recrues", "terrain_entrainement", "ecole_recrues"],
+        modest: ["terrain_entrainement", "infirmerie", "ecole_recrues", "bains"],
+        rich: ["infirmerie", "bains", "infirmerie", "terrain_entrainement", "bains"],
+    ),
 )

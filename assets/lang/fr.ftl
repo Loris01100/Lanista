@@ -347,6 +347,7 @@ headline-champion-bought = { $club } s'offre { $fighter }, champion { $place ->
 headline-closed = Faillite : { $club } ferme ses portes, ses combattants partent au marché
 headline-rivalry = { $club } se déclare votre rival : vos combats contre lui attireront les foules
 headline-rivalry-ended = { $club } enterre la hache de guerre et met fin à sa rivalité avec vous
+headline-specialty = { $club } reçoit le titre « { $specialty } » pour les trois bâtiments de son école
 headline-founded = Un nouveau ludus ouvre ses portes : { $club } ({ $culture }), { $continent }
 
 ## Journal

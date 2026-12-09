@@ -692,6 +692,7 @@ mod tests {
             wealth: Wealth::Modest,
             ruined_seasons: 0,
             closed: None,
+            ludus: crate::ludus::Ludus::default(),
         }];
         let ranked: Vec<_> = rivals[0]
             .fighters

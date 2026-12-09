@@ -16,12 +16,17 @@ use crate::staff::{Medicine, StaffEffects};
 
 use super::{GameState, entry_fee, opposite};
 
-/// What the staff of `outsider`'s club brings to its weeks: nothing for a free agent.
-pub(super) fn outsider_effects(rivals: &[Rival], outsider: Contender) -> StaffEffects {
+/// What the staff and ludus of `outsider`'s club bring to its weeks: nothing for a free
+/// agent.
+pub(super) fn outsider_effects(
+    rivals: &[Rival],
+    outsider: Contender,
+    data: &DesignData,
+) -> StaffEffects {
     match outsider {
         Contender::Rival(id) => rivals
             .get(id.club)
-            .map(|r| r.staff.effects())
+            .map(|r| r.effects(data))
             .unwrap_or_default(),
         Contender::Club(_) | Contender::FreeAgent(_) => StaffEffects::default(),
     }
@@ -32,8 +37,9 @@ pub(super) fn met<'a>(
     rivals: &'a mut [Rival],
     free_agents: &'a mut [CareerFighter],
     them: Contender,
+    data: &DesignData,
 ) -> Option<(&'a mut CareerFighter, Medicine)> {
-    let medicine = outsider_effects(rivals, them).medicine;
+    let medicine = outsider_effects(rivals, them, data).medicine;
     outsider_mut(rivals, free_agents, them).map(|f| (f, medicine))
 }
 
@@ -170,8 +176,9 @@ pub(super) fn outsider_weeks(
 /// Each rival club pays its active fighters' upkeep, and the outsiders met by the club's
 /// fighters end their week.
 fn end_fought_weeks(state: &mut GameState, fought: &[Contender], data: &DesignData) {
-    let upkeep = i64::from(data.economy.upkeep);
     for rival in &mut state.rivals {
+        let ludus = rival.ludus.effects(&data.ludus);
+        let upkeep = i64::from(ludus.fighter_upkeep(data.economy.upkeep));
         rival.money -= rival
             .fighters
             .iter()
@@ -230,7 +237,7 @@ fn outsider_fight(
     };
     let colosseum = &data.world.colosseums[c];
     let receipts = i64::from(colosseum.purses.receipts(first.fame, second.fame));
-    let medicine = [a, b].map(|o| outsider_effects(&state.rivals, o).medicine);
+    let medicine = [a, b].map(|o| outsider_effects(&state.rivals, o, data).medicine);
     let result = first.modelled_fight(
         &mut second,
         colosseum.arena,
@@ -300,7 +307,7 @@ fn planned_weeks(
     data: &DesignData,
 ) {
     for (club, rival) in state.rivals.iter_mut().enumerate() {
-        let effects = rival.staff.effects();
+        let effects = rival.effects(data);
         let session = rival.staff.training_cost(data.economy.training_cost);
         for (fighter, f) in rival.fighters.iter_mut().enumerate() {
             let me = Contender::Rival(RivalId { club, fighter });

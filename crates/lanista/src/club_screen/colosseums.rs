@@ -18,7 +18,8 @@ use crate::texts::{
     arena_effect, arena_name, class_name, club_name, colosseum_name, colosseum_rules_name,
     condition_text, contender_name, continent_in, continent_name, culture_name, culture_text,
     date_in_sentence, date_text, named_club, place_name, profile_name, record_text,
-    relation_change_text, relation_text, rival_fighter_name, staff_text, stage_name, wealth_name,
+    relation_change_text, relation_text, rival_fighter_name, staff_text, stage_name, titles_text,
+    wealth_name,
 };
 use crate::theme::{self, Icon};
 
@@ -275,6 +276,9 @@ impl ClubScreen {
         let state = &self.state;
         let rival = &state.rivals[club];
         ui.heading(named_club(&rival.name));
+        if let Some(titles) = titles_text(&rival.ludus, data) {
+            ui.label(egui::RichText::new(titles).color(theme::BRONZE));
+        }
         if let Some(week) = rival.closed {
             let closed = tr!("rival-closed", date = date_text(week, data));
             ui.colored_label(egui::Color32::LIGHT_RED, closed);

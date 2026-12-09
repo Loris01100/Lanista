@@ -234,8 +234,16 @@ impl GameState {
     /// club's fighters in activity who have none: the first one, those of an older save.
     /// First of all, the club's ludus gets its starting plot if it has no plan of the rules' size.
     pub fn open_world(&mut self, data: &DesignData) {
-        if self.ludus.owned.len() != data.ludus.plot_count() {
+        let plots = data.ludus.plot_count();
+        if self.ludus.owned.len() != plots {
             self.ludus = Ludus::new(&data.ludus);
+        }
+        for rival in self
+            .rivals
+            .iter_mut()
+            .filter(|r| r.ludus.owned.len() != plots)
+        {
+            rival.ludus = Ludus::new(&data.ludus);
         }
         let drawn = self.rivals.len();
         let count = usize::try_from(data.world.clubs.count).unwrap_or(0);
@@ -608,7 +616,11 @@ impl GameState {
             .enumerate()
             .map(|(club, rival)| {
                 let upkeep = i64::try_from(rival.active()).unwrap_or(i64::MAX);
-                let mut left = rival.money - upkeep * i64::from(data.economy.upkeep);
+                let each = rival
+                    .ludus
+                    .effects(&data.ludus)
+                    .fighter_upkeep(data.economy.upkeep);
+                let mut left = rival.money - upkeep * i64::from(each);
                 let profile = Some(rival.rules(data));
                 (0..)
                     .zip(&rival.fighters)
@@ -958,20 +970,23 @@ impl GameState {
     /// a doctor only.
     #[must_use]
     pub fn staff_effects(&self, data: &DesignData) -> StaffEffects {
-        let mut effects = self.staff.effects();
-        let ludus = self.ludus.effects(&data.ludus);
-        effects.coaching.progress_percent += ludus.training;
-        if self.doctor().is_some() {
-            effects.medicine.care_weeks_off_percent += ludus.healing;
-        }
-        effects.ludus = ludus;
-        effects
+        self.staff.with_ludus(&self.ludus, &data.ludus)
     }
 
-    /// What the club's recruiter shows of the fighters out of the club.
+    /// What the club's recruiter shows of the fighters out of the club, a renowned
+    /// school's narrowing its range of potential.
     #[must_use]
-    pub fn scouting(&self) -> Scouting {
-        self.recruiter().map(|r| r.scouting).unwrap_or_default()
+    pub fn scouting(&self, data: &DesignData) -> Scouting {
+        let scouting = self.recruiter().map(|r| r.scouting).unwrap_or_default();
+        self.ludus.effects(&data.ludus).scouting(scouting)
+    }
+
+    /// Percent off the least wage `fighter` signs or renews with the club for: a
+    /// renowned school's young fighters (`LudusEffects::wage_off`).
+    #[must_use]
+    pub fn wage_off(&self, fighter: &CareerFighter, data: &DesignData) -> u32 {
+        let rules = &data.ludus;
+        self.ludus.effects(rules).wage_off(fighter.age, rules)
     }
 
     /// Care prices and effect, set by the doctor.
@@ -1070,6 +1085,9 @@ pub enum WorldNews {
     /// The rival club at this index declared itself the player's rival (`true`), or
     /// ended its rivalry.
     Rivalry(usize, bool),
+    /// A club won the specialty title of the ludus family at this index in
+    /// `LudusRules::families`.
+    Specialty(Club, usize),
 }
 
 /// A world news item of week `week`.
@@ -2094,7 +2112,7 @@ mod tests {
                 salary(staff.recruiter(2).unwrap().salary)
             ]
         );
-        assert_eq!(state.scouting(), staff.recruiter(2).unwrap().scouting);
+        assert_eq!(state.scouting(&data), staff.recruiter(2).unwrap().scouting);
         // Candidates come back for each post by the next week.
         for role in Role::ALL {
             let candidates = state
@@ -3499,6 +3517,92 @@ mod tests {
                 assert!(n <= had + 1, "week {week}: fighter {id} fought {}", n - had);
             }
         }
+    }
+
+    /// Phase 7 bis's milestone.
+    #[test]
+    fn three_seasons_where_the_player_builds_a_renowned_school_and_loses_it_while_rivals_build() {
+        let data = DesignData::load().unwrap();
+        let mut state = GameState::new(8, &data);
+        state.money = 100_000;
+        // No club stays rich three seasons long (see the phase 5 milestone): one is made
+        // so, with money to build.
+        state.rivals[0].wealth = Wealth::Rich;
+        state.rivals[0].money = 30_000;
+        let rules = &data.ludus;
+        let key = |k: &str| rules.buildings.iter().position(|b| b.key == k).unwrap();
+        let family = |b: usize| rules.buildings[b].family.as_str();
+        let (field, school) = (key("terrain_entrainement"), key("ecole_recrues"));
+        let start = usize::try_from(rules.start).unwrap();
+        let season = u64::from(data.calendar.season_weeks());
+        let mut renowned = None;
+        let mut told = Vec::new();
+        for week in 1..=3 * season {
+            let mut decisions = state.suggested_decisions(&data);
+            decisions.ludus = match week {
+                // Three plots of training: two fields and a school for rookies.
+                1 => vec![
+                    LudusMove::BuyParcel(start - 1),
+                    LudusMove::BuyParcel(start + 1),
+                    LudusMove::Build {
+                        plot: start,
+                        building: field,
+                    },
+                    LudusMove::Build {
+                        plot: start - 1,
+                        building: school,
+                    },
+                    LudusMove::Build {
+                        plot: start + 1,
+                        building: field,
+                    },
+                ],
+                // A season and a half later, a field torn down.
+                w if w == season * 3 / 2 => vec![LudusMove::Demolish(start + 1)],
+                _ => Vec::new(),
+            };
+            next_week(&mut state, &decisions, &data);
+            for n in state.news.iter().filter(|n| n.week == state.week - 1) {
+                if let WorldNews::Specialty(club, f) = n.what {
+                    told.push((club, f));
+                }
+            }
+            let titled = state.ludus.titles(rules).count() > 0;
+            if titled && renowned.is_none() {
+                renowned = Some(week);
+            }
+            if week < season * 3 / 2 && renowned.is_some() {
+                assert!(titled, "week {week}");
+                // Young fighters sign for less, older ones as usual.
+                let mut f = state.free_agents[0].clone();
+                f.age = rules.youth_age;
+                assert!(state.wage_off(&f, &data) > 0);
+                f.age += 1;
+                assert_eq!(state.wage_off(&f, &data), 0);
+            }
+        }
+        // The title came once the buildings stood, and the Acta Diurna told it.
+        let won = renowned.unwrap();
+        assert!(won <= 5, "{won}");
+        assert!(told.contains(&(Club::Player, 0)), "{told:?}");
+        // Lost with a field.
+        assert_eq!(state.ludus.titles(rules).count(), 0);
+        let mut young = state.free_agents[0].clone();
+        young.age = rules.youth_age;
+        assert_eq!(state.wage_off(&young, &data), 0);
+        // The rival clubs built by their wealth: training for the poor, care for the rich.
+        let built = |r: &Rival| -> Vec<usize> {
+            r.ludus.plots.iter().flatten().map(|s| s.building).collect()
+        };
+        let open = || state.rivals.iter().filter(|r| r.is_open());
+        assert!(open().any(|r| r.wealth == Wealth::Poor
+            && !built(r).is_empty()
+            && built(r).iter().all(|&b| family(b) == "entrainement")));
+        // The rich one cared first, enough for the doctors' title, told by the news.
+        let rich = built(&state.rivals[0]);
+        let cares = rich.iter().filter(|&&b| family(b) == "soins").count();
+        assert!(cares >= 3, "{rich:?}");
+        assert!(told.contains(&(Club::Rival(0), 1)), "{told:?}");
     }
 
     #[test]
