@@ -1697,14 +1697,17 @@ mod tests {
             .map(|s| s.suggested_plan(0, &data).activity)
             .find(|&a| a != Activity::Train);
         assert!(matches!(fit, Some(Activity::Fight(id) | Activity::Melee(id)) if id == samarkand));
-        // Arles, in Europe, at its fee alone: first a week on the way, as a rest, the
-        // journey paid.
+        // Arles, in Europe, at its fee alone: first a week on the way, the journey paid,
+        // and it arrives tired.
         let arles = ColosseumId(0);
         assert_eq!(state.entry_fee(arles, &data), Some(0));
         let mut state = state;
         assert_eq!(state.fighters[0].location, Some(Continent::Asia));
         let to_arles = plan(Activity::Fight(arles), false);
+        let form = state.fighters[0].form.value();
         let summary = next_week(&mut state, &to_arles, &data);
+        let travel = data.fighter.form.travel;
+        assert_eq!(state.fighters[0].form.value(), form.saturating_sub(travel));
         let week = summary.reports[0].as_ref().unwrap();
         assert_eq!(week.plan.activity, Activity::Travel(Continent::Europe));
         assert!(week.fight.is_none());
