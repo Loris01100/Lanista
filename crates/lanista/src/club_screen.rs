@@ -50,6 +50,7 @@ use reesch::{Assets, Audio, Bindings, Screen, Transition, egui};
 
 use crate::Action;
 use crate::combat_screen::{CombatScreen, Watched};
+use crate::debug;
 use crate::fight_view::{Cast, Intro};
 use crate::lang::tr;
 use crate::options;
@@ -204,6 +205,10 @@ pub struct ClubScreen {
     /// The colosseum chosen on the world map, where the club's fighters may be sent.
     map_chosen: Option<ColosseumId>,
     bindings: Bindings<Action>,
+    /// Debug builds: the `data/` files reloaded when they change.
+    data_watch: debug::DataWatch,
+    /// Debug builds: the console opened by F2.
+    console: debug::Console,
 }
 
 impl ClubScreen {
@@ -251,6 +256,8 @@ impl ClubScreen {
             game_open: false,
             held: None,
             bindings,
+            data_watch: debug::DataWatch::default(),
+            console: debug::Console::default(),
         };
         screen.read_journal();
         screen
@@ -1413,10 +1420,65 @@ impl ClubScreen {
             .keeping_settings_in(self.saves.clone());
         Transition::Push(Box::new(screen))
     }
+
+    /// Debug builds: reloads the design data once a `data/` file changed, and runs
+    /// the console's command.
+    fn debug_tools(&mut self, ui: &egui::Context) {
+        if self.data_watch.changed() {
+            // ponytail: a file adding or removing a class, colosseum… breaks the game's
+            // indices; restart the game for those.
+            self.message = Some(match DesignData::load() {
+                Ok(data) => {
+                    self.data = Rc::new(data);
+                    "data/ reloaded".to_owned()
+                }
+                Err(e) => format!("data/ not reloaded: {e}"),
+            });
+        }
+        if let Some(command) = self.console.window(ui) {
+            let answer = self.run_debug(command);
+            self.console.answer(answer);
+        }
+    }
+
+    /// Runs a command of the debug console; returns its answer.
+    fn run_debug(&mut self, command: debug::Command) -> String {
+        match command {
+            debug::Command::Money(n) => {
+                self.state.money += n;
+                format!("money: {}", self.state.money)
+            }
+            debug::Command::Weeks(n) => {
+                let mut played = 0;
+                while played < n && self.state.starters.is_empty() && self.can_play() {
+                    self.next_week();
+                    self.to_watch.clear();
+                    played += 1;
+                }
+                format!("{played} weeks played, now week {}", self.state.week)
+            }
+            debug::Command::Fight(only) => {
+                let (state, plans) = (&self.state, &mut self.decisions.plans);
+                for (i, (f, plan)) in state.fighters.iter().zip(plans).enumerate() {
+                    if only.is_none_or(|only| only == i) && f.status == Status::Active {
+                        let here = f.location.unwrap_or(state.continent);
+                        plan.activity = Activity::Fight(self.data.world.first_colosseum(here));
+                    }
+                }
+                if self.state.starters.is_empty() && self.can_play() {
+                    self.next_week();
+                }
+                format!("{} fights this week", self.to_watch.len())
+            }
+        }
+    }
 }
 
 impl Screen for ClubScreen {
     fn update(&mut self, ui: &egui::Context, _assets: &Assets, audio: &mut Audio) -> Transition {
+        if debug::ON {
+            self.debug_tools(ui);
+        }
         if !self.to_watch.is_empty() {
             let fights = std::mem::take(&mut self.to_watch);
             return self.watch(fights);
@@ -3316,6 +3378,20 @@ mod tests {
             assert_eq!(screen.state, tool_career(seed, 10), "seed {seed}");
             assert_eq!(screen.state.week, 11);
         }
+    }
+
+    #[test]
+    fn the_debug_console_gives_money_skips_weeks_and_forces_a_fight() {
+        let mut screen = screen(7);
+        let money = screen.state.money;
+        screen.run_debug(debug::Command::Money(-500));
+        assert_eq!(screen.state.money, money - 500);
+        screen.run_debug(debug::Command::Weeks(3));
+        assert_eq!(screen.state.week, 4);
+        assert_eq!(screen.to_watch.len(), 0);
+        screen.run_debug(debug::Command::Fight(Some(0)));
+        assert_eq!(screen.state.week, 5);
+        assert_ne!(screen.to_watch.len(), 0);
     }
 
     #[test]

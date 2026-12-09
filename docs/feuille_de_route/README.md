@@ -188,6 +188,13 @@ Ce point compte d'autant plus qu'une sauvegarde peut passer de Windows au Steam 
 
 La logique avance à cadence fixe (par exemple 30 ticks par seconde), l'IA décide quelques fois par seconde (par exemple 5), et l'affichage interpole entre deux ticks pour rester fluide à n'importe quelle fréquence d'écran. Les vitesses x0,5, x1 et x1,5 exécutent simplement moins ou plus de ticks par image ; « passer au résultat » exécute tous les ticks restants sans rendu.
 
+### Outils de debug
+
+En build debug seulement (`lanista/src/debug.rs`, branchés dans `ClubScreen::debug_tools`) :
+
+- **Rechargement à chaud** : `DataWatch` relit la date de modification des fichiers de `data/` une fois par seconde ; dès qu'un fichier change, l'écran du club recharge `DesignData` et le dit dans la barre du haut (ou l'erreur RON). Seul l'écran du club prend les nouvelles valeurs, le combat en cours garde les siennes. Ajouter ou retirer une classe, un colisée… casse les indices de la partie : relancer le jeu pour cela.
+- **Console** (F2) : `money <n>` ajoute de l'argent (négatif pour en retirer), `weeks <n>` joue n semaines avec les décisions suggérées sans regarder les combats, `fight [indice]` envoie un combattant du club (ou tous) au premier colisée de son continent et joue la semaine.
+
 ## Feuille de route
 
 Le développement se fait en onze phases (0 à 10), plus les phases 5 bis, 6 bis et 7 bis, chacune terminée par un jalon vérifiable. Par rapport au plan Godot, une phase est ajoutée (phase 2 : le socle du moteur). À la fin de la phase 6, le jeu est complet avec l'IA scriptée ; le machine learning arrive ensuite comme amélioration.
