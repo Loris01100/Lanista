@@ -86,6 +86,7 @@ fn a_fight_week_queues_the_fight_and_sums_it_up() {
     // A world whose fighter lives to a duel and a challenge.
     const SEED: u64 = 2;
     let mut screen = screen(SEED);
+    let first = screen.state.fighters[0].clone();
     // The season opens with Arles' melee, where its fighter would have fought.
     assert_eq!(
         screen.decisions.plans[0].activity,
@@ -107,10 +108,9 @@ fn a_fight_week_queues_the_fight_and_sums_it_up() {
     assert_eq!(survivors.len(), survived);
     let me = usize::try_from(melee.me.0).unwrap();
     assert_eq!(fight.fighters[me].stats, {
-        let mut rng = ChaCha8Rng::seed_from_u64(SEED);
-        let f = CareerFighter::random(&mut rng, &screen.data);
         let at = Vec2::new(0.0, 0.0);
-        f.combat_fighter(melee.me, Refused::NONE, &screen.data, at)
+        first
+            .combat_fighter(melee.me, Refused::NONE, &screen.data, at)
             .stats
     });
     play(&mut fight);
@@ -686,18 +686,18 @@ fn the_rival_clubs_are_listed() {
         cells,
         [
             (
-                "Familia Maximus",
+                "Ludus Flavius",
                 "Rome",
-                "spectaculaire",
+                "prudent",
                 "pauvre",
                 10,
                 "+0, neutre"
             ),
             (
-                "École Guan Yu",
-                "Asie de l'Est",
-                "formateur",
-                "modeste",
+                "Zourkhaneh d'Enkidu",
+                "Asie de l'Ouest",
+                "vétéran",
+                "pauvre",
                 10,
                 "+0, neutre"
             ),
@@ -764,9 +764,10 @@ fn the_world_s_news_are_told_by_week_newest_first() {
             what: WorldNews::Title(1, TitleNews::Vacated { to: None }),
         },
     ];
-    let founded = "Un nouveau ludus ouvre ses portes : Familia Maximus (Rome), en Europe";
+    let founded = "Un nouveau ludus ouvre ses portes : Ludus Flavius (Rome), en Europe";
     let vacated = "Le champion de Rome n'est plus, son trône reste vide";
-    let closed = "Faillite : École Guan Yu ferme ses portes, ses combattants partent au marché";
+    let closed =
+        "Faillite : Zourkhaneh d'Enkidu ferme ses portes, ses combattants partent au marché";
     assert_eq!(
         headlines(&screen),
         [
@@ -803,11 +804,11 @@ fn a_declared_rivalry_is_told_and_alerted() {
         headlines(&screen),
         [(
             4,
-            vec!["École Guan Yu se déclare votre rival : vos combats contre lui attireront les foules".to_owned()]
+            vec!["Zourkhaneh d'Enkidu se déclare votre rival : vos combats contre lui attireront les foules".to_owned()]
         )]
     );
     assert!(alert_texts(&screen).contains(
-        &"École Guan Yu est votre rival depuis la saison 1, semaine 4 : recettes à 150 %, renommée +3 par combat"
+        &"Zourkhaneh d'Enkidu est votre rival depuis la saison 1, semaine 4 : recettes à 150 %, renommée +3 par combat"
             .to_owned()
     ));
     assert_eq!(screen.rival_rows()[1].standing, Standing::Rival);
@@ -820,9 +821,9 @@ fn a_declared_rivalry_is_told_and_alerted() {
 #[test]
 fn three_seasons_where_a_club_becomes_a_rival_one_closes_and_one_is_founded() {
     let data = Rc::new(DesignData::load().unwrap());
-    // Seed 3: the challenges of seeds 1 and 2 no longer kill early enough since
-    // fighters travel, then since travel tires them.
-    let mut screen = screen(3);
+    // Seed 5: since the first fighter is a starter, seeds 1 to 4 make no rival within
+    // three seasons.
+    let mut screen = screen(5);
     let mut rivalry = None;
     let (mut closed, mut founded) = (false, false);
     for _ in 0..3 * u64::from(data.calendar.season_weeks()) {

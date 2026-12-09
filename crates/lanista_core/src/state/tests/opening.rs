@@ -134,7 +134,7 @@ fn the_club_s_fighters_share_a_melee_and_pay_and_earn_for_it() {
 }
 
 #[test]
-fn a_new_game_starts_at_week_one_with_the_seed_s_fighter() {
+fn a_new_game_starts_at_week_one_with_its_first_starter() {
     let data = data();
     let state = game(7, &data);
     assert_eq!(state.week, 1);
@@ -142,18 +142,15 @@ fn a_new_game_starts_at_week_one_with_the_seed_s_fighter() {
     let wealth = &data.economy.wealth;
     assert_eq!(state.wealth, Wealth::Modest);
     assert_eq!(state.money, i64::from(wealth.modest.starting_money));
-    // Named as it comes into the world, by a culture of the club's continent.
-    let mut fighter = CareerFighter::random(&mut ChaCha8Rng::seed_from_u64(7), &data);
+    // The first starter, named by a culture of the club's continent, signed until the
+    // third season's off-season; the other starters stay on the market.
+    let founded = GameState::found(7, (Wealth::Modest, Continent::Europe), None, &data);
+    let mut fighter = founded.free_agents[founded.starters[0]].clone();
+    fighter.contract = Some(founded.contract_for(&fighter, &data));
     let named = &state.fighters[0];
     let culture = data.culture(&named.culture).unwrap();
     assert_eq!(culture.continent, state.continent);
     assert!(culture.fighters.contains(&named.name.name), "{named:?}");
-    fighter.id = named.id;
-    fighter.name.clone_from(&named.name);
-    fighter.culture.clone_from(&named.culture);
-    fighter.location = Some(state.continent);
-    // Under contract until the third season's off-season.
-    fighter.contract = Some(state.contract_for(&fighter, &data));
     assert_eq!(named.contract.map(|c| c.ends), Some(3));
     assert_eq!(state.fighters, [fighter]);
     // A rich club starts with more money, and the same fighter.
@@ -187,16 +184,17 @@ fn the_rival_clubs_open_with_the_colosseums_fighters() {
     let total = |f: &CareerFighter| f.stats.to_array().iter().sum::<u32>();
     // Rome's are stronger.
     assert!(total(&first(1)) > total(&first(0)));
+    // The market's fewest, then a starter of each class.
     assert_eq!(
         state.free_agents.len(),
-        usize::try_from(data.economy.market.min_free_agents).unwrap()
+        usize::try_from(data.economy.market.min_free_agents).unwrap() + data.classes.len()
     );
 }
 
 #[test]
 fn the_club_bears_a_name_of_its_culture_or_the_one_chosen_and_no_rival_takes_it() {
     let data = DesignData::load().unwrap();
-    let start = |name| GameState::start(7, (Wealth::Modest, Continent::Asia), name, &data);
+    let start = |name| GameState::found(7, (Wealth::Modest, Continent::Asia), name, &data);
     let drawn = start(None);
     let culture = data.culture(&drawn.culture).unwrap();
     assert_eq!(culture.continent, Continent::Asia);
@@ -324,7 +322,7 @@ fn a_founded_club_picks_its_first_fighter_and_the_others_stay_free_agents() {
 fn a_fighter_travels_a_week_to_fight_abroad_and_pays_the_journey() {
     let data = DesignData::load().unwrap();
     let world = &data.world;
-    let state = GameState::start(7, (Wealth::Modest, Continent::Asia), None, &data);
+    let state = started(7, Wealth::Modest, Continent::Asia, &data);
     // The suggestion sends it to the free colosseum of its continent.
     let samarkand = world.first_colosseum(Continent::Asia);
     let home = world.colosseum(samarkand).unwrap();

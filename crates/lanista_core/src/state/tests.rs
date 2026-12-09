@@ -39,11 +39,19 @@ fn game(seed: u64, data: &DesignData) -> GameState {
     game_of(seed, Wealth::Modest, data)
 }
 
+/// A game from `seed` with a club of `wealth` on `continent`, its first fighter the
+/// first starter.
+fn started(seed: u64, wealth: Wealth, continent: Continent, data: &DesignData) -> GameState {
+    let mut state = GameState::found(seed, (wealth, continent), None, data);
+    state.pick_starter(state.starters[0], data);
+    state
+}
+
 /// A game from `seed` with a club of `wealth`, whose rival clubs are, in order, a
 /// cautious and rich one, an aggressive and poor one, then a modest merchant, each
 /// with its wealth's starting money.
 fn game_of(seed: u64, wealth: Wealth, data: &DesignData) -> GameState {
-    let mut state = GameState::start(seed, (wealth, Continent::Europe), None, data);
+    let mut state = started(seed, wealth, Continent::Europe, data);
     let clubs = [
         (Profile::Cautious, Wealth::Rich),
         (Profile::Aggressive, Wealth::Poor),

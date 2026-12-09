@@ -20,33 +20,22 @@ use crate::rivals::{self, RivalId};
 use crate::staff::{self, Staff};
 
 impl GameState {
-    /// A new game from `seed` with a modest club in Europe (see `start`).
+    /// A new game from `seed` with a modest club in Europe (see `found`) whose first
+    /// fighter is the first starter.
     #[must_use]
     pub fn new(seed: u64, data: &DesignData) -> Self {
-        Self::start(seed, (Wealth::Modest, Continent::Europe), None, data)
+        let mut state = Self::found(seed, (Wealth::Modest, Continent::Europe), None, data);
+        state.pick_starter(state.starters[0], data);
+        state
     }
 
-    /// A new game from `seed`: a club of `wealth` at home on `continent` with one
-    /// generated fighter, the same one `CareerFighter::random` draws first from that
-    /// seed, its wealth's starting money, the rival clubs with their fighters, the
-    /// colosseums and the free agents. The club bears `name`, its culture's key and
-    /// its name as the player chose them, or else one drawn in a culture of its
-    /// continent once the rival clubs have theirs.
-    #[must_use]
-    pub fn start(
-        seed: u64,
-        (wealth, continent): (Wealth, Continent),
-        name: Option<(String, ClubName)>,
-        data: &DesignData,
-    ) -> Self {
-        let mut rng = ChaCha8Rng::seed_from_u64(seed);
-        let fighters = vec![CareerFighter::random(&mut rng, data)];
-        Self::opened(rng, fighters, (wealth, continent), name, data)
-    }
-
-    /// A new game as `start` makes it, but with no fighter: the club's first is one of
-    /// the `starters`, a free agent of each class drawn like `start`'s fighter and of
-    /// its continent, chosen with `pick_starter`; the others stay on the market.
+    /// A new game from `seed`: a club of `wealth` at home on `continent` with no
+    /// fighter, its wealth's starting money, the rival clubs with their fighters, the
+    /// colosseums and the free agents. The club bears `name`, its culture's key and its
+    /// name as the player chose them, or else one drawn in a culture of its continent
+    /// once the rival clubs have theirs. Its first fighter is one of the `starters`, a
+    /// free agent of each class drawn by `CareerFighter::random` and of its continent,
+    /// chosen with `pick_starter`; the others stay on the market.
     #[must_use]
     pub fn found(
         seed: u64,
@@ -55,7 +44,7 @@ impl GameState {
         data: &DesignData,
     ) -> Self {
         let rng = ChaCha8Rng::seed_from_u64(seed);
-        let mut state = Self::opened(rng, Vec::new(), (wealth, continent), name, data);
+        let mut state = Self::opened(rng, (wealth, continent), name, data);
         for (class, class_data) in (0..).zip(&data.classes) {
             let mut agent = CareerFighter::random(&mut state.rng, data);
             agent.class = ClassId(class);
@@ -68,8 +57,8 @@ impl GameState {
         state
     }
 
-    /// Signs starter `a` as the club's first fighter, on its asked terms, as `start`'s
-    /// fighter is; the other starters stay free agents. Nothing if `a` is not a starter.
+    /// Signs starter `a` as the club's first fighter, on its asked terms; the other
+    /// starters stay free agents. Nothing if `a` is not a starter.
     pub fn pick_starter(&mut self, a: usize, data: &DesignData) {
         if !self.starters.contains(&a) {
             return;
@@ -85,7 +74,6 @@ impl GameState {
 
     fn opened(
         rng: ChaCha8Rng,
-        fighters: Vec<CareerFighter>,
         (wealth, continent): (Wealth, Continent),
         name: Option<(String, ClubName)>,
         data: &DesignData,
@@ -98,7 +86,7 @@ impl GameState {
             money: i64::from(data.economy.wealth.get(wealth).starting_money),
             wealth,
             continent,
-            fighters,
+            fighters: Vec::new(),
             colosseums: Vec::new(),
             rivals: Vec::new(),
             free_agents: Vec::new(),
@@ -130,7 +118,7 @@ impl GameState {
     /// to their fewest, and the staff candidates up to `StaffMarketRules::candidates`
     /// for each post. Last, names the fighters in activity who have none, and the
     /// player's club if it has none (`name_the_club`), and gives a contract to the
-    /// club's fighters in activity who have none: the first one, those of an older save.
+    /// club's fighters in activity who have none, those of an older save.
     /// First of all, the club's ludus gets its starting plot if it has no plan of the rules' size.
     pub fn open_world(&mut self, data: &DesignData) {
         let plots = data.ludus.plot_count();
