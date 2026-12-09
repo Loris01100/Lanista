@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents (Codex, Claude Code…) when wor
 
 ## Project
 
-Lanista is a gladiator-management game written in Rust (solo developer, Steam target, Windows + Linux/Steam Deck). What is done, in progress and next: the « En cours / prochaine étape » section at the top of the roadmap README. Each finished phase's milestone is a test: phase 4 `a_whole_season_is_played_saved_and_reloaded`, phase 6 `three_fights_are_watched_together_one_of_them_a_melee_of_twenty`, phase 6 bis `three_seasons_where_a_club_becomes_a_rival_one_closes_and_one_is_founded` (all in `club_screen.rs`), phase 5 `three_seasons_live_without_the_player` (`state.rs`).
+Lanista is a gladiator-management game written in Rust (solo developer, Steam target, Windows + Linux/Steam Deck). What is done, in progress and next: the « En cours / prochaine étape » section at the top of the roadmap README. Each finished phase's milestone is a test: phase 4 `a_whole_season_is_played_saved_and_reloaded`, phase 6 `three_fights_are_watched_together_one_of_them_a_melee_of_twenty`, phase 6 bis `three_seasons_where_a_club_becomes_a_rival_one_closes_and_one_is_founded` (all in `club_screen/tests.rs`), phase 5 `three_seasons_live_without_the_player` (`state/tests/world.rs`).
 
 ## Docs
 
