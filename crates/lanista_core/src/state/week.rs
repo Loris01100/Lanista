@@ -93,7 +93,7 @@ pub fn next_week(state: &mut GameState, decisions: &Decisions, data: &DesignData
     let mut market = market_moves(state, &decisions.moves, data, &mut ledger);
     let staff = staff_week(state, &decisions.staff, data, &mut ledger);
     let built = ludus_week(state, &decisions.ludus, data, &mut ledger);
-    let effects = state.staff_effects();
+    let effects = state.staff_effects(data);
     // A training session's price, and the doctor's for care.
     let costs = (state.training_cost(data), effects.medicine);
     let rankings: Vec<Vec<Rating>> = state.colosseums.iter().map(|c| c.ranking.clone()).collect();
@@ -143,6 +143,11 @@ pub fn next_week(state: &mut GameState, decisions: &Decisions, data: &DesignData
             fought.extend(meeting.map(|(_, them)| them));
             let opponent =
                 meeting.and_then(|(_, them)| met(&mut state.rivals, &mut state.free_agents, them));
+            let effects = if fighter.is_on(state.continent) {
+                effects
+            } else {
+                effects.away()
+            };
             let mut report = fighter.play_week(plan, opponent, effects, &mut state.rng, data);
             if let Some(report) = &mut report {
                 let paid = (i, fame, costs.0);
@@ -221,6 +226,7 @@ fn ludus_week(
 }
 
 /// What the club's fighter `i` costs for its week `report`, into `ledger`: the upkeep,
+/// less with the ludus,
 /// its wage, its win bonus for a duel won, and its journey but to a club just joined.
 fn pay_fighter(
     state: &mut GameState,
@@ -230,6 +236,7 @@ fn pay_fighter(
     data: &DesignData,
 ) {
     let contract = state.fighters[i].contract.unwrap_or_default();
+    let ludus = state.ludus.effects(&data.ludus);
     let won = report
         .fight
         .as_ref()
@@ -239,7 +246,7 @@ fn pay_fighter(
         _ => 0,
     };
     let owed = [
-        (Flow::Upkeep, data.economy.upkeep),
+        (Flow::Upkeep, ludus.fighter_upkeep(data.economy.upkeep)),
         (Flow::Wage, contract.wage),
         (Flow::WinBonus, if won { contract.win_bonus } else { 0 }),
         (Flow::Travel, journey),

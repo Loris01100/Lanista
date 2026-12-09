@@ -4,6 +4,7 @@
 //! [`LudusMove`]s, then pays the upkeep of the buildings standing and moves the
 //! constructions on ([`Ludus::week`]).
 
+use crate::fighter::percent_of;
 use serde::{Deserialize, Serialize};
 
 /// The ludus's rules, from `data/ludus.ron`.
@@ -20,6 +21,8 @@ pub struct LudusRules {
     /// The share of its effect each copy of a building gives, in percent, the first
     /// copy first: as many copies at most as shares.
     pub copy_percents: Vec<u32>,
+    /// The oldest age `Effect::Youth` helps.
+    pub youth_age: u32,
     pub families: Vec<Family>,
     /// `Site::building` is an index here.
     pub buildings: Vec<BuildingData>,
@@ -78,6 +81,27 @@ pub enum Effect {
     Upkeep(u32),
     /// Morale points before a final or a title defense.
     BigFights(u32),
+}
+
+/// What the club's buildings standing do together: each building's effect at the
+/// shares of its copies standing, summed by kind.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LudusEffects {
+    pub training: u32,
+    pub youth: u32,
+    pub healing: u32,
+    pub rest: u32,
+    pub morale: u32,
+    pub upkeep: u32,
+    pub big_fights: u32,
+}
+
+impl LudusEffects {
+    /// A fighter's weekly upkeep, `usual` without the ludus.
+    #[must_use]
+    pub fn fighter_upkeep(self, usual: u32) -> u32 {
+        percent_of(usual, 100_u32.saturating_sub(self.upkeep))
+    }
 }
 
 /// Buildings of a family standing that give the club its specialty.
@@ -176,6 +200,32 @@ impl Ludus {
             .count()
     }
 
+    /// What its buildings standing do; one being built does nothing.
+    #[must_use]
+    pub fn effects(&self, rules: &LudusRules) -> LudusEffects {
+        let mut total = LudusEffects::default();
+        for (b, data) in rules.buildings.iter().enumerate() {
+            let standing = self
+                .plots
+                .iter()
+                .flatten()
+                .filter(|s| s.building == b && s.weeks_left == 0)
+                .count();
+            let share = rules.copy_percents.iter().take(standing).sum();
+            let (field, value) = match data.effect {
+                Effect::Training(v) => (&mut total.training, v),
+                Effect::Youth(v) => (&mut total.youth, v),
+                Effect::Healing(v) => (&mut total.healing, v),
+                Effect::Rest(v) => (&mut total.rest, v),
+                Effect::Morale(v) => (&mut total.morale, v),
+                Effect::Upkeep(v) => (&mut total.upkeep, v),
+                Effect::BigFights(v) => (&mut total.big_fights, v),
+            };
+            *field += percent_of(value, share);
+        }
+        total
+    }
+
     /// Which copy of its building the one on `plot` is, from 0, in the order of the
     /// plots; `None` on a free plot. Its share of the effect is
     /// `LudusRules::copy_percents` at that rank.
@@ -263,6 +313,7 @@ mod tests {
             start: 0,
             parcel_prices: vec![100, 300],
             copy_percents: vec![100, 60],
+            youth_age: 22,
             families: Vec::new(),
             buildings: vec![building("a", 50, 2), building("b", 80, 0)],
         }
@@ -338,5 +389,51 @@ mod tests {
         assert_eq!(ludus.copy_rank(0), Some(0));
         assert_eq!(ludus.copy_rank(1), None);
         assert_eq!(ludus.copy_rank(2), Some(1));
+    }
+
+    #[test]
+    fn effects_add_the_shares_of_the_copies_standing() {
+        let mut rules = rules();
+        rules.parcel_prices = vec![0, 0, 0];
+        let mut ludus = Ludus::new(&rules);
+        for plot in 1..4 {
+            ludus.make(LudusMove::BuyParcel(plot), 0, &rules).unwrap();
+        }
+        // Two copies of a, Training(10), built in 2 weeks; b stands at once.
+        ludus
+            .make(
+                LudusMove::Build {
+                    plot: 0,
+                    building: 0,
+                },
+                1000,
+                &rules,
+            )
+            .unwrap();
+        ludus
+            .make(
+                LudusMove::Build {
+                    plot: 1,
+                    building: 0,
+                },
+                1000,
+                &rules,
+            )
+            .unwrap();
+        assert_eq!(ludus.effects(&rules), LudusEffects::default());
+        ludus.week(&rules);
+        ludus.week(&rules);
+        assert_eq!(ludus.effects(&rules).training, 16);
+        ludus
+            .make(
+                LudusMove::Build {
+                    plot: 2,
+                    building: 1,
+                },
+                1000,
+                &rules,
+            )
+            .unwrap();
+        assert_eq!(ludus.effects(&rules).training, 26);
     }
 }

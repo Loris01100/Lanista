@@ -953,10 +953,19 @@ impl GameState {
         self.staff.recruiter()
     }
 
-    /// What the club's trainer and doctor bring to its fighters' weeks.
+    /// What the club's trainer, doctor and ludus bring to its fighters' weeks at home:
+    /// the ludus's training adds to the trainer's, its healing to the doctor's, with
+    /// a doctor only.
     #[must_use]
-    pub fn staff_effects(&self) -> StaffEffects {
-        self.staff.effects()
+    pub fn staff_effects(&self, data: &DesignData) -> StaffEffects {
+        let mut effects = self.staff.effects();
+        let ludus = self.ludus.effects(&data.ludus);
+        effects.coaching.progress_percent += ludus.training;
+        if self.doctor().is_some() {
+            effects.medicine.care_weeks_off_percent += ludus.healing;
+        }
+        effects.ludus = ludus;
+        effects
     }
 
     /// What the club's recruiter shows of the fighters out of the club.
@@ -968,7 +977,9 @@ impl GameState {
     /// Care prices and effect, set by the doctor.
     #[must_use]
     pub fn care_rules(&self, data: &DesignData) -> CareRules {
-        self.staff_effects().medicine.care_rules(&data.fighter.care)
+        self.staff_effects(data)
+            .medicine
+            .care_rules(&data.fighter.care)
     }
 
     /// The price of a training session, set by the trainer.
@@ -984,7 +995,7 @@ impl GameState {
     /// counted, so the forecast errs on the safe side.
     #[must_use]
     pub fn unpaid(&self, plans: &[WeekPlan], ludus: &[LudusMove], data: &DesignData) -> Vec<bool> {
-        let costs = (self.training_cost(data), self.staff_effects().medicine);
+        let costs = (self.training_cost(data), self.staff_effects(data).medicine);
         let care = self.care_rules(data);
         let mut left = self.money - self.staff.salaries().map(i64::from).sum::<i64>();
         let mut site = self.ludus.clone();
@@ -992,6 +1003,9 @@ impl GameState {
             left -= site.make(m, left, &data.ludus).map_or(0, i64::from);
         }
         left -= i64::from(site.week(&data.ludus).0);
+        let upkeep = site
+            .effects(&data.ludus)
+            .fighter_upkeep(data.economy.upkeep);
         self.fighters
             .iter()
             .zip(plans)
@@ -1003,7 +1017,7 @@ impl GameState {
                 let activity = cost(paid.activity, f, costs.0, data).unwrap_or(0);
                 let care = if paid.care { f.care_cost(&care) } else { 0 };
                 let wage = f.contract.unwrap_or_default().wage;
-                left -= [activity, care, data.economy.upkeep, wage]
+                left -= [activity, care, upkeep, wage]
                     .into_iter()
                     .map(i64::from)
                     .sum::<i64>();
@@ -1237,9 +1251,11 @@ mod tests {
     use crate::colosseum::title_kept;
     use crate::combat::{ArenaKind, Element, Floor};
     use crate::economy::Flow;
+    use crate::fighter::form::Form;
     use crate::fighter::injury::{Injury, Location, Severity};
     use crate::fighter::melee::Pact;
-    use crate::ludus::LudusMove;
+    use crate::fighter::morale::Morale;
+    use crate::ludus::{LudusMove, Site};
     use crate::market::MarketNews;
     use crate::rivals::Profile;
     use crate::staff::{Person, Role, StaffNews};
@@ -1979,6 +1995,37 @@ mod tests {
         let summary = next_week(&mut state, &plan(Activity::Rest, false), &data);
         assert!(flows(&summary).contains(&(Flow::Maintenance, -i64::from(building.upkeep))));
         assert!(state.money < 0);
+    }
+
+    #[test]
+    fn buildings_standing_act_on_the_fighters_weeks() {
+        let data = data();
+        let mut bare = game(7, &data);
+        bare.fighters[0].morale = Morale::neutral();
+        bare.fighters[0].form = Form::new(50);
+        let mut built = bare.clone();
+        let building = |key: &str| data.ludus.buildings.iter().position(|b| b.key == key);
+        for (plot, key) in ["grenier", "dortoirs", "bains", "infirmerie"]
+            .into_iter()
+            .enumerate()
+        {
+            built.ludus.plots[plot] = Some(Site {
+                building: building(key).unwrap(),
+                weeks_left: 0,
+            });
+        }
+        // The infirmary needs a doctor.
+        let care = |state: &GameState| state.staff_effects(&data).medicine.care_weeks_off_percent;
+        assert_eq!(care(&built), care(&bare));
+        built.staff = Staff::of_levels(&[(Role::Doctor, 1)], &data.economy.staff);
+        bare.staff = built.staff.clone();
+        assert_eq!(care(&built), care(&bare) + 10);
+        let summary = next_week(&mut built, &plan(Activity::Rest, false), &data);
+        next_week(&mut bare, &plan(Activity::Rest, false), &data);
+        let upkeep = percent_of(data.economy.upkeep, 80);
+        assert!(flows(&summary).contains(&(Flow::Upkeep, -i64::from(upkeep))));
+        assert!(built.fighters[0].morale > bare.fighters[0].morale);
+        assert!(built.fighters[0].form > bare.fighters[0].form);
     }
 
     #[test]

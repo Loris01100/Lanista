@@ -2505,7 +2505,7 @@ fn forecast(
                     .strong()
                     .color(theme::BRONZE),
             );
-            let coaching = state.staff_effects().coaching;
+            let coaching = state.staff_effects(data).coaching;
             let before = f.form.value();
             let after = f
                 .form_after_week(plan.activity, coaching, &data.fighter)
