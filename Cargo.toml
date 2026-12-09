@@ -8,7 +8,7 @@ edition = "2024"
 rust-version = "1.91"
 authors = ["Loris01100"]
 repository = "https://github.com/Loris01100/Lanista"
-license-file = "LICENSE"
+license = "MIT OR Apache-2.0"
 publish = false
 
 [profile.release]

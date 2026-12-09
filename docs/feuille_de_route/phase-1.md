@@ -1,6 +1,6 @@
 # Phase 1 — Combat de base
 
-Objectif : le cœur du jeu, sans aucun affichage. Tout se passe dans `gladiator_core` et `tools`.
+Objectif : le cœur du jeu, sans aucun affichage. Tout se passe dans `lanista_core` et `tools`.
 
 - Structures `Arena`, `Fighter` (version simple : six stats, sept depuis la précision de la phase 5 bis, classe, deux ressources : mana et endurance), `FighterId`. Fait : `fighter.rs` et `combat.rs` ; la classe est un `ClassId` qui renverra aux données de `data/`.
 - Pas de temps fixe, déplacements, collisions cercle contre cercle, bords de l'arène. Fait : `combat::tick`, 30 ticks par seconde, décision des IA tous les 6 ticks (5 par seconde), arène rectangulaire, un seul rayon et une seule échelle de vitesse (`VIT × 0,1 m/s`) pour tous en attendant `data/` ; trait `CombatAi` minimal dans `ai` (actions : `Wait`, `Move`).
