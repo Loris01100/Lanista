@@ -615,6 +615,65 @@ mod tests {
     }
 
     #[test]
+    fn a_parcel_touches_a_plot_owned_without_wrapping_round_a_row() {
+        let mut rules = rules();
+        (rules.columns, rules.rows) = (3, 3);
+        let buyable = |start| {
+            let rules = LudusRules {
+                start,
+                ..rules.clone()
+            };
+            let ludus = Ludus::new(&rules);
+            assert_eq!(ludus.plots.len(), 9);
+            (0..9)
+                .filter(|&p| ludus.buyable(p, &rules))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(buyable(4), vec![1, 3, 5, 7]);
+        // The end of a row is not next to the start of the following one.
+        assert_eq!(buyable(2), vec![1, 5]);
+        assert_eq!(buyable(3), vec![0, 4, 6]);
+    }
+
+    #[test]
+    fn a_title_gives_its_effects() {
+        let mut rules = rules();
+        rules.parcel_prices = vec![0, 0, 0];
+        rules.families[0].title = Title::Renowned {
+            young_wage_off: 20,
+            potential_range_off: 25,
+        };
+        let mut ludus = Ludus::new(&rules);
+        for plot in 1..4 {
+            ludus.make(LudusMove::BuyParcel(plot), 0, &rules).unwrap();
+        }
+        for (plot, building) in [(0, 1), (1, 1), (2, 0)] {
+            ludus
+                .make(LudusMove::Build { plot, building }, 1000, &rules)
+                .unwrap();
+        }
+        ludus.week(&rules);
+        ludus.week(&rules);
+        let effects = ludus.effects(&rules);
+        assert_eq!(effects.young_wage_off, 20);
+        assert_eq!(
+            (effects.wage_off(22, &rules), effects.wage_off(23, &rules)),
+            (20, 0)
+        );
+        let scouting = Scouting {
+            revealed_per_week: 1,
+            range_width_percent: 100,
+            potential_range_percent: 40,
+            personality: false,
+            ease: false,
+        };
+        assert_eq!(effects.scouting(scouting).potential_range_percent, 30);
+        // The same three buildings under a doctors' title.
+        rules.families[0].title = Title::Doctors { spared: 15 };
+        assert_eq!(ludus.effects(&rules).after_effects_spared, 15);
+    }
+
+    #[test]
     fn a_rival_follows_its_plan_buying_room_and_keeping_its_reserve() {
         let rules = rules();
         let mut ludus = Ludus::new(&rules);
