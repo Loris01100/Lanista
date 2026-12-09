@@ -15,11 +15,18 @@ pub struct Language {
 }
 
 /// The game's languages, the first one by default.
-pub const LANGUAGES: &[Language] = &[Language {
-    code: "fr",
-    name: "Français",
-    source: include_str!("../../../assets/lang/fr.ftl"),
-}];
+pub const LANGUAGES: &[Language] = &[
+    Language {
+        code: "fr",
+        name: "Français",
+        source: include_str!("../../../assets/lang/fr.ftl"),
+    },
+    Language {
+        code: "en",
+        name: "English",
+        source: include_str!("../../../assets/lang/en.ftl"),
+    },
+];
 
 thread_local! {
     static BUNDLE: RefCell<(&'static str, FluentBundle<FluentResource>)> =
@@ -123,6 +130,8 @@ mod tests {
     fn a_language_is_chosen_by_its_code() {
         assert!(!set_language("xx"));
         assert_eq!(language(), "fr");
+        assert!(set_language("en"));
+        assert_eq!(tr!("weeks", n = 3), "3 weeks");
         assert!(set_language("fr"));
         assert_eq!(language(), "fr");
     }
@@ -159,6 +168,40 @@ mod tests {
             .collect();
         assert!(keys.len() > 100, "{} keys found", keys.len());
         assert_in_every_language(&keys);
+    }
+
+    /// Each message's `$arguments`, by key; a message's lines are its own until the next key.
+    fn arguments(source: &str) -> std::collections::BTreeMap<&str, Vec<&str>> {
+        let mut messages = std::collections::BTreeMap::new();
+        let mut key = "";
+        for line in source.lines().filter(|l| !l.starts_with('#')) {
+            if !line.starts_with([' ', '}'])
+                && let Some((k, _)) = line.split_once(" =")
+            {
+                key = k;
+            }
+            let found = line.split('$').skip(1).filter_map(|rest| {
+                let end = rest.find(|c: char| !c.is_alphanumeric() && c != '_' && c != '-');
+                rest.get(..end.unwrap_or(rest.len()))
+            });
+            let list: &mut Vec<&str> = messages.entry(key).or_default();
+            list.extend(found);
+            list.sort_unstable();
+            list.dedup();
+        }
+        messages
+    }
+
+    #[test]
+    fn every_language_uses_only_the_arguments_of_the_french() {
+        let french = arguments(LANGUAGES[0].source);
+        for language in &LANGUAGES[1..] {
+            for (key, used) in arguments(language.source) {
+                let given = french.get(key).map_or(&[][..], Vec::as_slice);
+                let extra: Vec<_> = used.iter().filter(|a| !given.contains(a)).collect();
+                assert!(extra.is_empty(), "{}.ftl, {key}: {extra:?}", language.code);
+            }
+        }
     }
 
     #[test]

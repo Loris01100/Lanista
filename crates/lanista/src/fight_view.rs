@@ -955,14 +955,21 @@ impl FightView {
                 continue;
             }
             let share = to_f32((f64::from(fighter.round_damage) / needed).min(1.0));
-            let color = if in_danger(&self.arena, fighter) {
-                DANGER
-            } else {
-                SAFE
-            };
+            let danger = in_danger(&self.arena, fighter);
+            let color = if danger { DANGER } else { SAFE };
             let (x, y) = (p.x - width / 2.0, p.y - GAUGE_RISE);
             draw_rectangle(x, y, width, height, GAUGE_BACK);
             draw_rectangle(x, y, width * share.max(0.08), height, color);
+            // A shape too, for whoever cannot tell the red from the green.
+            if danger {
+                let (half, top) = (height * 1.5, y - height * 3.5);
+                draw_triangle(
+                    vec2(p.x - half, top),
+                    vec2(p.x + half, top),
+                    vec2(p.x, y - height * 0.5),
+                    DANGER,
+                );
+            }
         }
     }
 
