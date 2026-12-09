@@ -1857,7 +1857,7 @@ mod tests {
         let price = i64::from(data.ludus.buildings[0].price);
         state.money = price + cost + upkeep + wage + cost - 1;
         let build = LudusMove::Build {
-            plot: 0,
+            plot: usize::try_from(data.ludus.start).unwrap(),
             building: 0,
         };
         assert_eq!(state.unpaid(&plans, &[build], &data), [false, true]);
