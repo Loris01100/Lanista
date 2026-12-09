@@ -11,6 +11,9 @@ use crate::saves::{self, Display};
 
 /// The interface sizes offered, in percent of the theme's.
 const INTERFACE_SIZES: [u16; 6] = [75, 100, 125, 150, 175, 200];
+/// The text sizes offered, in percent of the theme's, on top of the interface's: the
+/// fight caps the interface's size, not the text's.
+const TEXT_SIZES: [u16; 3] = [100, 125, 150];
 /// Width of the options, so that changing tabs does not resize them.
 const WIDTH: f32 = 420.0;
 
@@ -29,9 +32,11 @@ thread_local! {
     static TAB: Cell<Tab> = Cell::new(Tab::default());
 }
 
-/// Puts the window in full screen or not and sizes the interface as `display` says.
-pub fn apply(display: Display) {
+/// Puts the window in full screen or not and sizes the interface and its text as
+/// `display` says.
+pub fn apply(ui: &egui::Context, display: Display) {
     DISPLAY.set(display);
+    crate::theme::set_text_size(ui, display.text);
     macroquad::window::set_fullscreen(display.fullscreen);
     reesch::set_ui_scale(f32::from(display.interface) / 100.0);
 }
@@ -80,7 +85,7 @@ pub fn window(
     }
     TAB.set(tab);
     if display != DISPLAY.get() {
-        apply(display);
+        apply(ui, display);
         set = true;
     }
     if let Some(code) = language {
@@ -94,18 +99,29 @@ pub fn window(
     failed.map(|e| tr!("save-failed", error = e.to_string()))
 }
 
-/// Full screen, the interface's size and the cutscenes, changed in `display`.
+/// Full screen, the interface's and the text's sizes and the cutscenes, changed in `display`.
 fn graphics_tab(ui: &mut egui::Ui, display: &mut Display) {
     ui.checkbox(&mut display.fullscreen, tr!("fullscreen"));
     ui.checkbox(&mut display.entrance, tr!("entrance-option"));
     ui.checkbox(&mut display.fatal_blow, tr!("fatal-blow-option"));
+    size_picker(
+        ui,
+        tr!("interface-size"),
+        &mut display.interface,
+        &INTERFACE_SIZES,
+    );
+    size_picker(ui, tr!("text-size"), &mut display.text, &TEXT_SIZES);
+}
+
+/// A size in percent, picked among `sizes`.
+fn size_picker(ui: &mut egui::Ui, label: String, size: &mut u16, sizes: &[u16]) {
     ui.horizontal(|ui| {
-        ui.label(tr!("interface-size"));
-        egui::ComboBox::from_id_salt("interface-size")
-            .selected_text(format!("{} %", display.interface))
+        ui.label(&label);
+        egui::ComboBox::from_id_salt(label)
+            .selected_text(format!("{size} %"))
             .show_ui(ui, |ui| {
-                for size in INTERFACE_SIZES {
-                    ui.selectable_value(&mut display.interface, size, format!("{size} %"));
+                for &choice in sizes {
+                    ui.selectable_value(size, choice, format!("{choice} %"));
                 }
             });
     });

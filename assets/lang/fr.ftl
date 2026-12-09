@@ -1137,6 +1137,7 @@ entrance-option = Entrée des combattants avant le combat
 fatal-blow-option = Coup fatal au ralenti dans un duel
 replay = Reprise
 interface-size = Taille de l'interface :
+text-size = Taille du texte :
 music = Musique
 effects = Effets
 

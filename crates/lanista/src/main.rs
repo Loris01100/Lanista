@@ -115,7 +115,7 @@ async fn main() {
         audio,
         |ui, _assets| {
             theme::apply(ui);
-            options::apply(display);
+            options::apply(ui, display);
         },
         Box::new(TitleScreen::new(data, folder, bindings)),
     )

@@ -953,6 +953,10 @@ fn anatomy(ui: &mut egui::Ui, log: &[Event], f: &Fighter) {
                         let lasting = injuries.iter().any(|i| i.is_permanent());
                         let back = if lasting { red } else { bronze };
                         name = name.background_color(back).color(dark);
+                        // Underlined too, for whoever cannot tell the red from the bronze.
+                        if lasting {
+                            name = name.underline();
+                        }
                     }
                     ui.vertical_centered(|ui| {
                         let label = ui.label(name);
