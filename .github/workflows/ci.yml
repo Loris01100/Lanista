@@ -64,6 +64,8 @@ jobs:
         with:
           # A failing test must not throw away the compiled dependencies.
           cache-on-failure: true
+          # Only pushes save it: a pull request's run, cancelled midway, would keep a half-built cache for good.
+          save-if: ${{ github.event_name == 'push' }}
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - run: cargo clippy --workspace --all-targets -- -D warnings
