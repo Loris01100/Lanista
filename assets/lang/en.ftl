@@ -538,6 +538,12 @@ menu-alerts = Alerts
 menu-active = { $active } / { $max } active fighters
 menu-next-week = Next week
 menu-next-week-hint = Play the week (Space)
+menu-same-plan = Same plan
+menu-same-plan-hint = Repeat last week's plan: same fight, training, rest or challenge for each fighter (melees, titles and travel excepted)
+blocker-title = Play the week anyway?
+blocker-hurt = { $fighter } is entered in a fight despite their injury or illness
+blocker-contract = { $fighter }'s contract ends this week: they will leave free unless renewed
+blocker-play = Play anyway
 menu-unpaid = ⚠ Not enough money: { $count ->
     [one] 1 fighter
    *[other] { $count } fighters
