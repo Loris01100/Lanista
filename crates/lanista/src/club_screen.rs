@@ -29,6 +29,7 @@ use lanista_core::economy::Flow;
 use lanista_core::fighter::care::CareRules;
 use lanista_core::fighter::career::{
     Activity, CareerFighter, Duty, FightSummary, Orders, Record, Status, WeekPlan,
+    badly_hurt_or_ill,
 };
 use lanista_core::fighter::equipment::Refused;
 use lanista_core::fighter::fame::{Fame, FightResult};
@@ -192,9 +193,8 @@ pub struct ClubScreen {
     options_open: bool,
     /// Whether the game's window (save slots, main menu) is laid over the screen.
     game_open: bool,
-    /// Whether the window telling the player the club has no fighter is laid over the
-    /// screen.
-    no_fighter_open: bool,
+    /// The window laid over the screen in place of playing the week, if any.
+    held: Option<Held>,
     /// The continent the colosseums view shows, the club's at first.
     shown_continent: Continent,
     /// The prestige of the colosseums the colosseums view shows; `None` shows them all.
@@ -249,7 +249,7 @@ impl ClubScreen {
             shown_issue: None,
             options_open: false,
             game_open: false,
-            no_fighter_open: false,
+            held: None,
             bindings,
         };
         screen.read_journal();
@@ -519,6 +519,13 @@ impl ClubScreen {
                 .add(next)
                 .on_hover_text(tr!("menu-next-week-hint"))
                 .clicked();
+            let repeat = ui.add_enabled(
+                self.state.journal.last.is_some(),
+                egui::Button::new(tr!("menu-same-plan")),
+            );
+            if repeat.on_hover_text(tr!("menu-same-plan-hint")).clicked() {
+                self.repeat_last_week();
+            }
             ui.toggle_value(&mut self.game_open, tr!("game"));
             ui.toggle_value(&mut self.options_open, tr!("options"));
         });
@@ -850,10 +857,10 @@ impl ClubScreen {
                 .any(|m| matches!(m, Move::Sign(..) | Move::Offer(..)))
     }
 
-    /// The window over the screen while `no_fighter_open`: the club has no fighter, the
+    /// The window over the screen while `held` is `Held::NoFighter`: the club has no fighter, the
     /// week waits for one from the market.
     fn no_fighter_window(&mut self, ui: &egui::Context) {
-        if !self.no_fighter_open {
+        if self.held != Some(Held::NoFighter) {
             return;
         }
         let mut market = false;
@@ -871,7 +878,96 @@ impl ClubScreen {
             self.go_to(View::Market);
         }
         if market || close || modal.should_close() {
-            self.no_fighter_open = false;
+            self.held = None;
+        }
+    }
+
+    /// What the player may not mean to play the week with, each with the view where
+    /// the player acts on it: a fighter badly hurt or ill who fights, a contract that
+    /// ends with the week and is not being renewed.
+    fn blockers(&self) -> Vec<(String, View)> {
+        let mut blockers = Vec::new();
+        for (i, f) in self.state.fighters.iter().enumerate() {
+            if f.status != Status::Active {
+                continue;
+            }
+            let name = fighter_name(i, f, &self.data);
+            let fights = self
+                .decisions
+                .plans
+                .get(i)
+                .is_some_and(|p| p.activity.fights());
+            if fights && badly_hurt_or_ill(f) {
+                blockers.push((tr!("blocker-hurt", fighter = name.as_str()), View::Sheet(i)));
+            }
+            let renewed = self
+                .decisions
+                .moves
+                .iter()
+                .any(|m| matches!(m, Move::Renew(r, _) if *r == i));
+            if !renewed && self.state.contract_ends_this_week(i, &self.data) {
+                blockers.push((
+                    tr!("blocker-contract", fighter = name.as_str()),
+                    View::Market,
+                ));
+            }
+        }
+        blockers
+    }
+
+    /// The window over the screen while `held` is `Held::Blockers`, listing the `blockers`, each
+    /// a link to where it is settled. Returns whether the player plays the week anyway.
+    fn blockers_window(&mut self, ui: &egui::Context) -> bool {
+        if self.held != Some(Held::Blockers) {
+            return false;
+        }
+        let (mut play, mut close, mut goto) = (false, false, None);
+        let blockers = self.blockers();
+        let modal = egui::Modal::new(egui::Id::new("blockers")).show(ui, |ui| {
+            ui.set_width(GAME_WIDTH);
+            ui.heading(tr!("blocker-title"));
+            for (text, view) in blockers {
+                if ui.link(text).clicked() {
+                    goto = Some(view);
+                }
+            }
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                play = ui.button(tr!("blocker-play")).clicked();
+                close = ui.button(tr!("cancel")).clicked();
+            });
+        });
+        if let Some(view) = goto {
+            self.go_to(view);
+        }
+        if play || close || goto.is_some() || modal.should_close() {
+            self.held = None;
+        }
+        play
+    }
+
+    /// Each fighter's week as it was last week, when it may be had again: a duel,
+    /// training, rest or a challenge the rival still accepts, its equipment refused as
+    /// then. One-week activities (melee, title fight, journey) keep this week's plan.
+    fn repeat_last_week(&mut self) {
+        let Some(last) = &self.state.journal.last else {
+            return;
+        };
+        for (i, report) in last.summary.reports.iter().enumerate() {
+            let (Some(report), Some(plan)) = (report, self.decisions.plans.get_mut(i)) else {
+                continue;
+            };
+            let again = match report.plan.activity {
+                Activity::Fight(_) | Activity::Train | Activity::Rest => true,
+                Activity::Challenge(id, rival) => {
+                    self.state.may_challenge(i, id, rival, &self.data)
+                }
+                Activity::TitleFight(_) | Activity::Melee(_) | Activity::Travel(_) => false,
+            };
+            if again && self.state.fighters[i].status == Status::Active {
+                plan.activity = report.plan.activity;
+                plan.refused = report.plan.refused;
+            }
         }
     }
 
@@ -1305,7 +1401,7 @@ impl ClubScreen {
     fn keys_free(&self) -> bool {
         !self.options_open
             && !self.game_open
-            && !self.no_fighter_open
+            && self.held.is_none()
             && self.state.starters.is_empty()
             && self.terms_draft.is_none()
     }
@@ -1359,11 +1455,16 @@ impl Screen for ClubScreen {
         self.no_fighter_window(ui);
         self.starter_window(ui);
         if play && self.state.starters.is_empty() {
-            if self.can_play() {
+            if !self.can_play() {
+                self.held = Some(Held::NoFighter);
+            } else if self.blockers().is_empty() {
                 self.next_week();
             } else {
-                self.no_fighter_open = true;
+                self.held = Some(Held::Blockers);
             }
+        }
+        if self.blockers_window(ui) {
+            self.next_week();
         }
         Transition::None
     }
@@ -1371,6 +1472,15 @@ impl Screen for ClubScreen {
     fn draw(&self, _assets: &Assets) {
         clear_background(BACKGROUND);
     }
+}
+
+/// Why the week was not played when asked: the window laid over the screen instead.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Held {
+    /// The club has no fighter to play it with.
+    NoFighter,
+    /// Something the player may not mean to play it with (`ClubScreen::blockers`).
+    Blockers,
 }
 
 /// Width a column of a fighter's page needs, side by side with the other.
@@ -4352,6 +4462,39 @@ mod tests {
         assert!(arm.starts_with("Bras droit"), "{arm}");
         // The alert leads to the fighter's sheet.
         assert_eq!(screen.alerts()[0].1, View::Sheet(0));
+    }
+
+    #[test]
+    fn a_hurt_fighter_who_fights_or_an_ending_contract_holds_the_week_back() {
+        let mut screen = screen(7);
+        assert_eq!(screen.blockers(), []);
+        screen.state.fighters[0].injuries.push(Injury {
+            location: lanista_core::fighter::injury::Location::Arm(Side::Right),
+            severity: Severity::Medium,
+            weeks_left: 3,
+        });
+        screen.decisions.plans[0].activity = Activity::Fight(ColosseumId(0));
+        assert_eq!(screen.blockers()[0].1, View::Sheet(0));
+        screen.decisions.plans[0].activity = Activity::Rest;
+        assert_eq!(screen.blockers(), []);
+        // The off-season's first week: contracts in their last season end with it.
+        let calendar = &screen.data.calendar;
+        screen.state.week = u64::from(calendar.competition_weeks + calendar.great_event_weeks + 1);
+        screen.state.fighters[0].contract.as_mut().unwrap().ends = 1;
+        assert_eq!(screen.blockers()[0].1, View::Market);
+        let terms = GameState::asked_terms(&screen.state.fighters[0], &screen.data);
+        screen.decisions.moves.push(Move::Renew(0, terms));
+        assert_eq!(screen.blockers(), []);
+    }
+
+    #[test]
+    fn the_same_plan_as_last_week_is_had_again() {
+        let mut screen = screen(7);
+        screen.decisions.plans[0].activity = Activity::Rest;
+        screen.next_week();
+        assert_ne!(screen.decisions.plans[0].activity, Activity::Rest);
+        screen.repeat_last_week();
+        assert_eq!(screen.decisions.plans[0].activity, Activity::Rest);
     }
 
     #[test]
