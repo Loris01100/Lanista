@@ -173,6 +173,7 @@ mod tests {
         title_defense: 30,
         melee: 30,
         training: 5,
+        travel: 10,
         rest: 20,
     };
 

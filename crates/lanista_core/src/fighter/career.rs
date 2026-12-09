@@ -489,7 +489,8 @@ impl CareerFighter {
         rules: &FighterRules,
     ) -> Form {
         let event = match activity {
-            Activity::Rest | Activity::Travel(_) => return self.rested_form(rules),
+            Activity::Rest => return self.rested_form(rules),
+            Activity::Travel(_) => FormEvent::Travel,
             Activity::Train => {
                 let lost = self.training_form_lost(coaching, rules);
                 return Form::new(self.form.value().saturating_sub(lost));
@@ -530,7 +531,10 @@ impl CareerFighter {
         let mut report = self.begin_melee_week(plan, staff, data)?;
         let rules = &data.fighter;
         match plan.activity {
-            Activity::Rest | Activity::Travel(_) | Activity::Melee(_) => {
+            Activity::Travel(_) => {
+                self.form = self.form.after(FormEvent::Travel, &rules.form);
+            }
+            Activity::Rest | Activity::Melee(_) => {
                 let before = self.form.value();
                 self.form = self.rested_form(rules);
                 if plan.activity == Activity::Rest {

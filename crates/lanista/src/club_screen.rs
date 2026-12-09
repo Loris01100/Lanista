@@ -3947,9 +3947,9 @@ mod tests {
     #[test]
     fn three_seasons_where_a_club_becomes_a_rival_one_closes_and_one_is_founded() {
         let data = Rc::new(DesignData::load().unwrap());
-        // Seed 2: the challenges of seed 1 no longer kill early enough since fighters
-        // travel.
-        let mut screen = screen(2);
+        // Seed 3: the challenges of seeds 1 and 2 no longer kill early enough since
+        // fighters travel, then since travel tires them.
+        let mut screen = screen(3);
         let mut rivalry = None;
         let (mut closed, mut founded) = (false, false);
         for _ in 0..3 * u64::from(data.calendar.season_weeks()) {
