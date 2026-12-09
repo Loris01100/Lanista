@@ -971,6 +971,8 @@ controls = Contrôles
 speed-slow = ×0,5
 speed-normal = ×1
 speed-fast = ×1,5
+hold = Pause
+step-decision = Décision suivante
 skip-to-result = Passer au résultat
 continue = Continuer
 pause = Pause
@@ -1086,6 +1088,14 @@ state-trapped = { $percent ->
        *[other] Pris au piège : +{ $percent } % de dégâts subis, { $seconds } s
     }
 state-poisoned = Empoisonné : -{ $percent } % de PV par seconde, { $seconds } s
+state-stunned-hint = À terre : n'agit pas et ne peut pas être touché. S'il ne se relève pas, il est mis K.-O.
+state-bleeding-hint = Cette partie du corps perd des PV chaque seconde, jusqu'à la fin du saignement.
+state-blinded-hint = Ses attaques touchent moins souvent. Les pertes de précision s'additionnent.
+state-trapped-hint = { $percent ->
+        [0] Retenu : il ne peut ni agir ni bouger, mais reste exposé aux coups. Le premier coup qui lui ôte des PV le libère.
+       *[other] Pris au piège : il ne peut ni agir ni bouger et subit { $percent } % de dégâts en plus. Le premier coup qui lui ôte des PV le libère.
+    }
+state-poisoned-hint = Perd une part de ses PV max chaque seconde, jusqu'à la fin du poison.
 final-duel = Duel final
 elimination-next = Élimination dans { $seconds } s : { $out ->
         [1] 1 combattant sort

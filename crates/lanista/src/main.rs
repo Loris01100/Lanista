@@ -26,9 +26,12 @@ use title_screen::TitleScreen;
 #[derive(Clone, PartialEq)]
 enum Action {
     Quit,
-    SlowSpeed,
-    NormalSpeed,
-    FastSpeed,
+    /// A fight speed, its index in `combat_screen::SPEEDS`.
+    Speed(usize),
+    /// Hold the fights, or let them go on.
+    Hold,
+    /// Play the fights to their next decision, then hold them.
+    Step,
     /// Skip to the fight's result.
     Skip,
     /// Play the club's next week.
@@ -87,9 +90,11 @@ async fn main() {
     }
     let bindings = Bindings::new(vec![
         (Action::Quit, Button::Key(KeyCode::Escape)),
-        (Action::SlowSpeed, Button::Key(KeyCode::Key1)),
-        (Action::NormalSpeed, Button::Key(KeyCode::Key2)),
-        (Action::FastSpeed, Button::Key(KeyCode::Key3)),
+        (Action::Speed(0), Button::Key(KeyCode::Key1)),
+        (Action::Speed(1), Button::Key(KeyCode::Key2)),
+        (Action::Speed(2), Button::Key(KeyCode::Key3)),
+        (Action::Hold, Button::Key(KeyCode::Space)),
+        (Action::Step, Button::Key(KeyCode::Right)),
         (Action::Skip, Button::Key(KeyCode::Enter)),
         (Action::NextWeek, Button::Key(KeyCode::Space)),
         (Action::PreviousFighter, Button::Key(KeyCode::Left)),
