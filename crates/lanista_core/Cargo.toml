@@ -28,6 +28,10 @@ proptest = "1.12.0"
 name = "melee"
 harness = false
 
+[[bench]]
+name = "world"
+harness = false
+
 # No doctests: rustdoc would only compile an empty run.
 [lib]
 doctest = false

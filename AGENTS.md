@@ -35,7 +35,7 @@ cargo run --release -p tools --bin calibrate -- --fights 20000    # fit data/sta
 cargo run --release -p tools --bin compare -- --fights 20000      # real duels against the model, fails on a gap over --tolerance points
 cargo test                           # all crates
 cargo test -p lanista_core <name>    # single test (substring filter)
-cargo bench -p lanista_core          # melee timings (criterion, benches/melee.rs)
+cargo bench -p lanista_core          # melee and week timings (criterion, benches/melee.rs, benches/world.rs)
 cargo mutants -p lanista_core -f <file>  # mutation testing: changes no test catches (slow, one file at a time; on Windows, run from a git worktree)
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
