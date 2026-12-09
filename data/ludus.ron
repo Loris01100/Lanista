@@ -9,6 +9,8 @@
     parcel_prices: [3000, 5000, 8000, 12000, 17000, 23000, 30000, 38000, 47000, 57000, 68000],
     // Share of its effect each copy of a building gives, in percent: three at most.
     copy_percents: [100, 60, 30],
+    // `Youth` helps fighters up to this age: under 23.
+    youth_age: 22,
     // Three buildings of a family give the club its specialty (`specialty-<key>`).
     families: [
         (key: "entrainement", specialty: "ecole_renommee"),

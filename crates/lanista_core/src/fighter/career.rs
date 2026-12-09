@@ -531,7 +531,13 @@ impl CareerFighter {
         let rules = &data.fighter;
         match plan.activity {
             Activity::Rest | Activity::Travel(_) | Activity::Melee(_) => {
+                let before = self.form.value();
                 self.form = self.rested_form(rules);
+                if plan.activity == Activity::Rest {
+                    let gained = self.form.value().saturating_sub(before);
+                    let more = percent_of(gained, staff.ludus.rest);
+                    self.form = Form::new(self.form.value().saturating_add(more));
+                }
                 if !matches!(plan.activity, Activity::Melee(_)) {
                     self.take_rest(rules);
                 }
@@ -540,6 +546,9 @@ impl CareerFighter {
                 let coaching = staff.coaching;
                 let lost = self.training_form_lost(coaching, rules);
                 let mut coaching_percent = coaching.progress_percent;
+                if self.age <= data.ludus.youth_age {
+                    coaching_percent += staff.ludus.youth;
+                }
                 let traits = &rules.traits;
                 if self.has(Trait::Workaholic) {
                     coaching_percent += traits.workaholic.training_percent;
@@ -571,6 +580,9 @@ impl CareerFighter {
                     stranger = Self::random(rng, data);
                     (&mut stranger, Medicine::default())
                 };
+                if matches!(plan.activity, Activity::TitleFight(_)) {
+                    self.feel(MoraleEvent::Lifted(staff.ludus.big_fights), rules);
+                }
                 let medicine = [staff.medicine, theirs];
                 let floor = data.world.floor(id);
                 let refused = plan.refused;
@@ -606,6 +618,7 @@ impl CareerFighter {
             return None;
         }
         self.keep_routine(plan.activity, &data.fighter.traits);
+        self.feel(MoraleEvent::Lifted(staff.ludus.morale), &data.fighter);
         if plan.loadout != self.loadout && self.has(Trait::Superstitious) {
             let lost = data.fighter.traits.superstitious.loadout_morale;
             self.feel(MoraleEvent::Lowered(lost), &data.fighter);
