@@ -161,15 +161,8 @@ fn release(state: &mut GameState, i: usize, data: &DesignData) {
 /// At the start of the off-season, the club's fighters whose contract ends this season
 /// leave, free agents.
 pub(super) fn contracts_end(state: &mut GameState, data: &DesignData) -> Vec<MarketNews> {
-    if !off_season_starts(state, data) {
-        return Vec::new();
-    }
-    let season = state.date(data).season;
     let ended: Vec<usize> = (0..state.fighters.len())
-        .filter(|&i| {
-            let fighter = &state.fighters[i];
-            fighter.status == Status::Active && fighter.contract.is_some_and(|c| c.ends <= season)
-        })
+        .filter(|&i| state.contract_ends_this_week(i, data))
         .collect();
     for &i in &ended {
         release(state, i, data);

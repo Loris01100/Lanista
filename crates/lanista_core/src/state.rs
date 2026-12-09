@@ -673,6 +673,17 @@ impl GameState {
             .count()
     }
 
+    /// Whether the club's fighter `i` leaves at the end of the week about to be played,
+    /// its contract over at the start of the off-season (`transfers::contracts_end`).
+    #[must_use]
+    pub fn contract_ends_this_week(&self, i: usize, data: &DesignData) -> bool {
+        let season = self.date(data).season;
+        clubs::off_season_starts(self, data)
+            && self.fighters.get(i).is_some_and(|f| {
+                f.status == Status::Active && f.contract.is_some_and(|c| c.ends <= season)
+            })
+    }
+
     /// Whether the club has a place for one more fighter in activity.
     #[must_use]
     pub fn can_hire(&self, data: &DesignData) -> bool {

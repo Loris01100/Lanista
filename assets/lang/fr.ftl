@@ -554,6 +554,8 @@ menu-alerts = Alertes
 menu-active = { $active } / { $max } combattants en activité
 menu-next-week = Semaine suivante
 menu-next-week-hint = Jouer la semaine (Espace)
+menu-same-plan = Même plan
+menu-same-plan-hint = Reprendre le plan de la semaine dernière : même combat, entraînement, repos ou défi pour chacun (mêlées, titres et voyages exceptés)
 menu-unpaid = ⚠ Caisse insuffisante : { $count ->
     [one] 1 combattant
    *[other] { $count } combattants
@@ -589,6 +591,11 @@ pending-market = Marché : { $what }
 pending-staff = Personnel : { $what }
 pending-ludus = { $school } : { $what }
 pending-counter-offer = Marché : { $club } demande { $price } pour { $fighter }
+
+blocker-title = Jouer la semaine quand même ?
+blocker-hurt = { $fighter } est inscrit à un combat malgré sa blessure ou sa maladie
+blocker-contract = Le contrat de { $fighter } finit cette semaine : il partira libre sans renouvellement
+blocker-play = Jouer quand même
 
 alert-debts = Dettes : { $money }
 alert-injury = { $fighter } : blessure, { $injury }
