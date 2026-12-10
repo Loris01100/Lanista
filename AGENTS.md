@@ -96,4 +96,4 @@ Tests: `proptest` for invariants (HP never above max, a combat always ends), `in
 - `Cargo.lock` is committed (binary project).
 - `.githooks/pre-commit` rejects unformatted code; enable once per clone with `git config core.hooksPath .githooks`.
 - Git LFS tracks `*.png`, `*.ogg`, `*.wav`, `*.aseprite`, `*.ttf`, `*.otf`; line endings normalized to LF.
-- One branch per feature, merged into `main` by pull request; `main` is protected (pull request required, CI green) and always working.
+- One branch per feature, cut from `develop` and merged into it by pull request (auto-merge once CI is green); `develop` goes into `main` by a release pull request the developer merges by hand. Rulesets protect both branches (pull request required, `lint`, `python` and both `test` jobs green, no deletion nor force push); the repository admin may bypass them on `develop` only. `main` is always working. In Claude Code, `/pr` pushes the committed branch and opens its pull request into `develop` with auto-merge on; `/release` opens the `develop` → `main` pull request and never merges it (`.claude/skills/`).
