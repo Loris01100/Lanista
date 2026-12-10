@@ -51,7 +51,7 @@ Python module `lanista_py` (PyO3, cdylib, no Rust tests): create `python/.venv` 
 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs all of the above; clippy and tests run on both Windows and Linux so determinism breaks show up. Each push to `main` also runs the SonarQube Cloud analysis with coverage (`sonar` job, `sonar-project.properties`, `SONAR_TOKEN` repository secret; automatic analysis is off in SonarQube Cloud). Pull requests into `develop` fail fast (a failing `lint` or OS cancels the rest of the run); pull requests into `main` run every job to the end. Any clippy warning fails CI, and the `pedantic` group is on for the whole workspace (`[workspace.lints.clippy]` in the root `Cargo.toml`; each crate has `[lints] workspace = true`, which a new crate must add too). Fix a lint rather than silencing it, or use a local `#[expect(clippy::…, reason = "…")]`. Package metadata (edition, authors, repository, `license-file`, `publish = false`) lives in `[workspace.package]` and each crate inherits it with `<field>.workspace = true`; a new crate must do the same. `publish = false` is what lets `deny.toml` skip license checks for workspace crates. The code is proprietary (all rights reserved, see `LICENSE`).
 
-`[profile.dev.package."*"] opt-level = 2` in the root `Cargo.toml` is deliberate: simulations are too slow with unoptimized dependencies in debug.
+`[profile.dev.package."*"] opt-level = 2` and `[profile.dev.package.lanista_core] opt-level = 1` in the root `Cargo.toml` are deliberate: simulations are too slow unoptimized in debug (the test suite takes five times longer without the second).
 
 ## Crates
 
