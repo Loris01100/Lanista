@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 repository.workspace = true
-license-file.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [dependencies]
@@ -26,6 +26,10 @@ proptest = "1.12.0"
 
 [[bench]]
 name = "melee"
+harness = false
+
+[[bench]]
+name = "world"
 harness = false
 
 # No doctests: rustdoc would only compile an empty run.

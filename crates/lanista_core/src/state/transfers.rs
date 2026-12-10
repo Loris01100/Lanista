@@ -101,7 +101,8 @@ pub(super) fn market_moves(
                     news.push(MarketNews::GrudgeRefused(a));
                     continue;
                 }
-                if !economy.contracts.accepts(agent, terms, &economy.market) {
+                let market = (&economy.market, state.wage_off(agent, data));
+                if !economy.contracts.accepts(agent, terms, market) {
                     news.push(MarketNews::SignRefused(a));
                     continue;
                 }
@@ -134,10 +135,11 @@ fn renew(state: &mut GameState, i: usize, terms: Terms, data: &DesignData) -> Ma
     let economy = &data.economy;
     let rules = &economy.contracts;
     let season = state.date(data).season;
+    let off = state.wage_off(&state.fighters[i], data);
     let fighter = &mut state.fighters[i];
     if fighter.morale.value() < rules.renewal_morale {
         MarketNews::RenewalRefused(i)
-    } else if rules.accepts(fighter, terms, &economy.market) {
+    } else if rules.accepts(fighter, terms, (&economy.market, off)) {
         fighter.contract = Some(terms.signed(season));
         MarketNews::Renewed(i)
     } else {
@@ -161,15 +163,8 @@ fn release(state: &mut GameState, i: usize, data: &DesignData) {
 /// At the start of the off-season, the club's fighters whose contract ends this season
 /// leave, free agents.
 pub(super) fn contracts_end(state: &mut GameState, data: &DesignData) -> Vec<MarketNews> {
-    if !off_season_starts(state, data) {
-        return Vec::new();
-    }
-    let season = state.date(data).season;
     let ended: Vec<usize> = (0..state.fighters.len())
-        .filter(|&i| {
-            let fighter = &state.fighters[i];
-            fighter.status == Status::Active && fighter.contract.is_some_and(|c| c.ends <= season)
-        })
+        .filter(|&i| state.contract_ends_this_week(i, data))
         .collect();
     for &i in &ended {
         release(state, i, data);
@@ -394,6 +389,7 @@ fn wanted_agent(state: &GameState, club: usize, data: &DesignData) -> Option<usi
         .recruiter()
         .map(|r| r.scouting)
         .unwrap_or_default();
+    let scouting = rival.ludus.effects(&data.ludus).scouting(scouting);
     let agents = &state.free_agents;
     let open = |a: &usize| {
         agents[*a].status == Status::Active

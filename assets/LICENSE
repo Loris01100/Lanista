@@ -1,0 +1,9 @@
+Copyright (c) 2026 Loris01100. All rights reserved.
+
+The files in this folder (graphics, sounds, texts, AI models) are not covered
+by the code's MIT or Apache-2.0 license. No permission is granted to use, copy,
+modify or distribute them outside of the game without prior written permission
+from the copyright holder.
+
+Exception: files taken from elsewhere keep their own license, given next to
+them (the fonts in fonts/, under the SIL Open Font License: OFL-*.txt).

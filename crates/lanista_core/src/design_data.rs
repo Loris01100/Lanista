@@ -10,7 +10,7 @@ use crate::colosseum::{Continent, WorldRules};
 use crate::combat::{
     ArenaKind, ArenaLayout, CombatRules, DamageKind, Element, Pillar, RADIUS, Range,
 };
-use crate::economy::EconomyRules;
+use crate::economy::{EconomyRules, Wealth};
 use crate::fighter::appearance::{AppearanceRules, LayerRule};
 use crate::fighter::care::CareRules;
 use crate::fighter::career::CareerRules;
@@ -562,6 +562,17 @@ impl DesignData {
         let known = |key: &String| ludus.families.iter().any(|f| &f.key == key);
         if !ludus.buildings.iter().all(|b| known(&b.family)) {
             return Err(invalid("buildings", "a family not in families"));
+        }
+        for wealth in Wealth::ALL {
+            let plan = ludus.rival_plans.get(wealth);
+            for key in plan {
+                if !ludus.buildings.iter().any(|b| &b.key == key) {
+                    return Err(invalid("rival_plans", "a building not in buildings"));
+                }
+                if plan.iter().filter(|&k| k == key).count() > ludus.copy_percents.len() {
+                    return Err(invalid("rival_plans", "more copies than copy_percents"));
+                }
+            }
         }
         Ok(())
     }

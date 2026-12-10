@@ -237,11 +237,9 @@ fn icon_atlas(ui: &egui::Context) -> egui::TextureHandle {
     atlas
 }
 
-pub fn apply(ui: &egui::Context) {
-    ui.set_fonts(fonts());
-    // `style_mut` sets the active theme's style only: pin it to dark so egui
-    // never switches to its untouched light style.
-    ui.set_theme(egui::Theme::Dark);
+/// Sizes the text styles at `percent` of the theme's; texts drawn at a set size keep it.
+pub fn set_text_size(ui: &egui::Context, percent: u16) {
+    let scale = f32::from(percent) / 100.0;
     ui.style_mut(|style| {
         // Valve asks for text of at least 9 px at 1280 × 800; aim well above.
         style.text_styles = [
@@ -252,9 +250,18 @@ pub fn apply(ui: &egui::Context) {
             (TextStyle::Monospace, 16.0, FontFamily::Monospace),
         ]
         .into_iter()
-        .map(|(text, size, family)| (text, FontId::new(size, family)))
+        .map(|(text, size, family)| (text, FontId::new(size * scale, family)))
         .collect();
+    });
+}
 
+pub fn apply(ui: &egui::Context) {
+    ui.set_fonts(fonts());
+    // `style_mut` sets the active theme's style only: pin it to dark so egui
+    // never switches to its untouched light style.
+    ui.set_theme(egui::Theme::Dark);
+    set_text_size(ui, 100);
+    ui.style_mut(|style| {
         // Big enough targets for a finger on the touch screen.
         style.spacing.item_spacing = vec2(10.0, 8.0);
         style.spacing.button_padding = vec2(12.0, 6.0);
@@ -299,6 +306,8 @@ mod tests {
         assert_eq!(style.visuals.override_text_color, Some(PARCHMENT));
         assert_eq!(style.visuals.panel_fill, WOOD_DARK);
         assert_eq!(style.text_styles[&TextStyle::Body].size, 18.0);
+        set_text_size(&ui, 150);
+        assert_eq!(ui.style().text_styles[&TextStyle::Body].size, 27.0);
     }
 
     #[test]

@@ -347,6 +347,7 @@ headline-champion-bought = { $club } s'offre { $fighter }, champion { $place ->
 headline-closed = Faillite : { $club } ferme ses portes, ses combattants partent au marché
 headline-rivalry = { $club } se déclare votre rival : vos combats contre lui attireront les foules
 headline-rivalry-ended = { $club } enterre la hache de guerre et met fin à sa rivalité avec vous
+headline-specialty = { $club } reçoit le titre « { $specialty } » pour les trois bâtiments de son école
 headline-founded = Un nouveau ludus ouvre ses portes : { $club } ({ $culture }), { $continent }
 
 ## Journal
@@ -554,6 +555,8 @@ menu-alerts = Alertes
 menu-active = { $active } / { $max } combattants en activité
 menu-next-week = Semaine suivante
 menu-next-week-hint = Jouer la semaine (Espace)
+menu-same-plan = Même plan
+menu-same-plan-hint = Reprendre le plan de la semaine dernière : même combat, entraînement, repos ou défi pour chacun (mêlées, titres et voyages exceptés)
 menu-unpaid = ⚠ Caisse insuffisante : { $count ->
     [one] 1 combattant
    *[other] { $count } combattants
@@ -589,6 +592,11 @@ pending-market = Marché : { $what }
 pending-staff = Personnel : { $what }
 pending-ludus = { $school } : { $what }
 pending-counter-offer = Marché : { $club } demande { $price } pour { $fighter }
+
+blocker-title = Jouer la semaine quand même ?
+blocker-hurt = { $fighter } est inscrit à un combat malgré sa blessure ou sa maladie
+blocker-contract = Le contrat de { $fighter } finit cette semaine : il partira libre sans renouvellement
+blocker-play = Jouer quand même
 
 alert-debts = Dettes : { $money }
 alert-injury = { $fighter } : blessure, { $injury }
@@ -970,6 +978,8 @@ controls = Contrôles
 speed-slow = ×0,5
 speed-normal = ×1
 speed-fast = ×1,5
+hold = Pause
+step-decision = Décision suivante
 skip-to-result = Passer au résultat
 continue = Continuer
 pause = Pause
@@ -1085,6 +1095,14 @@ state-trapped = { $percent ->
        *[other] Pris au piège : +{ $percent } % de dégâts subis, { $seconds } s
     }
 state-poisoned = Empoisonné : -{ $percent } % de PV par seconde, { $seconds } s
+state-stunned-hint = À terre : n'agit pas et ne peut pas être touché. S'il ne se relève pas, il est mis K.-O.
+state-bleeding-hint = Cette partie du corps perd des PV chaque seconde, jusqu'à la fin du saignement.
+state-blinded-hint = Ses attaques touchent moins souvent. Les pertes de précision s'additionnent.
+state-trapped-hint = { $percent ->
+        [0] Retenu : il ne peut ni agir ni bouger, mais reste exposé aux coups. Le premier coup qui lui ôte des PV le libère.
+       *[other] Pris au piège : il ne peut ni agir ni bouger et subit { $percent } % de dégâts en plus. Le premier coup qui lui ôte des PV le libère.
+    }
+state-poisoned-hint = Perd une part de ses PV max chaque seconde, jusqu'à la fin du poison.
 final-duel = Duel final
 elimination-next = Élimination dans { $seconds } s : { $out ->
         [1] 1 combattant sort
@@ -1119,6 +1137,7 @@ entrance-option = Entrée des combattants avant le combat
 fatal-blow-option = Coup fatal au ralenti dans un duel
 replay = Reprise
 interface-size = Taille de l'interface :
+text-size = Taille du texte :
 music = Musique
 effects = Effets
 

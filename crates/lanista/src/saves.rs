@@ -98,6 +98,8 @@ pub struct Display {
     pub fullscreen: bool,
     /// The interface's size, in percent of the theme's.
     pub interface: u16,
+    /// The text's size, in percent of the theme's, on top of the interface's.
+    pub text: u16,
     /// Whether the fighters' entrance plays, and a duel's fatal blow.
     pub entrance: bool,
     pub fatal_blow: bool,
@@ -108,6 +110,7 @@ impl Default for Display {
         Self {
             fullscreen: false,
             interface: 100,
+            text: 100,
             entrance: true,
             fatal_blow: true,
         }
@@ -160,6 +163,13 @@ pub fn read_settings(folder: &Path, audio: &mut Audio) -> Display {
                     display.interface = size;
                 }
             }
+            "text" => {
+                if let Ok(size) = value.parse()
+                    && (50..=300).contains(&size)
+                {
+                    display.text = size;
+                }
+            }
             _ => {}
         }
     }
@@ -174,6 +184,7 @@ pub fn write_settings(folder: &Path, audio: &Audio, display: Display) -> std::io
 effects = {}
 fullscreen = {}
 interface = {}
+text = {}
 entrance = {}
 fatal-blow = {}
 ",
@@ -181,6 +192,7 @@ fatal-blow = {}
         audio.effects_volume(),
         display.fullscreen,
         display.interface,
+        display.text,
         display.entrance,
         display.fatal_blow
     );
@@ -241,6 +253,7 @@ mod tests {
         let display = Display {
             fullscreen: true,
             interface: 150,
+            text: 125,
             entrance: false,
             fatal_blow: true,
         };

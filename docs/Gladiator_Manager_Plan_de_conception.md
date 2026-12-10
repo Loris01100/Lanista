@@ -288,11 +288,11 @@ Le ludus porte le nom que la culture du club donne à son lieu d'entraînement :
 | --- | --- | --- | --- |
 | Entraînement | Terrain d'entraînement, école des recrues | Gains d'entraînement ; progression des moins de 23 ans | École renommée : les rookies rejoignent plus volontiers le club, le recruteur voit mieux leur potentiel |
 | Soins | Infirmerie, bains | Guérison plus rapide (avec un médecin) ; forme regagnée au repos | Club des médecins : moins de séquelles |
-| Intendance | Dortoirs, grenier, sanctuaire | Moral ; entretien des combattants moins cher ; moral avant les grands combats | Club bien tenu : à préciser |
+| Intendance | Dortoirs, grenier, sanctuaire | Moral ; entretien des combattants moins cher ; moral avant les grands combats | Club bien tenu : les combattants s'attachent plus vite au club |
 
 Le personnel et le ludus se complètent sans se remplacer : l'infirmerie ne sert à rien sans médecin. L'équipement restant fourni par les colisées, il n'y a pas d'armurerie, et l'effectif reste de 3 combattants en activité quel que soit le ludus.
 
-Les clubs rivaux bâtissent aussi, selon leur niveau de richesse : un club pauvre mise sur l'entraînement et l'école des recrues, un club riche sur les soins. Le modèle statistique des combats entre clubs de l'ordinateur doit alors tenir compte de leurs bâtiments. Un premier prototype peut se passer des rivaux, mais pas l'équilibrage.
+Les clubs rivaux bâtissent aussi, selon leur niveau de richesse : un club pauvre mise sur l'entraînement et l'école des recrues, un club riche sur les soins, en gardant de quoi rester à son niveau et payer son personnel. Le modèle statistique des combats entre clubs de l'ordinateur doit alors tenir compte de leurs bâtiments. Un premier prototype peut se passer des rivaux, mais pas l'équilibrage.
 
 ## Colisées, classements et compétitions
 

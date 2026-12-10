@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use lanista_core::combat::TICKS_PER_SECOND;
+use lanista_core::combat::{TICKS_PER_DECISION, TICKS_PER_SECOND};
 use lanista_core::design_data::{Cost, DesignData};
 use lanista_core::fighter::injury::{Location, Side};
 use lanista_core::fighter::{Effect, Fighter, FighterId};
@@ -29,8 +29,14 @@ use crate::theme;
 pub use crate::fight_view::{DEATH_SOUND, HIT_SOUND};
 // ponytail: placeholder music.
 pub const MUSIC: &str = "placeholder/music.wav";
-/// Fight speeds offered.
+/// Fight speeds offered, a factor of real time.
 const SPEEDS: [f32; 3] = [0.5, 1.0, 1.5];
+/// Their labels, in the same order.
+const SPEED_LABELS: [&str; 3] = ["speed-slow", "speed-normal", "speed-fast"];
+/// The slow motion on a death, a severed limb or a knock-out in the fight shown big:
+/// how much it slows the fights, for how many real seconds.
+const SLOW_MOTION: f32 = 0.25;
+const SLOW_MOTION_SECONDS: f32 = 1.0;
 /// Pixels of a thumbnail's render target, 16:10; a thumbnail is as wide as a sheet.
 const THUMBNAIL_PIXELS: (u32, u32) = (384, 240);
 /// Gap around the windows and thumbnails, in points.
@@ -101,6 +107,10 @@ pub struct CombatScreen {
     /// Whether the pause menu, opened by Échap, is laid over the screen; the fights
     /// wait meanwhile.
     paused: bool,
+    /// Real seconds of slow motion left.
+    slow_motion: f32,
+    /// Events of the fight shown big already looked at for a slow motion.
+    seen_events: usize,
     /// Whether the options, opened from the pause menu, are laid over it.
     options_open: bool,
     /// Whether the table presenting the fighters of the fight shown big is open, from
@@ -141,6 +151,8 @@ impl CombatScreen {
             speed: 1.0,
             settings: None,
             paused: false,
+            slow_motion: 0.0,
+            seen_events: 0,
             options_open: false,
             presenting: false,
             entrance,
@@ -174,6 +186,7 @@ impl CombatScreen {
 
     /// Plays the rest of every fight at once, without drawing them.
     fn skip(&mut self) {
+        self.hold(false);
         self.end_entrance();
         self.fatal_blow = None;
         for view in &mut self.views {
@@ -192,6 +205,40 @@ impl CombatScreen {
             }
         }
         heard
+    }
+
+    /// Holds every fight where it is, or lets them all go on.
+    fn hold(&mut self, held: bool) {
+        for view in &mut self.views {
+            view.hold_at = held.then_some(view.arena.tick);
+        }
+    }
+
+    /// Whether the fights are held, from « Pause » or « Décision suivante ».
+    fn held(&self) -> bool {
+        self.views.iter().any(|v| v.hold_at.is_some())
+    }
+
+    /// Plays every fight to its next decision, then holds it.
+    fn step(&mut self) {
+        for view in &mut self.views {
+            let next = (view.arena.tick / TICKS_PER_DECISION + 1) * TICKS_PER_DECISION;
+            view.hold_at = Some(next);
+        }
+    }
+
+    /// Whether the fight shown big has had a death, a severed limb or a knock-out since
+    /// the last look.
+    fn dramatic(&mut self) -> bool {
+        let log = &self.views[self.focus].arena.log;
+        let new = log.get(self.seen_events..).unwrap_or_default();
+        self.seen_events = log.len();
+        new.iter().any(|e| {
+            matches!(
+                e.kind,
+                EventKind::Death { .. } | EventKind::Sever { .. } | EventKind::KnockedOut { .. }
+            )
+        })
     }
 
     /// The fights shown as thumbnails, in order: all but the one shown big.
@@ -236,13 +283,25 @@ impl CombatScreen {
             } else if self.focus == 0 && blow.begins(live) {
                 // The other fights wait meanwhile.
                 let sounds = blow.play(live, dt);
+                // The blow is its own slow motion.
+                self.seen_events = live.arena.log.len();
                 if blow.is_over() {
                     self.fatal_blow = None;
                 }
                 return sounds;
             }
         }
-        self.advance(dt * self.speed)
+        let slowed = if self.slow_motion > 0.0 {
+            SLOW_MOTION
+        } else {
+            1.0
+        };
+        self.slow_motion = (self.slow_motion - dt).max(0.0);
+        let sounds = self.advance(dt * self.speed * slowed);
+        if self.dramatic() {
+            self.slow_motion = SLOW_MOTION_SECONDS;
+        }
+        sounds
     }
 
     /// Whether the fatal blow is being shown.
@@ -316,10 +375,15 @@ impl CombatScreen {
                             ui.toggle_value(&mut self.presenting, tr!("presentation-open"));
                         }
                         if self.running() {
-                            let labels =
-                                [tr!("speed-slow"), tr!("speed-normal"), tr!("speed-fast")];
-                            for (speed, label) in SPEEDS.into_iter().zip(labels) {
-                                ui.selectable_value(&mut self.speed, speed, label);
+                            for (speed, key) in SPEEDS.into_iter().zip(SPEED_LABELS) {
+                                ui.selectable_value(&mut self.speed, speed, tr!(key));
+                            }
+                            let mut held = self.held();
+                            if ui.toggle_value(&mut held, tr!("hold")).changed() {
+                                self.hold(held);
+                            }
+                            if ui.button(tr!("step-decision")).clicked() {
+                                self.step();
                             }
                             if ui.button(tr!("skip-to-result")).clicked() {
                                 self.skip();
@@ -398,6 +462,7 @@ impl CombatScreen {
         if let Some(slot) = rects.iter().position(|r| r.contains(mouse)) {
             if !self.cutscene() && is_mouse_button_pressed(MouseButton::Left) {
                 self.focus = self.thumbnailed()[slot];
+                self.seen_events = self.fight().arena.log.len();
             }
             return;
         }
@@ -698,13 +763,14 @@ fn sheet(ui: &mut egui::Ui, fight: &FightView, f: &Fighter, with_bars: bool) {
     spells(ui, f);
     ui.separator();
     anatomy(ui, &fight.arena.log, f);
-    for (line, wound) in states(f) {
+    for (line, wound, hint) in states(f) {
         let color = if wound {
             ui.visuals().error_fg_color
         } else {
             ui.visuals().warn_fg_color
         };
-        ui.label(egui::RichText::new(line).small().color(color));
+        ui.label(egui::RichText::new(line).small().color(color))
+            .on_hover_text(hint);
     }
 }
 
@@ -887,6 +953,10 @@ fn anatomy(ui: &mut egui::Ui, log: &[Event], f: &Fighter) {
                         let lasting = injuries.iter().any(|i| i.is_permanent());
                         let back = if lasting { red } else { bronze };
                         name = name.background_color(back).color(dark);
+                        // Underlined too, for whoever cannot tell the red from the bronze.
+                        if lasting {
+                            name = name.underline();
+                        }
                     }
                     ui.vertical_centered(|ui| {
                         let label = ui.label(name);
@@ -909,9 +979,9 @@ fn anatomy(ui: &mut egui::Ui, log: &[Event], f: &Fighter) {
         });
 }
 
-/// What lasts on `f` now, a line each with the seconds left, and whether it is a wound:
-/// down stunned, each part bleeding, its accuracy lost.
-fn states(f: &Fighter) -> Vec<(String, bool)> {
+/// What lasts on `f` now, a line each with the seconds left, whether it is a wound and
+/// what it does, on hover: down stunned, each part bleeding, its accuracy lost.
+fn states(f: &Fighter) -> Vec<(String, bool, String)> {
     let mut lines = Vec::new();
     if !f.is_fighting() {
         return lines;
@@ -920,6 +990,7 @@ fn states(f: &Fighter) -> Vec<(String, bool)> {
         lines.push((
             tr!("state-stunned", seconds = tenths(f.stunned_ticks)),
             false,
+            tr!("state-stunned-hint"),
         ));
     }
     for lasting in &f.effects {
@@ -932,18 +1003,22 @@ fn states(f: &Fighter) -> Vec<(String, bool)> {
                     seconds = seconds
                 ),
                 true,
+                tr!("state-bleeding-hint"),
             ),
             Effect::Blinded { percent } => (
                 tr!("state-blinded", percent = percent, seconds = seconds),
                 false,
+                tr!("state-blinded-hint"),
             ),
             Effect::Trapped { damage_percent } => (
                 tr!("state-trapped", percent = damage_percent, seconds = seconds),
                 false,
+                tr!("state-trapped-hint", percent = damage_percent),
             ),
             Effect::Poisoned { hp_percent, .. } => (
                 tr!("state-poisoned", percent = hp_percent, seconds = seconds),
                 true,
+                tr!("state-poisoned-hint"),
             ),
         });
     }
@@ -1002,14 +1077,16 @@ impl Screen for CombatScreen {
             self.paused = !self.paused;
         }
         let keys = !self.paused;
-        for (action, speed) in [
-            (Action::SlowSpeed, SPEEDS[0]),
-            (Action::NormalSpeed, SPEEDS[1]),
-            (Action::FastSpeed, SPEEDS[2]),
-        ] {
-            if keys && self.bindings.pressed(ui, &action) {
+        for (k, speed) in SPEEDS.into_iter().enumerate() {
+            if keys && self.bindings.pressed(ui, &Action::Speed(k)) {
                 self.speed = speed;
             }
+        }
+        if keys && self.running() && self.bindings.pressed(ui, &Action::Hold) {
+            self.hold(!self.held());
+        }
+        if keys && self.running() && self.bindings.pressed(ui, &Action::Step) {
+            self.step();
         }
         if keys && self.bindings.pressed(ui, &Action::Skip) {
             if self.entrance.is_some() {
@@ -1629,13 +1706,78 @@ mod tests {
             },
             ticks_left: 30,
         });
+        let lines: Vec<_> = states(&f).into_iter().map(|(l, w, _)| (l, w)).collect();
         assert_eq!(
-            states(&f),
+            lines,
             [
                 ("Étourdi, 1,5 s".to_owned(), false),
                 ("Saigne : jambe gauche, 1,0 s".to_owned(), true)
             ]
         );
+        assert!(
+            states(&f)[1]
+                .2
+                .starts_with("Cette partie du corps perd des PV")
+        );
+    }
+
+    /// Held, the fights stand still; a step plays each to its next decision; let go,
+    /// they end as simulated.
+    #[test]
+    fn a_held_fight_steps_one_decision_at_a_time() {
+        let mut screen = screen(42);
+        screen.entrance = None;
+        screen.fatal_blow = None;
+        for _ in 0..10 {
+            screen.play(1.0 / 60.0);
+        }
+        screen.hold(true);
+        let tick = screen.fight().arena.tick;
+        for _ in 0..60 {
+            screen.play(1.0 / 60.0);
+        }
+        assert_eq!(screen.fight().arena.tick, tick);
+        screen.step();
+        for _ in 0..60 {
+            screen.play(1.0 / 60.0);
+        }
+        let next = (tick / TICKS_PER_DECISION + 1) * TICKS_PER_DECISION;
+        assert_eq!(screen.fight().arena.tick, next);
+        screen.hold(false);
+        while screen.running() {
+            screen.play(1.0 / 60.0);
+        }
+        assert_same_fight(&screen, 42);
+    }
+
+    /// The knock-out of seed 128 slows the fight down for a real second.
+    #[test]
+    fn a_knock_out_slows_the_fight_down_for_a_second() {
+        let mut screen = screen(128);
+        screen.entrance = None;
+        while screen.slow_motion == 0.0 {
+            assert!(screen.running(), "no slow motion");
+            screen.play(1.0 / 60.0);
+        }
+        assert!(
+            screen
+                .fight()
+                .arena
+                .log
+                .iter()
+                .any(|e| matches!(e.kind, EventKind::KnockedOut { .. }))
+        );
+        let tick = screen.fight().arena.tick;
+        screen.speed = 1.0;
+        // A real second at a quarter speed: a quarter of a fight second at most.
+        for _ in 0..30 {
+            screen.play(1.0 / 60.0);
+        }
+        assert!(screen.fight().arena.tick <= tick + TICKS_PER_SECOND / 4);
+        for _ in 0..60 {
+            screen.play(1.0 / 60.0);
+        }
+        assert_eq!(screen.slow_motion, 0.0);
     }
 
     #[test]

@@ -38,7 +38,7 @@ pub(super) fn melees(
     if !state.opens_season(data) {
         return weeks;
     }
-    let effects = state.staff_effects();
+    let effects = state.staff_effects(data);
     let colosseums = data.world.colosseums.iter().enumerate();
     for (c, rules) in colosseums.take(state.colosseums.len()) {
         let lineup = melee_lineup(state, c, (wanted, plans), costs, (fought, reserved), data);
@@ -285,7 +285,13 @@ pub(super) fn melee_entries(
     for &entry in entries {
         if let Contender::Club(i) = entry {
             let plan = *wanted.get(i)?;
+            let home = state.continent;
             let f = state.fighters.get_mut(i)?;
+            let effects = if f.is_on(home) {
+                effects
+            } else {
+                effects.away()
+            };
             weeks.push(f.begin_melee_week(plan, effects, data));
             fighters.push(f.clone());
             entrants.push(Entrant {
@@ -299,7 +305,7 @@ pub(super) fn melee_entries(
             fighters.push(outsider(&state.rivals, &state.free_agents, entry)?.clone());
             entrants.push(Entrant {
                 refused: Refused::NONE,
-                medicine: outsider_effects(&state.rivals, entry).medicine,
+                medicine: outsider_effects(&state.rivals, entry, data).medicine,
                 of_club: false,
                 hunts_club: matches!(entry, Contender::Rival(id) if state.is_rival(id.club)),
                 pact_points: match entry {

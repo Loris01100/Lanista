@@ -12,6 +12,7 @@ use crate::fighter::care::CareRules;
 use crate::fighter::illness::ByLevel;
 use crate::fighter::injury::BySeverity;
 use crate::fighter::{percent_of, pick};
+use crate::ludus::{Ludus, LudusEffects, LudusRules};
 
 /// The staff levels, from `data/economy.ron`; each list starts at level 1. A candidate's
 /// stats and salary are drawn around those of its level.
@@ -214,11 +215,25 @@ impl Default for Scouting {
     }
 }
 
-/// What the club's staff brings to a fighter's week.
+/// What the club's staff, and its ludus, bring to a fighter's week; the ludus's
+/// training and healing are already in `coaching` and `medicine`
+/// (`GameState::staff_effects`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct StaffEffects {
     pub coaching: Coaching,
     pub medicine: Medicine,
+    pub ludus: LudusEffects,
+}
+
+impl StaffEffects {
+    /// These effects for a fighter away from home, far from its ludus.
+    #[must_use]
+    pub fn away(self) -> Self {
+        Self {
+            ludus: LudusEffects::default(),
+            ..self
+        }
+    }
 }
 
 /// A post of the staff.
@@ -483,7 +498,24 @@ impl Staff {
         StaffEffects {
             coaching: self.trainer().map(|t| t.coaching).unwrap_or_default(),
             medicine: self.doctor().map(|d| d.medicine).unwrap_or_default(),
+            ludus: LudusEffects::default(),
         }
+    }
+
+    /// `effects` with what the club's `ludus` adds: training to the trainer's chances of
+    /// progress, healing to the doctor's care only with a doctor, the title's after-effects
+    /// spared with or without one; the rest in `StaffEffects::ludus`.
+    #[must_use]
+    pub fn with_ludus(&self, ludus: &Ludus, rules: &LudusRules) -> StaffEffects {
+        let mut effects = self.effects();
+        let ludus = ludus.effects(rules);
+        effects.coaching.progress_percent += ludus.training;
+        if self.doctor().is_some() {
+            effects.medicine.care_weeks_off_percent += ludus.healing;
+        }
+        effects.medicine.after_effect_spared_percent += ludus.after_effects_spared;
+        effects.ludus = ludus;
+        effects
     }
 
     /// The price of a training session: the trainer's, `without` a trainer.

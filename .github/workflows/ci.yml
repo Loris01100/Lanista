@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # develop too, so it saves a cache the pull requests into it can restore.
+    branches: [main, develop]
     tags: ["phase-*"]
   pull_request:
 
@@ -10,7 +11,6 @@ permissions:
   contents: read
 
 jobs:
-  # Platform-independent checks: run once.
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -19,15 +19,24 @@ jobs:
         with:
           components: rustfmt
       - run: cargo fmt --all --check
-      - uses: taiki-e/install-action@1e29709c0ec63babbe8f266397a465f29a825f91 # v2
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2
         with:
           tool: cargo-machete,cargo-deny
-      # Dependencies declared in a Cargo.toml but never used.
       - run: cargo machete
-      # Vulnerabilities, licenses and sources of dependencies (deny.toml).
       - run: cargo deny check
 
-  # The training scripts: lint and format (python/ruff.toml).
+  # Into develop, a lint failure cancels the tests; a separate job, so lint itself shows as failed.
+  cancel-on-lint-failure:
+    needs: lint
+    if: failure() && github.base_ref == 'develop'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   python:
     runs-on: ubuntu-latest
     steps:
@@ -38,48 +47,59 @@ jobs:
           src: python
       - run: ruff format --check python
 
-  # Windows and Linux: the same seed must replay the same combat on both.
   test:
     strategy:
-      fail-fast: false
+      fail-fast: ${{ github.base_ref == 'develop' }}
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The theme embeds its fonts, kept in LFS.
           lfs: true
       - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
         with:
           components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      # macroquad audio (quad-snd) links against ALSA on Linux.
+        with:
+          # A failing test must not throw away the compiled dependencies.
+          cache-on-failure: true
+          # Only pushes save it: a pull request's run, cancelled midway, would keep a half-built cache for good.
+          save-if: ${{ github.event_name == 'push' }}
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+        # Some runners' first update misses the Ubuntu mirror and finds only packages.microsoft.com: retry.
+        run: |
+          for _ in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y libasound2-dev && exit 0
+            sleep 10
+          done
+          exit 1
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
 
-  # SonarQube Cloud analysis of main, with test coverage (sonar-project.properties).
-  # Needs the SONAR_TOKEN repository secret; automatic analysis must be off in SonarQube Cloud.
   sonar:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Full history, so SonarQube Cloud can tell new code from old.
           fetch-depth: 0
           lfs: true
       - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
         with:
           components: llvm-tools-preview
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev
-      - uses: taiki-e/install-action@1e29709c0ec63babbe8f266397a465f29a825f91 # v2
+      # Same retry as in the test job.
+      - run: |
+          for _ in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y libasound2-dev && exit 0
+            sleep 10
+          done
+          exit 1
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2
         with:
           tool: cargo-llvm-cov
       - run: cargo llvm-cov --workspace --lcov --output-path lcov.info
-      - uses: SonarSource/sonarqube-scan-action@d209202bc7d53ff1cc128f7f907dac145c9d6ae9 # v8.3.0
+      - uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4 # v8.5.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

@@ -327,7 +327,7 @@ impl ClubScreen {
                     "map-details",
                     continent = continent_name(rules.continent),
                     prestige = rules.prestige,
-                    fee = self.state.entry_fee(id, data).unwrap_or(0)
+                    fee = data.world.entry_fee(id).unwrap_or(0)
                 ))
                 .weak(),
             );

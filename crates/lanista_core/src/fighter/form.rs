@@ -34,6 +34,7 @@ impl Form {
             FormEvent::TitleDefense => Self(self.0.saturating_sub(rules.title_defense)),
             FormEvent::Melee => Self(self.0.saturating_sub(rules.melee)),
             FormEvent::Training => Self(self.0.saturating_sub(rules.training)),
+            FormEvent::Travel => Self(self.0.saturating_sub(rules.travel)),
             FormEvent::Rest => Self::new(self.0.saturating_add(rules.rest)),
         }
     }
@@ -56,6 +57,8 @@ pub enum FormEvent {
     /// The season-opening melee: long, against many.
     Melee,
     Training,
+    /// A week on the road: it arrives tired.
+    Travel,
     Rest,
 }
 
@@ -73,6 +76,8 @@ pub struct FormRules {
     pub melee: u32,
     /// Form lost in a week of training.
     pub training: u32,
+    /// Form lost in a week of travel.
+    pub travel: u32,
     /// Form recovered in a week of rest.
     pub rest: u32,
 }
@@ -101,6 +106,7 @@ mod tests {
         title_defense: 30,
         melee: 30,
         training: 5,
+        travel: 10,
         rest: 15,
     };
 

@@ -14,9 +14,10 @@ use crate::fighter::career::{Activity, CareerFighter, Status, WeekPlan, badly_hu
 use crate::fighter::equipment::Refused;
 use crate::fighter::traits::Trait;
 use crate::fighter::{percent_of, pick};
+use crate::ludus::Ludus;
 use crate::market::{MarketRules, value};
 use crate::names;
-use crate::staff::{Candidate, Role, Staff, StaffMove};
+use crate::staff::{Candidate, Role, Staff, StaffEffects, StaffMove};
 
 /// How a rival manager plays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -188,6 +189,10 @@ pub struct Rival {
     pub ruined_seasons: u32,
     /// The week it closed, ruined: its fighters went to the market, it plays no more.
     pub closed: Option<u64>,
+    /// Built by its wealth's plan (`Ludus::rival_move`); empty in an older save until
+    /// `GameState::open_world` gives it its starting plot.
+    #[serde(default)]
+    pub ludus: Ludus,
 }
 
 impl Rival {
@@ -195,6 +200,23 @@ impl Rival {
     #[must_use]
     pub fn rules<'a>(&self, data: &'a DesignData) -> &'a ProfileRules {
         data.world.profiles.get(self.profile)
+    }
+
+    /// What its staff and its ludus bring to its fighters' weeks.
+    #[must_use]
+    pub fn effects(&self, data: &DesignData) -> StaffEffects {
+        self.staff.with_ludus(&self.ludus, &data.ludus)
+    }
+
+    /// The least money it keeps when building: enough to stay at its wealth
+    /// (`Wealth::next`), not to be ruined if poor, and its profile's `care_reserve`.
+    #[must_use]
+    pub fn building_reserve(&self, data: &DesignData) -> i64 {
+        let floor = match self.wealth {
+            Wealth::Poor => data.world.clubs.ruined_below,
+            wealth => data.economy.wealth.get(wealth).from / 2,
+        };
+        i64::from(floor) + i64::from(self.rules(data).care_reserve)
     }
 
     #[must_use]
@@ -275,6 +297,7 @@ pub fn random_club<R: Rng + ?Sized>(
         wealth,
         ruined_seasons: 0,
         closed: None,
+        ludus: Ludus::new(&data.ludus),
     }
 }
 

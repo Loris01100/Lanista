@@ -252,6 +252,9 @@ pub struct FightView {
     /// Log events already turned into animations.
     seen_events: usize,
     pub looks: Vec<Look>,
+    /// The tick the fight is held at, if any: no tick is played from it on, and once
+    /// there nothing moves.
+    pub hold_at: Option<u32>,
     animations: [Animation; 5],
     /// Share of their walk in from the door the fighters have done, before the first
     /// tick (`FightView::walk_in`); `None` in place.
@@ -290,6 +293,7 @@ impl FightView {
             seen_events: 0,
             looks,
             walk_in: None,
+            hold_at: None,
             // Same order as `Pose`.
             animations: [
                 animation(0, 0.25, true),
@@ -310,6 +314,11 @@ impl FightView {
         !self.arena.is_over() && self.arena.tick < self.arena.max_ticks
     }
 
+    /// Whether the fight has reached the tick it is held at.
+    fn held(&self) -> bool {
+        self.hold_at.is_some_and(|t| self.arena.tick >= t)
+    }
+
     /// Plays the rest of the fight at once, without drawing it.
     pub fn skip(&mut self) {
         let ticks = self.arena.max_ticks;
@@ -323,8 +332,11 @@ impl FightView {
     /// Plays the ticks due after `dt` seconds of fight time, then animates;
     /// returns the sounds to play. No macroquad call, so tests can drive it.
     pub fn advance(&mut self, dt: f32) -> Vec<&'static str> {
+        if self.held() {
+            return Vec::new();
+        }
         for _ in 0..self.step.advance(f64::from(dt)) {
-            if !self.running() {
+            if !self.running() || self.held() {
                 break;
             }
             self.previous = positions(&self.arena);
@@ -943,14 +955,21 @@ impl FightView {
                 continue;
             }
             let share = to_f32((f64::from(fighter.round_damage) / needed).min(1.0));
-            let color = if in_danger(&self.arena, fighter) {
-                DANGER
-            } else {
-                SAFE
-            };
+            let danger = in_danger(&self.arena, fighter);
+            let color = if danger { DANGER } else { SAFE };
             let (x, y) = (p.x - width / 2.0, p.y - GAUGE_RISE);
             draw_rectangle(x, y, width, height, GAUGE_BACK);
             draw_rectangle(x, y, width * share.max(0.08), height, color);
+            // A shape too, for whoever cannot tell the red from the green.
+            if danger {
+                let (half, top) = (height * 1.5, y - height * 3.5);
+                draw_triangle(
+                    vec2(p.x - half, top),
+                    vec2(p.x + half, top),
+                    vec2(p.x, y - height * 0.5),
+                    DANGER,
+                );
+            }
         }
     }
 

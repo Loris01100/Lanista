@@ -13,7 +13,10 @@ use crate::relations::{Club, Reason};
 use crate::staff::{StaffMove, StaffNews};
 use serde::{Deserialize, Serialize};
 
-use super::clubs::{club_lives, off_season_starts, rival_staff, staff_week, wealth_changes};
+use super::clubs::{
+    club_lives, held_titles, off_season_starts, rival_ludus, rival_staff, staff_week, tell_titles,
+    wealth_changes,
+};
 use super::colosseums::{end_colosseum_weeks, outsider_defenses, title_fight};
 use super::melee::melees;
 use super::outsiders::{met, opponent, outsider_weeks, pay_rival};
@@ -69,8 +72,8 @@ pub struct WeekSummary {
 
 /// Plays one week for the whole club: the fighters' new orders, the market moves and the change of staff before
 /// the week, the staff's salaries, the ludus's moves and upkeep, then each fighter's week in
-/// club order, paid for (`pay_fighter`), then the week of the rival clubs and
-/// the free agents, the answer to the player's offer, the contracts ending and
+/// club order, paid for (`pay_fighter`), then the rival clubs' staff and ludus
+/// (`rival_ludus`), the week of the rival clubs and the free agents, the answer to the player's offer, the contracts ending and
 /// everyone a year older at the start of the off-season,
 /// each club's new wealth at the start of the off-season
 /// and the rival clubs' market, then the colosseums' titles, and moves to the next
@@ -93,12 +96,13 @@ pub fn next_week(state: &mut GameState, decisions: &Decisions, data: &DesignData
     let mut market = market_moves(state, &decisions.moves, data, &mut ledger);
     let staff = staff_week(state, &decisions.staff, data, &mut ledger);
     let built = ludus_week(state, &decisions.ludus, data, &mut ledger);
-    let effects = state.staff_effects();
+    let effects = state.staff_effects(data);
     // A training session's price, and the doctor's for care.
     let costs = (state.training_cost(data), effects.medicine);
     let rankings: Vec<Vec<Rating>> = state.colosseums.iter().map(|c| c.ranking.clone()).collect();
     let (mut wanted, title_meetings) = week_plans(state, decisions, data);
     rival_staff(state, data);
+    rival_ludus(state, data);
     let mut plans = state.outsider_plans(data);
     let reserved = reserved(&wanted, &title_meetings);
     let defenses = outsider_defenses(state, &reserved, data);
@@ -141,8 +145,13 @@ pub fn next_week(state: &mut GameState, decisions: &Decisions, data: &DesignData
                 ),
             };
             fought.extend(meeting.map(|(_, them)| them));
-            let opponent =
-                meeting.and_then(|(_, them)| met(&mut state.rivals, &mut state.free_agents, them));
+            let opponent = meeting
+                .and_then(|(_, them)| met(&mut state.rivals, &mut state.free_agents, them, data));
+            let effects = if fighter.is_on(state.continent) {
+                effects
+            } else {
+                effects.away()
+            };
             let mut report = fighter.play_week(plan, opponent, effects, &mut state.rng, data);
             if let Some(report) = &mut report {
                 let paid = (i, fame, costs.0);
@@ -187,8 +196,8 @@ pub fn next_week(state: &mut GameState, decisions: &Decisions, data: &DesignData
 }
 
 /// The club's `moves` on its ludus, each paid when made, then the upkeep of its
-/// buildings standing, even into debt, and a week of work on its constructions;
-/// returns the plots whose construction ended.
+/// buildings standing, even into debt, and a week of work on its constructions; the
+/// titles it wins are news. Returns the plots whose construction ended.
 fn ludus_week(
     state: &mut GameState,
     moves: &[LudusMove],
@@ -206,6 +215,7 @@ fn ludus_week(
             });
         }
     };
+    let before = held_titles(&state.ludus, data);
     for &m in moves {
         if let Some(cost) = state.ludus.make(m, state.money, &data.ludus) {
             let flow = match m {
@@ -217,10 +227,13 @@ fn ludus_week(
     }
     let (upkeep, finished) = state.ludus.week(&data.ludus);
     pay(state, Flow::Maintenance, upkeep);
+    let now = held_titles(&state.ludus, data);
+    tell_titles(state, Club::Player, &before, &now);
     finished
 }
 
 /// What the club's fighter `i` costs for its week `report`, into `ledger`: the upkeep,
+/// less with the ludus,
 /// its wage, its win bonus for a duel won, and its journey but to a club just joined.
 fn pay_fighter(
     state: &mut GameState,
@@ -230,6 +243,7 @@ fn pay_fighter(
     data: &DesignData,
 ) {
     let contract = state.fighters[i].contract.unwrap_or_default();
+    let ludus = state.ludus.effects(&data.ludus);
     let won = report
         .fight
         .as_ref()
@@ -239,7 +253,7 @@ fn pay_fighter(
         _ => 0,
     };
     let owed = [
-        (Flow::Upkeep, data.economy.upkeep),
+        (Flow::Upkeep, ludus.fighter_upkeep(data.economy.upkeep)),
         (Flow::Wage, contract.wage),
         (Flow::WinBonus, if won { contract.win_bonus } else { 0 }),
         (Flow::Travel, journey),
@@ -450,12 +464,14 @@ fn end_week(
     }
     let ties = &data.world.ties;
     let active = |f: &&mut CareerFighter| f.status == Status::Active;
+    let player_ties = state.ludus.effects(&data.ludus).ties(ties);
     for fighter in state.fighters.iter_mut().filter(active) {
-        fighter.tie_week(Some(Club::Player), ties);
+        fighter.tie_week(Some(Club::Player), &player_ties);
     }
     for (club, rival) in state.rivals.iter_mut().enumerate() {
+        let rival_ties = rival.ludus.effects(&data.ludus).ties(ties);
         for fighter in rival.fighters.iter_mut().filter(active) {
-            fighter.tie_week(Some(Club::Rival(club)), ties);
+            fighter.tie_week(Some(Club::Rival(club)), &rival_ties);
         }
     }
     for fighter in state.free_agents.iter_mut().filter(active) {

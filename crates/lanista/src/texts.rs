@@ -16,10 +16,10 @@ use lanista_core::fighter::injury::{Injury, Location, Severity, Side};
 use lanista_core::fighter::personality::Temperament;
 use lanista_core::fighter::traits::Trait;
 use lanista_core::journal::{FightLine, FighterWeek, Retired};
-use lanista_core::ludus::{Effect, LudusMove};
+use lanista_core::ludus::{Effect, Ludus, LudusMove};
 use lanista_core::market::{MarketNews, Move, Target, potential_range, stat_ranges};
 use lanista_core::names::{ClubName, FighterName};
-use lanista_core::relations::{Change, Reason, Standing};
+use lanista_core::relations::{Change, Club, Reason, Standing};
 use lanista_core::rivals::{Profile, RivalId};
 use lanista_core::staff::{Candidate, Role, Scouting, Staff, StaffMove, StaffNews};
 use lanista_core::state::{GameState, News, WorldNews};
@@ -656,6 +656,21 @@ pub fn world_article(news: News, state: &GameState, data: &DesignData) -> Articl
             byline: None,
             ours: true,
         },
+        WorldNews::Specialty(club, family) => Article {
+            headline: tr!(
+                "headline-specialty",
+                club = match club {
+                    Club::Player => named_club(&state.name),
+                    Club::Rival(club) => club_name(club, state),
+                },
+                specialty = data.ludus.families.get(family).map_or_else(
+                    || "?".into(),
+                    |f| tr!(&format!("specialty-{}", f.specialty))
+                )
+            ),
+            byline: None,
+            ours: club == Club::Player,
+        },
         WorldNews::Founded(club) => article(state.rivals.get(club).map_or_else(String::new, |r| {
             tr!(
                 "headline-founded",
@@ -837,6 +852,16 @@ pub fn wealth_text(wealth: Wealth) -> String {
 }
 
 /// The name of rival club `club`.
+/// "École renommée · Club des médecins": the specialty titles `ludus` holds, `None`
+/// without any.
+pub fn titles_text(ludus: &Ludus, data: &DesignData) -> Option<String> {
+    let titles: Vec<String> = ludus
+        .titles(&data.ludus)
+        .map(|f| tr!(&format!("specialty-{}", f.specialty)))
+        .collect();
+    (!titles.is_empty()).then(|| titles.join(" · "))
+}
+
 pub fn club_name(club: usize, state: &GameState) -> String {
     state
         .rivals

@@ -36,13 +36,9 @@ exceptions = [
     # egui's default fonts (Hack, Noto, Ubuntu): both licenses allow bundling in a commercial game.
     { crate = "epaint_default_fonts", allow = ["OFL-1.1", "Ubuntu-font-1.0"] },
     # Dependency of `directories` (save folder). MPL-2.0 is copyleft per file: fine
-    # unmodified in a proprietary game; a modified copy would have to be published.
+    # unmodified next to MIT/Apache code; a modified copy would have to be published.
     { crate = "option-ext", allow = ["MPL-2.0"] },
 ]
-
-[licenses.private]
-# The workspace crates are unpublished (publish = false) and carry no license yet.
-ignore = true
 
 [bans]
 multiple-versions = "warn"
