@@ -19,7 +19,7 @@ All in French. Read only the parts the task needs:
 
 ## Source of truth
 
-Before implementing a feature, read the roadmap's README and the file of the phase it belongs to. When behavior, architecture or data diverge from them, update that phase's file (or the README for architecture) in the same change, in French: what the feature does and the names to find it by, not a restatement of the code.
+Before implementing a feature, find what the roadmap says about it: the « En cours / prochaine étape » section of the README, then the sections of the phase file that cover it. Phase files are long (up to 90 KB): search them (`grep -n` on the feature's names, then read around the hits) rather than reading them whole. When behavior, architecture or data diverge from them, update that phase's file (or the README for architecture) in the same change, in French: what the feature does and the names to find it by, not a restatement of the code.
 
 ## Commands
 
@@ -84,7 +84,7 @@ Same seed must replay the same combat across Windows and Linux (cloud saves, rep
 
 ## Validation
 
-Before handing off code changes, run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and the relevant `cargo test`; run `cargo machete` and `cargo deny check` too when dependencies changed. In Claude Code, hooks in `.claude/settings.json` run `cargo fmt --all` after each Rust file edit and the clippy command above before handing off (`.claude/hooks/`); the tests are not run by any hook. Saves are not versioned until the Steam release: a change to the saved types needs no new version nor migration (the `save-version` skill, `.claude/skills/save-version/SKILL.md`, is for after the release). Add dependencies with `cargo add`; roadmap versions are indicative. Prefer `try_from` over `as` for narrowing casts (pedantic flags `as`).
+Before handing off code changes, run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`; run `cargo machete` and `cargo deny check` too when dependencies changed. In Claude Code, hooks in `.claude/settings.json` (`.claude/hooks/`) do the first three for you: `cargo fmt --all` after each Rust file edit, then clippy and the whole test suite when you stop, their errors sent back to you. So in Claude Code, never run fmt, clippy or the whole suite yourself; while working, run only the tests that cover your change (`cargo test -p <crate> <name>`). Saves are not versioned until the Steam release: a change to the saved types needs no new version nor migration (the `save-version` skill, `.claude/skills/save-version/SKILL.md`, is for after the release). Add dependencies with `cargo add`; roadmap versions are indicative. Prefer `try_from` over `as` for narrowing casts (pedantic flags `as`).
 
 Tests: `proptest` for invariants (HP never above max, a combat always ends), `insta` snapshots for reference combats (a seed always produces the same log). Review snapshot changes with `cargo insta review` and commit the `.snap` files; CI sets `CI=true`, so a missing or changed snapshot fails.
 
