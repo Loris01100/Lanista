@@ -67,7 +67,13 @@ jobs:
           # Only pushes save it: a pull request's run, cancelled midway, would keep a half-built cache for good.
           save-if: ${{ github.event_name == 'push' }}
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+        # Some runners' first update misses the Ubuntu mirror and finds only packages.microsoft.com: retry.
+        run: |
+          for _ in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y libasound2-dev && exit 0
+            sleep 10
+          done
+          exit 1
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
 
@@ -83,7 +89,13 @@ jobs:
         with:
           components: llvm-tools-preview
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      # Same retry as in the test job.
+      - run: |
+          for _ in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y libasound2-dev && exit 0
+            sleep 10
+          done
+          exit 1
       - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2
         with:
           tool: cargo-llvm-cov
