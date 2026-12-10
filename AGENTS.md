@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents (Codex, Claude Code…) when wor
 
 ## Project
 
-Lanista is a gladiator-management game written in Rust (solo developer, Steam target, Windows + Linux/Steam Deck). What is done, in progress and next: the « En cours / prochaine étape » section at the top of the roadmap README. Each finished phase's milestone is a test: phase 4 `a_whole_season_is_played_saved_and_reloaded`, phase 6 `three_fights_are_watched_together_one_of_them_a_melee_of_twenty`, phase 6 bis `three_seasons_where_a_club_becomes_a_rival_one_closes_and_one_is_founded` (all in `club_screen.rs`), phase 5 `three_seasons_live_without_the_player` (`state.rs`).
+Lanista is a gladiator-management game written in Rust (solo developer, Steam target, Windows + Linux/Steam Deck). What is done, in progress and next: the « En cours / prochaine étape » section at the top of the roadmap README. Each finished phase's milestone is a test: phase 4 `a_whole_season_is_played_saved_and_reloaded`, phase 6 `three_fights_are_watched_together_one_of_them_a_melee_of_twenty`, phase 6 bis `three_seasons_where_a_club_becomes_a_rival_one_closes_and_one_is_founded` (all in `club_screen/tests.rs`), phase 5 `three_seasons_live_without_the_player` (`state/tests/world.rs`).
 
 ## Docs
 
@@ -35,7 +35,7 @@ cargo run --release -p tools --bin calibrate -- --fights 20000    # fit data/sta
 cargo run --release -p tools --bin compare -- --fights 20000      # real duels against the model, fails on a gap over --tolerance points
 cargo test                           # all crates
 cargo test -p lanista_core <name>    # single test (substring filter)
-cargo bench -p lanista_core          # melee timings (criterion, benches/melee.rs)
+cargo bench -p lanista_core          # melee and week timings (criterion, benches/melee.rs, benches/world.rs)
 cargo mutants -p lanista_core -f <file>  # mutation testing: changes no test catches (slow, one file at a time; on Windows, run from a git worktree)
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings

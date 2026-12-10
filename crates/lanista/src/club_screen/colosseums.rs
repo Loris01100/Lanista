@@ -515,7 +515,7 @@ fn purses(
     ui.horizontal_wrapped(|ui| {
         let arena = tr!("colosseum-arena-chip", arena = arena_name(rules.arena));
         wrapped_chip(ui, Icon::Arena, arena).on_hover_text(arena_effect(rules.arena));
-        let fee = state.entry_fee(id, data).unwrap_or(0);
+        let fee = data.world.entry_fee(id).unwrap_or(0);
         let fee_chip = wrapped_chip(ui, Icon::Money, tr!("colosseum-fee-chip", fee = fee));
         if rules.continent != state.continent {
             fee_chip.on_hover_text(tr!("colosseum-fee-travel", travel = data.world.travel_fee));
