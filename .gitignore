@@ -18,7 +18,10 @@ __pycache__/
 lcov.info
 # Agent skills, restored from skills-lock.json with `npx skills experimental_install`.
 .agents/
-.claude/skills/
+.claude/skills/*
+# Project skills, kept in the repository.
+!.claude/skills/pr/
+!.claude/skills/release/
 
 # cargo mutants reports.
 mutants.out*/

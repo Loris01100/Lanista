@@ -4,14 +4,13 @@ Version du 11 octobre 2026. Ce document remplace la partie technique du plan de 
 
 ## En cours / prochaine étape
 
-À jour au 8 décembre 2026.
+À jour au 11 décembre 2026.
 
-- **Terminées** : phases 0 à 6 bis. Tags `phase-0` à `phase-6` ; les phases « bis » n'ont pas de tag, un tag ne marque que le jalon d'une phase numérotée.
+- **Terminées** : phases 0 à 6 bis, et [7 bis](phase-7-bis.md), le ludus (étapes 1 à 5 faites, jalon `three_seasons_where_the_player_builds_a_renowned_school_and_loses_it_while_rivals_build` vert). Tags `phase-0` à `phase-6` ; les phases « bis » n'ont pas de tag, un tag ne marque que le jalon d'une phase numérotée.
 - **En cours** :
-  - [phase 7 bis](phase-7-bis.md), le ludus : étapes 1 (plan et bâtiments en données) et 3 (l'écran) faites ;
   - [phase 7](phase-7.md), l'IA apprenante : environnement, entraînement et inférence faits, les modèles de `assets/ai/` ne sont que des remplaçants en attendant le vrai entraînement ;
   - [phase 5 bis](phase-5-bis.md) s'enrichit encore au fil des besoins.
-- **Prochaine étape** : l'étape 2 de la phase 7 bis, les effets des bâtiments.
+- **Prochaine étape** : le vrai entraînement de la phase 7, jusqu'à son jalon (le modèle appris bat nettement l'IA scriptée), puis la [phase 8](phase-8.md), les grands événements.
 
 ## Changement de cap
 
@@ -265,4 +264,4 @@ Chaque phase a son fichier : ce qu'elle contient, comment elle est faite, son ja
 - [ ] Production des graphismes et des sons (sprites, arènes, effets, interface, musique), à décider avant la phase 9 : dessinés soi-même dans Aseprite, repris de bibliothèques libres (Kenney.nl en CC0, OpenGameArt en vérifiant la licence de chaque fichier), ou commandés à un artiste et un compositeur (budget, droits cédés par contrat). Le choix dépend aussi de la licence retenue pour les graphismes et les sons (point suivant). Inventaire de ce qui est provisoire : [phase 9](phase-9.md).
 - [ ] Extraction du moteur dans son propre dépôt : à reconsidérer après la publication, pas avant.
 - [x] Licence : le jeu sera gratuit, sans microtransactions, et son code open-source sur GitHub. Tranché le 8 décembre 2026 : le code sous MIT ou Apache-2.0 au choix (`LICENSE-MIT`, `LICENSE-APACHE`, `license` dans `[workspace.package]`, que `deny.toml` vérifie maintenant pour les crates du workspace), tout `assets/` (graphismes, sons, textes, modèles) tous droits réservés (`assets/LICENSE`), sauf les fichiers repris d'ailleurs, qui gardent leur licence (les polices, sous OFL ; crédits prévus en [phase 9](phase-9.md)).
-- [ ] Ouverture aux contributeurs : la langue des documents de conception (en français pour l'instant), un CONTRIBUTING (règles de déterminisme, outils) et des modèles d'issues.
+- [ ] Ouverture aux contributeurs : la langue des documents de conception (en français pour l'instant) et un CONTRIBUTING (règles de déterminisme, outils) ; les modèles d'issues existent (`.github/ISSUE_TEMPLATE/`).
