@@ -27,7 +27,7 @@ Before implementing a feature, find what the roadmap says about it: the « En co
 cargo build                          # whole workspace
 cargo run -p lanista                 # the game executable
 cargo run --release -p tools --bin simulate -- --seed 42    # one duel, log and report
-cargo run --release -p tools --bin batch -- --seeds 100     # every loadout against every other, in each arena and floor; fails out of 40-60 %
+cargo run --release -p tools --bin batch -- --seeds 100     # every loadout against every other, in each arena and floor; fails on a class or loadout out of 40-60 %, a matchup over 70 % or twin loadouts
 cargo run --release -p tools --bin career -- --seed 7 --weeks 10  # one fighter's weeks
 cargo run --release -p tools --bin temperaments -- --worlds 8     # careers by temperament and trait, clubs closed, in worlds without the player
 cargo run --release -p tools --bin world_map                      # redraw the world map's land (assets/ui/world_*.png) from crates/tools/geo

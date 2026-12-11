@@ -1,10 +1,13 @@
-//! `batch --seeds 100 --min 40 --max 60 --matchup 70`: plays every loadout against every
-//! other one, both ways, in each arena kind on each element of the floor, `--seeds` duels
-//! each (seeds 0 to n - 1), all with the standard stats and set up as a colosseum's duel
-//! (`duel::loadout_duel`). Prints each class's win rate against the other classes, the
-//! win rate of each loadout against each other one, and each loadout's by arena kind and
-//! by element. Fails if a class's win rate is outside `--min` to `--max` %, or if a loadout
-//! wins more than `--matchup` % against another class's loadout.
+//! `batch --seeds 100 --min 40 --max 60 --matchup 70 --twins 1`: plays every loadout
+//! against every other one, both ways, in each arena kind on each element of the floor,
+//! `--seeds` duels each (seeds 0 to n - 1), all with the standard stats and set up as a
+//! colosseum's duel (`duel::loadout_duel`). Prints each class's and each loadout's win
+//! rate against the other classes, the win rate of each loadout against each other one,
+//! and each loadout's by arena kind and by element. Fails if a class's or a loadout's win
+//! rate against the other classes is outside `--min` to `--max` %, if a loadout wins more
+//! than `--matchup` % against another loadout (of its class or not), or if two loadouts of
+//! a class are twins: their win rates differ by `--twins` points at most against every
+//! other loadout, in every arena kind and on every element.
 
 use std::process::ExitCode;
 
@@ -57,6 +60,12 @@ impl Tally {
     fn outside(self, min: u64, max: u64) -> bool {
         self.wins * 100 < min * self.fights || self.wins * 100 > max * self.fights
     }
+
+    /// Whether the win rates of `self` and `other` differ by `points` at most.
+    fn close_to(self, other: Self, points: u64) -> bool {
+        let (a, b) = (self.wins * other.fights, other.wins * self.fights);
+        a.abs_diff(b) * 100 <= points * self.fights * other.fights
+    }
 }
 
 fn main() -> ExitCode {
@@ -65,8 +74,9 @@ fn main() -> ExitCode {
         ("--min", 40),
         ("--max", 60),
         ("--matchup", 70),
+        ("--twins", 1),
     ];
-    let [seeds, min, max, matchup] = match options(std::env::args().skip(1), defaults) {
+    let [seeds, min, max, matchup, twins] = match options(std::env::args().skip(1), defaults) {
         Ok([0, ..]) => {
             eprintln!("--seeds must be at least 1");
             return ExitCode::from(2);
@@ -96,8 +106,10 @@ fn main() -> ExitCode {
         one_decimal(tallies.ticks, fights * u64::from(TICKS_PER_SECOND)),
         tallies.no_winner,
     );
-    let failures =
-        tallies.print_classes(&data, (min, max)) + tallies.print_matchups(&entries, matchup);
+    let failures = tallies.print_classes(&data, (min, max))
+        + tallies.print_loadouts(&entries, (min, max))
+        + tallies.print_matchups(&entries, matchup)
+        + tallies.print_twins(&entries, twins);
     tallies.print_floors(&entries);
     if failures > 0 {
         println!("\n{failures} win rate(s) out of balance");
@@ -169,6 +181,8 @@ fn play_all(data: &DesignData, entries: &[Entry], jobs: &[Job]) -> Vec<Outcome> 
 struct Tallies {
     /// Against the other classes only.
     classes: Vec<Tally>,
+    /// Against the other classes only.
+    loadouts: Vec<Tally>,
     against: Vec<Vec<Tally>>,
     by_kind: Vec<[Tally; ArenaKind::ALL.len()]>,
     by_element: Vec<[Tally; Element::ALL.len()]>,
@@ -181,6 +195,7 @@ impl Tallies {
         let n = entries.len();
         let mut t = Self {
             classes: vec![Tally::default(); data.classes.len()],
+            loadouts: vec![Tally::default(); n],
             against: vec![vec![Tally::default(); n]; n],
             by_kind: vec![[Tally::default(); ArenaKind::ALL.len()]; n],
             by_element: vec![[Tally::default(); Element::ALL.len()]; n],
@@ -199,6 +214,7 @@ impl Tallies {
                 if entries[me].class != entries[other].class {
                     let class = usize::try_from(entries[me].class.0).unwrap_or(usize::MAX);
                     t.classes[class].add(won);
+                    t.loadouts[me].add(won);
                 }
             }
         }
@@ -221,8 +237,26 @@ impl Tallies {
         failures
     }
 
+    /// Prints each entry's win rate against the other classes; how many are outside
+    /// `min` to `max` %.
+    fn print_loadouts(&self, entries: &[Entry], (min, max): (u64, u64)) -> usize {
+        let width = name_width(entries);
+        let mut failures = 0;
+        println!("\nwin rate of each loadout against the other classes (aim: {min} to {max} %):");
+        for (entry, tally) in entries.iter().zip(&self.loadouts) {
+            let flag = if tally.outside(min, max) {
+                failures += 1;
+                "  out of range"
+            } else {
+                ""
+            };
+            println!("  {:<width$} {:>5} %{flag}", entry.name, tally.percent());
+        }
+        failures
+    }
+
     /// Prints the win rate of each entry against each other one, then those beating
-    /// another class's entry more than `matchup` % of the time; how many these are.
+    /// another entry more than `matchup` % of the time; how many these are.
     fn print_matchups(&self, entries: &[Entry], matchup: u64) -> usize {
         let width = name_width(entries);
         println!("\nwin rate of each row against each column (%):");
@@ -240,7 +274,7 @@ impl Tallies {
                     continue;
                 }
                 print!(" {:>5}", tally.percent());
-                if entry.class != entries[b].class && tally.outside(0, matchup) {
+                if tally.outside(0, matchup) {
                     lopsided.push(format!(
                         "  {} beats {} {} % of the time",
                         entry.name,
@@ -252,12 +286,46 @@ impl Tallies {
             println!();
         }
         if !lopsided.is_empty() {
-            println!("\nloadouts winning over {matchup} % against another class's:");
+            println!("\nloadouts winning over {matchup} % against another one:");
             for line in &lopsided {
                 println!("{line}");
             }
         }
         lopsided.len()
+    }
+
+    /// Prints the pairs of entries of a class whose win rates differ by `points` at most
+    /// against every other entry, in every arena kind and on every element; how many
+    /// these are.
+    fn print_twins(&self, entries: &[Entry], points: u64) -> usize {
+        let mut twins = Vec::new();
+        for (a, first) in entries.iter().enumerate() {
+            for (b, second) in entries.iter().enumerate().skip(a + 1) {
+                if first.class == second.class && self.twins(a, b, points) {
+                    twins.push(format!("  {} and {}", first.name, second.name));
+                }
+            }
+        }
+        if !twins.is_empty() {
+            println!("\nloadouts of a class within {points} point(s) of each other everywhere:");
+            for line in &twins {
+                println!("{line}");
+            }
+        }
+        twins.len()
+    }
+
+    /// Whether entries `a` and `b` win within `points` of each other against every
+    /// other entry, in every arena kind and on every element.
+    fn twins(&self, a: usize, b: usize, points: u64) -> bool {
+        let close =
+            |x: &[Tally], y: &[Tally]| x.iter().zip(y).all(|(&x, &y)| x.close_to(y, points));
+        let others = (0..self.against.len()).filter(|&c| c != a && c != b);
+        others
+            .map(|c| (self.against[a][c], self.against[b][c]))
+            .all(|(x, y)| x.close_to(y, points))
+            && close(&self.by_kind[a], &self.by_kind[b])
+            && close(&self.by_element[a], &self.by_element[b])
     }
 
     /// Prints each entry's win rate by arena kind and by element of the floor.
