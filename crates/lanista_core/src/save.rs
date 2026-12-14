@@ -1,4 +1,4 @@
-//! Saves: the [`GameState`] as JSON, with a version number. Until the Steam release,
+//! Saves: the [`GameState`] as compact JSON, with a version number. Until the Steam release,
 //! only saves of the current [`VERSION`] are read.
 
 use serde::Serialize;
@@ -50,7 +50,8 @@ impl std::error::Error for SaveError {
     }
 }
 
-/// The game as a save of the current [`VERSION`].
+/// The game as a save of the current [`VERSION`], in JSON without indentation: it
+/// would make the save 2.6 times heavier.
 ///
 /// # Panics
 /// Never: every saved type serializes to JSON.
@@ -60,7 +61,7 @@ pub fn to_json(state: &GameState) -> String {
         version: VERSION,
         state,
     };
-    serde_json::to_string_pretty(&save).expect("a game state serializes to JSON")
+    serde_json::to_string(&save).expect("a game state serializes to JSON")
 }
 
 /// Reads a save of the current [`VERSION`], and opens the colosseums and rival clubs of
@@ -126,14 +127,14 @@ mod tests {
         assert_eq!(reloaded, state);
     }
 
-    /// Watches the save's growth: 9.6 MB after ten seasons before phase 6 bis made it
-    /// smaller, 8.3 MB since.
+    /// Watches the save's growth: 1.9 MB after ten seasons, about 0.13 MB more each
+    /// season, mostly fighters no longer active (`save_size` tells what weighs most).
     #[test]
     fn ten_seasons_save_small_and_reload() {
         let data = data();
         let state = played(7, 10 * data.calendar.season_weeks(), &data);
         let json = to_json(&state);
-        assert!(json.len() < 10_000_000, "{} bytes", json.len());
+        assert!(json.len() < 2_500_000, "{} bytes", json.len());
         assert_eq!(from_json(&json, &data).unwrap(), state);
     }
 
@@ -141,12 +142,12 @@ mod tests {
     fn other_versions_are_refused() {
         let data = data();
         let save = to_json(&GameState::new(7, &data));
-        let newer = save.replacen("\"version\": 1", "\"version\": 2", 1);
+        let newer = save.replacen("\"version\":1", "\"version\":2", 1);
         assert!(matches!(
             from_json(&newer, &data),
             Err(SaveError::Version(Some(2)))
         ));
-        let none = save.replacen("\"version\": 1", "\"versio\": 1", 1);
+        let none = save.replacen("\"version\":1", "\"versio\":1", 1);
         assert!(matches!(
             from_json(&none, &data),
             Err(SaveError::Version(None))
@@ -170,8 +171,8 @@ mod tests {
             Err(SaveError::UnknownClass(98))
         ));
         let state = GameState::new(7, &data);
-        let form = format!("\"form\": {}", state.fighters[0].form.value());
-        let edited = to_json(&state).replacen(&form, "\"form\": 250", 1);
+        let form = format!("\"form\":{}", state.fighters[0].form.value());
+        let edited = to_json(&state).replacen(&form, "\"form\":250", 1);
         let reloaded = from_json(&edited, &data).unwrap();
         assert_eq!(reloaded.fighters[0].form.value(), 100);
     }

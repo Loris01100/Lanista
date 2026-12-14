@@ -30,6 +30,7 @@ cargo run --release -p tools --bin simulate -- --seed 42    # one duel, log and 
 cargo run --release -p tools --bin batch -- --seeds 100     # every loadout against every other, in each arena and floor; fails on a class or loadout out of 40-60 %, a matchup over 70 % or twin loadouts
 cargo run --release -p tools --bin career -- --seed 7 --weeks 10  # one fighter's weeks
 cargo run --release -p tools --bin temperaments -- --worlds 8     # careers by temperament and trait, clubs closed, in worlds without the player
+cargo run --release -p tools --bin save_size -- --seasons 10     # the save's weight, write and read times and heaviest parts after 1, 3 and 10 seasons
 cargo run --release -p tools --bin world_map                      # redraw the world map's land (assets/ui/world_*.png) from crates/tools/geo
 cargo run --release -p tools --bin calibrate -- --fights 20000    # fit data/stat_model.ron on real duels
 cargo run --release -p tools --bin compare -- --fights 20000      # real duels against the model, fails on a gap over --tolerance points

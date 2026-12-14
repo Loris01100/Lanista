@@ -35,9 +35,11 @@ Ce qui ne change pas : la règle d'or. La logique du jeu est séparée de l'affi
 | Interface | egui (intégration macroquad) | Tableaux, listes, fiches, pop-ups ; thème à travailler |
 | Hasard reproductible | `rand` + `rand_chacha` | Une graine par combat |
 | Maths déterministes | `libm` | Mêmes résultats de `sin`, `sqrt`, etc. sur toutes les plateformes |
-| Sérialisation | `serde`, `serde_json`, `ron` | JSON pour les sauvegardes, RON pour les données de design |
-| Compression des sauvegardes | `flate2` | GZip, seulement si besoin |
-| Historique volumineux | `rusqlite` | Seulement si le JSON devient trop lourd |
+| Sérialisation | `serde`, `serde_json`, `ron` | JSON compact (sans indentation) pour les sauvegardes, RON pour les données de design |
+| Compression des sauvegardes | `flate2` | GZip, écarté pour l'instant (voir ci-dessous) |
+| Historique volumineux | `rusqlite` | Écarté pour l'instant (voir ci-dessous) |
+
+Taille des sauvegardes, mesurée avec l'outil `save_size` (graine 7, décisions suggérées) : 0,7 Mo après une saison, 0,9 Mo après trois, 1,9 Mo après dix, soit environ 0,13 Mo de plus par saison ; écrite en 12 ms et relue en 45 ms en version optimisée. Les combattants des clubs de l'ordinateur font les trois quarts du poids, et les combattants qui ne sont plus actifs (morts, retraités, vendus, libérés) 60 % à dix saisons : c'est l'histoire du monde, qui croît sans fin. L'indentation multipliait la taille par 2,6 : la sauvegarde s'écrit désormais sans. GZip la diviserait encore par 8 (220 Ko à dix saisons), et un historique à part dans SQLite allégerait le JSON des combattants partis, mais ni l'un ni l'autre ne sont nécessaires à ces tailles : à relancer si une partie de cinquante saisons dépasse une dizaine de Mo, ou si l'écriture devient sensible. Le test `ten_seasons_save_small_and_reload` borne la sauvegarde de dix saisons à 2,5 Mo pour qu'une régression se voie.
 | Parallélisme des simulations | `rayon` | Simulation de masse, calibration |
 | Inférence ML | `tract` (100 % Rust) | Derrière le trait commun d'IA ; préféré à `ort` en phase 0 : aucune bibliothèque native à livrer |
 | Pont Python | `pyo3` + `maturin` | Le moteur de combat devient un module Python |
@@ -250,7 +252,7 @@ Chaque phase a son fichier : ce qu'elle contient, comment elle est faite, son ja
 | Récompenses mal conçues | Comportements absurdes | Récompenses simples, revoir des combats régulièrement |
 | Performances en mêlée à 20 avec multi-vue | Ralentissements | IA à basse fréquence, mesures `criterion`, nombre de vignettes limité |
 | Écart entre modèle statistique et vrais combats | Résultats incohérents | Outil `compare`, recalibrage après chaque changement d'équilibrage |
-| Monde de 40 clubs et jusqu'à 15 colisées | Saisons lentes, sauvegarde lourde, équilibre perdu | Combats entre clubs de l'ordinateur par le modèle statistique, mesure d'une saison, recalibrage par étapes |
+| Monde de 40 clubs et jusqu'à 15 colisées | Saisons lentes, sauvegarde lourde, équilibre perdu | Combats entre clubs de l'ordinateur par le modèle statistique, mesure d'une saison, sauvegarde mesurée par `save_size` et bornée par un test, recalibrage par étapes |
 | Graphismes et sons sans auteur désigné | Jeu publié avec des formes et des sons provisoires, ou phase 9 bloquée | Décider tôt qui les produit (points ouverts), formats fixés dans [Formats_graphiques.md](../Formats_graphiques.md) pour remplacer les fichiers sans toucher au code |
 | Temps de compilation | Itérations lentes | Workspace découpé, profil dev optimisé pour les dépendances, données en RON hors du code |
 
