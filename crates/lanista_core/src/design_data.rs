@@ -26,6 +26,7 @@ use crate::fighter::retirement::RetirementRules;
 use crate::fighter::traits::TraitRules;
 use crate::fighter::{ClassId, Stats, percent_of};
 use crate::learned::{ClassModels, MODELS_DIR};
+use crate::learning::LearningRules;
 use crate::ludus::LudusRules;
 use crate::melee::MeleeRules;
 use crate::names::Culture;
@@ -45,6 +46,7 @@ pub struct DesignData {
     pub cultures: Vec<Culture>,
     pub stat_model: StatModels,
     pub ludus: LudusRules,
+    pub learning: LearningRules,
     /// Each class's learned models, in the order of `classes`, read by
     /// [`DesignData::load`] from `assets/ai/`; none from [`DesignData::from_ron`].
     pub models: Vec<ClassModels>,
@@ -345,6 +347,7 @@ const NAMES_FILE: &str = "data/names.ron";
 /// Written by the `calibrate` tool.
 pub const STAT_MODEL_FILE: &str = "data/stat_model.ron";
 const LUDUS_FILE: &str = "data/ludus.ron";
+const LEARNING_FILE: &str = "data/learning.ron";
 
 /// Why the design data could not be loaded; `file` is the file at fault.
 #[derive(Debug)]
@@ -393,7 +396,7 @@ impl std::error::Error for LoadError {
 impl DesignData {
     /// Reads the content of `data/classes.ron`, `data/combat.ron`, `data/fighter.ron`,
     /// `data/calendar.ron`, `data/economy.ron`, `data/world.ron`, `data/names.ron` and
-    /// `data/stat_model.ron` and `data/ludus.ron`.
+    /// `data/stat_model.ron`, `data/ludus.ron` and `data/learning.ron`.
     ///
     /// # Errors
     /// If a text is not valid RON or does not match the expected fields, or if a value
@@ -411,6 +414,7 @@ impl DesignData {
         names: &str,
         stat_model: &str,
         ludus: &str,
+        learning: &str,
     ) -> Result<Self, LoadError> {
         let mut data = Self {
             classes: ron::from_str(classes).map_err(|source| LoadError::Ron {
@@ -447,6 +451,10 @@ impl DesignData {
             })?,
             ludus: ron::from_str(ludus).map_err(|source| LoadError::Ron {
                 file: LUDUS_FILE,
+                source,
+            })?,
+            learning: ron::from_str(learning).map_err(|source| LoadError::Ron {
+                file: LEARNING_FILE,
                 source,
             })?,
             models: Vec::new(),
@@ -490,6 +498,7 @@ impl DesignData {
             &read(NAMES_FILE)?,
             &read(STAT_MODEL_FILE)?,
             &read(LUDUS_FILE)?,
+            &read(LEARNING_FILE)?,
         )?;
         data.models = ClassModels::load(MODELS_DIR, &data);
         Ok(data)
@@ -542,6 +551,13 @@ impl DesignData {
         }
         self.validate_combat()?;
         self.validate_ludus()?;
+        if !self.learning.is_valid() {
+            return Err(LoadError::Invalid {
+                file: LEARNING_FILE,
+                field: "learning",
+                problem: "a weight negative or not a number",
+            });
+        }
         self.validate_fighter()
     }
 
@@ -1017,11 +1033,12 @@ mod tests {
     const NAMES: &str = include_str!("../../../data/names.ron");
     const STAT_MODEL: &str = include_str!("../../../data/stat_model.ron");
     const LUDUS: &str = include_str!("../../../data/ludus.ron");
+    const LEARNING: &str = include_str!("../../../data/learning.ron");
 
     #[test]
     fn shipped_data_loads() {
         let data = DesignData::from_ron(
-            CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS,
+            CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
         )
         .unwrap();
         assert_eq!(data.classes.len(), 3);
@@ -1082,7 +1099,7 @@ mod tests {
     #[test]
     fn finds_a_class_by_id() {
         let data = DesignData::from_ron(
-            CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS,
+            CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
         )
         .unwrap();
         assert_eq!(data.class(ClassId(2)), data.classes.get(2));
@@ -1094,7 +1111,7 @@ mod tests {
         let typo = r#"[(name: "X", max_mana: 0, max_endurance: 0, mana_per_second: 0, endurance_per_second: 0, spels: [])]"#;
         assert!(matches!(
             DesignData::from_ron(
-                typo, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS
+                typo, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING
             ),
             Err(LoadError::Ron {
                 file: CLASSES_FILE,
@@ -1106,7 +1123,7 @@ mod tests {
     #[test]
     fn rejects_values_the_game_would_panic_on() {
         let field = |classes: &str, fighter: &str| match DesignData::from_ron(
-            classes, COMBAT, fighter, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS,
+            classes, COMBAT, fighter, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
         ) {
             Err(LoadError::Invalid { field, .. }) => field,
             other => panic!("expected an invalid field, got {other:?}"),
@@ -1154,7 +1171,8 @@ mod tests {
             "(competition_weeks: 0, great_event_weeks: 0, off_season_weeks: 0, first_year: 680)";
         assert!(matches!(
             DesignData::from_ron(
-                CLASSES, COMBAT, FIGHTER, no_week, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS
+                CLASSES, COMBAT, FIGHTER, no_week, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS,
+                LEARNING
             ),
             Err(LoadError::Invalid {
                 field: "season",
@@ -1172,7 +1190,8 @@ mod tests {
                 WORLD,
                 NAMES,
                 STAT_MODEL,
-                LUDUS
+                LUDUS,
+                LEARNING
             ),
             Err(LoadError::Invalid {
                 field: "accuracy",
@@ -1180,7 +1199,7 @@ mod tests {
             })
         ));
         let combat_field = |combat: &str| match DesignData::from_ron(
-            CLASSES, combat, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS,
+            CLASSES, combat, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
         ) {
             Err(LoadError::Invalid { field, .. }) => field,
             other => panic!("expected an invalid field, got {other:?}"),
@@ -1204,7 +1223,8 @@ mod tests {
         let not_free = WORLD.replacen("entry_fee: 0", "entry_fee: 5", 1);
         assert!(matches!(
             DesignData::from_ron(
-                CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, &not_free, NAMES, STAT_MODEL, LUDUS
+                CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, &not_free, NAMES, STAT_MODEL, LUDUS,
+                LEARNING
             ),
             Err(LoadError::Invalid {
                 field: "colosseums",
@@ -1212,7 +1232,7 @@ mod tests {
             })
         ));
         let world_field = |world: &str, names: &str| match DesignData::from_ron(
-            CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, world, names, STAT_MODEL, LUDUS,
+            CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, world, names, STAT_MODEL, LUDUS, LEARNING,
         ) {
             Err(LoadError::Invalid { field, .. }) => field,
             other => panic!("expected an invalid field, got {other:?}"),
@@ -1255,7 +1275,7 @@ mod tests {
         assert!(
             DesignData::from_ron(
                 CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, &nowhere, &uprooted, STAT_MODEL,
-                LUDUS,
+                LUDUS, LEARNING,
             )
             .is_ok()
         );
@@ -1264,7 +1284,7 @@ mod tests {
     #[test]
     fn shipped_form_rules_triple_risk_at_form_0() {
         let data = DesignData::from_ron(
-            CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS,
+            CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
         )
         .unwrap();
         assert!((data.fighter.form.risk_factor - 2.0).abs() < f64::EPSILON);
@@ -1273,7 +1293,7 @@ mod tests {
     #[test]
     fn rejects_a_ludus_the_game_could_not_play() {
         let field = |ludus: &str| match DesignData::from_ron(
-            CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, ludus,
+            CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, ludus, LEARNING,
         ) {
             Err(LoadError::Invalid { field, .. }) => field,
             other => panic!("expected an invalid field, got {other:?}"),
@@ -1283,5 +1303,24 @@ mod tests {
         assert_eq!(field(&generous), "copy_percents");
         let orphan = LUDUS.replacen(r#"family: "soins""#, r#"family: "forge""#, 1);
         assert_eq!(field(&orphan), "buildings");
+    }
+
+    #[test]
+    fn rejects_reward_weights_negative_or_not_a_number() {
+        let invalid = |learning: &str| {
+            matches!(
+                DesignData::from_ron(
+                    CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS,
+                    learning,
+                ),
+                Err(LoadError::Invalid {
+                    file: LEARNING_FILE,
+                    ..
+                })
+            )
+        };
+        assert!(invalid(&LEARNING.replacen("win: 1.0", "win: -1.0", 1)));
+        assert!(invalid(&LEARNING.replacen("damage: 1.0", "damage: NaN", 1)));
+        assert!(!invalid(LEARNING));
     }
 }

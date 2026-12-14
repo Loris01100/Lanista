@@ -5,6 +5,7 @@
 
 use rand::{RngExt, SeedableRng};
 use rand_chacha::ChaCha8Rng;
+use serde::Deserialize;
 
 use crate::ai::{Action, CombatAi, UtilityAi};
 use crate::combat::{
@@ -24,11 +25,27 @@ use crate::fighter::{Fighter, FighterId, Gauge, STAT_COUNT};
 use crate::log::EventKind;
 use crate::melee::melee_arena;
 
-// ponytail: reward weights in code; move them to `data/` once training tunes them.
-/// Reward of the winner, and minus that of each fighter out of the fight.
-const WIN_REWARD: f64 = 1.0;
-/// Taken off each fighter at each decision, so stalling does not pay.
-const TIME_PENALTY: f64 = 0.001;
+/// The weights of [`Environment::step`]'s rewards, from `data/learning.ron`.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LearningRules {
+    /// Weight of the hit points taken off, each hit as a share of its target's maximum.
+    pub damage: f64,
+    /// Reward of the winner, and minus that of each fighter out of the fight.
+    pub win: f64,
+    /// Taken off each fighter at each decision, so stalling does not pay.
+    pub time_penalty: f64,
+}
+
+impl LearningRules {
+    /// Every weight a number, none negative.
+    #[must_use]
+    pub fn is_valid(&self) -> bool {
+        [self.damage, self.win, self.time_penalty]
+            .iter()
+            .all(|w| w.is_finite() && *w >= 0.0)
+    }
+}
 
 /// Directions of the move actions, clockwise from the right; their length is ignored.
 const MOVES: [Vec2; 8] = [
@@ -175,15 +192,16 @@ impl Environment {
             }
         }
         let over = self.arena.is_over();
+        let weights = &self.data.learning;
         let rewards = (0..self.arena.fighters.len())
             .map(|i| {
                 let me = &self.arena.fighters[i];
                 let result = match (was_fighting[i], me.is_fighting()) {
-                    (true, false) => -WIN_REWARD,
-                    (_, true) if over => WIN_REWARD,
+                    (true, false) => -weights.win,
+                    (_, true) if over => weights.win,
                     _ => 0.0,
                 };
-                self.damage_dealt(me.id, log_start) + result - TIME_PENALTY
+                weights.damage * self.damage_dealt(me.id, log_start) + result - weights.time_penalty
             })
             .collect();
         Step {
@@ -532,9 +550,11 @@ mod tests {
     fn waiting_out_the_clock_costs_both_fighters() {
         let mut env = Environment::new(DesignData::load().unwrap());
         env.reset(3);
+        let penalty = env.data.learning.time_penalty;
+        assert!(penalty > 0.0);
         loop {
             let step = env.step(&[Some(0), Some(0)]);
-            assert_eq!(step.rewards, [-TIME_PENALTY, -TIME_PENALTY]);
+            assert_eq!(step.rewards, [-penalty, -penalty]);
             if step.done {
                 break;
             }
