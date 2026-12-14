@@ -44,6 +44,10 @@ enum Action {
     Week(usize),
 }
 
+/// The game's version and the commit it was built from (`build.rs`), for a crash report
+/// or a save a player sends.
+pub const BUILD: &str = concat!(env!("CARGO_PKG_VERSION"), " (", env!("LANISTA_COMMIT"), ")");
+
 fn window() -> Conf {
     Conf {
         window_title: "Lanista".to_owned(),

@@ -16,6 +16,10 @@ pub const VERSION: u64 = 1;
 #[derive(Serialize)]
 struct Save<'a> {
     version: u64,
+    /// The game's build that wrote the save, to know where a save a player sends comes
+    /// from; not read back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    build: Option<&'a str>,
     state: &'a GameState,
 }
 
@@ -57,8 +61,20 @@ impl std::error::Error for SaveError {
 /// Never: every saved type serializes to JSON.
 #[must_use]
 pub fn to_json(state: &GameState) -> String {
+    write_json(state, None)
+}
+
+/// Like [`to_json`], with the game's `build` written beside the version, which
+/// [`from_json`] ignores.
+#[must_use]
+pub fn to_json_of_build(state: &GameState, build: &str) -> String {
+    write_json(state, Some(build))
+}
+
+fn write_json(state: &GameState, build: Option<&str>) -> String {
     let save = Save {
         version: VERSION,
+        build,
         state,
     };
     serde_json::to_string(&save).expect("a game state serializes to JSON")
@@ -135,6 +151,15 @@ mod tests {
         let state = played(7, 10 * data.calendar.season_weeks(), &data);
         let json = to_json(&state);
         assert!(json.len() < 2_500_000, "{} bytes", json.len());
+        assert_eq!(from_json(&json, &data).unwrap(), state);
+    }
+
+    #[test]
+    fn the_build_is_written_and_ignored_on_load() {
+        let data = data();
+        let state = GameState::new(7, &data);
+        let json = to_json_of_build(&state, "0.1.0 (abc1234-dirty)");
+        assert!(json.starts_with(r#"{"version":1,"build":"0.1.0 (abc1234-dirty)","state""#));
         assert_eq!(from_json(&json, &data).unwrap(), state);
     }
 

@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use lanista_core::design_data::DesignData;
-use lanista_core::save::{from_json, to_json};
+use lanista_core::save::{from_json, to_json_of_build};
 use lanista_core::state::GameState;
 use reesch::Audio;
 
@@ -40,7 +40,7 @@ pub fn log_panics(folder: PathBuf) {
             "Lanista {}, {seconds} s after 1970: {info}
 {}
 ",
-            env!("CARGO_PKG_VERSION"),
+            crate::BUILD,
             std::backtrace::Backtrace::force_capture()
         );
         let _ = std::fs::create_dir_all(&folder);
@@ -59,7 +59,7 @@ pub fn write(folder: &Path, file: &str, state: &GameState) -> std::io::Result<()
     std::fs::create_dir_all(folder)?;
     let path = folder.join(file);
     let partial = path.with_extension("json.tmp");
-    std::fs::write(&partial, to_json(state))?;
+    std::fs::write(&partial, to_json_of_build(state, crate::BUILD))?;
     if file == AUTO {
         let [second, third] = OLDER_AUTOS.map(|f| folder.join(f));
         for (from, to) in [(&second, &third), (&path, &second)] {
@@ -210,6 +210,8 @@ mod tests {
         assert_eq!(read(&folder, SLOTS[0], &data), Ok(None));
         let state = GameState::new(7, &data);
         write(&folder, SLOTS[0], &state).unwrap();
+        let text = std::fs::read_to_string(folder.join(SLOTS[0])).unwrap();
+        assert!(text.contains(&format!("\"build\":\"{}\"", crate::BUILD)));
         assert_eq!(read(&folder, SLOTS[0], &data), Ok(Some(state)));
         std::fs::remove_dir_all(folder).unwrap();
     }
