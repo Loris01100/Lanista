@@ -47,7 +47,7 @@ Taille des sauvegardes, mesurée avec l'outil `save_size` (graine 7, décisions 
 | Steam | crate `steamworks` | Succès, sauvegarde cloud |
 | Tests | `cargo test`, `proptest`, `insta` | Invariants, combats de référence |
 | Mesures de performance | `criterion` | Vitesse de simulation |
-| Qualité | `rustfmt`, `clippy` | Lancés en CI |
+| Qualité | `rustfmt`, `clippy`, `cargo-mutants` | Lancés en CI ; `cargo mutants --in-diff` sur les lignes de `lanista_core` changées par une pull request, en avertissement (job `mutants`) |
 | Éditeur | VS Code + rust-analyzer + CodeLLDB | CodeLLDB pour le débogueur |
 | Sprites | Aseprite, Kenney.nl, OpenGameArt | Export en spritesheets PNG, formats dans [Formats_graphiques.md](../Formats_graphiques.md) |
 | Versionnage | Git + Git LFS + GitHub | LFS pour les PNG, sons, fichiers Aseprite |
