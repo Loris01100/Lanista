@@ -42,6 +42,10 @@ name = "compare"
 test = false
 
 [[bin]]
+name = "save_size"
+test = false
+
+[[bin]]
 name = "simulate"
 test = false
 
