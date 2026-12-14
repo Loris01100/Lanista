@@ -1012,6 +1012,11 @@ options-graphics = Graphismes
 options-audio = Audio
 options-language = Langue
 close = Fermer
+bug-report = Signaler un bug
+bug-report-hint = Rassemble le rapport de plantage, les trois dernières sauvegardes automatiques et vos réglages dans une archive à joindre au signalement.
+bug-report-written = Archive créée : { $path }
+bug-report-issues = Signaler le bug sur GitHub, l'archive jointe
+bug-report-failed = Archive impossible : { $error }
 
 fighter-number = combattant { $number }
 result-time-up = Temps écoulé : personne ne remporte le combat.

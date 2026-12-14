@@ -22,6 +22,16 @@ const LANGUAGE: &str = "language.txt";
 const SETTINGS: &str = "settings.txt";
 /// Every panic, with its backtrace, for a player to send when the game crashes.
 const CRASH: &str = "crash.txt";
+/// The files a bug report gathers (`bug_report`): what the game did and the player's
+/// last weeks and choices, not the manual saves.
+pub const REPORTED: [&str; 6] = [
+    CRASH,
+    AUTO,
+    OLDER_AUTOS[0],
+    OLDER_AUTOS[1],
+    LANGUAGE,
+    SETTINGS,
+];
 
 /// The folder of save files, if the platform has one.
 pub fn folder() -> Option<PathBuf> {
