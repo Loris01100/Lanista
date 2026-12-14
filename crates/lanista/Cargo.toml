@@ -15,6 +15,7 @@ lanista_core = { version = "0.1.0", path = "../lanista_core" }
 macroquad = "0.4.16"
 rand_chacha = "0.10.0"
 reesch = { version = "0.1.0", path = "../reesch" }
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [lints]
 workspace = true

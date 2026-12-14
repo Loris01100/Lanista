@@ -1,6 +1,7 @@
 //! The game: the main menu, then one club managed week after week, its fights
 //! watched on screen.
 
+mod bug_report;
 mod club_screen;
 mod combat_screen;
 mod debug;
