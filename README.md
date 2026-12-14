@@ -27,6 +27,10 @@ cargo test
 | `lanista_ia_onnx` | Checks the exported AI models with `tract`, in tests only; the game plays the learned AI in `lanista_core::learned` |
 | `tools` | Command-line tools: simulations, balance batches, calibration |
 
+## Contributing
+
+Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 The code is licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option. The game's assets (graphics, sounds, texts, AI models) are all rights reserved, except files taken from elsewhere, which keep their own license; see [assets/LICENSE](assets/LICENSE).
