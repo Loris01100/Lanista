@@ -46,6 +46,38 @@ jobs:
           version: "0.17.3"
           src: python
       - run: ruff format --check python
+      # Smoke test: a change to lanista_core that breaks the Gymnasium environment, training
+      # or the export shows here rather than at the next real training.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: venv
+        with:
+          path: python/.venv
+          key: venv-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('python/requirements.txt') }}
+      - if: steps.venv.outputs.cache-hit != 'true'
+        run: |
+          python -m venv python/.venv
+          python/.venv/bin/pip install -r python/requirements.txt
+      - run: |
+          echo "VIRTUAL_ENV=$PWD/python/.venv" >> "$GITHUB_ENV"
+          echo "$PWD/python/.venv/bin" >> "$GITHUB_PATH"
+      - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.event_name == 'push' }}
+      - run: maturin develop -m crates/lanista_py/Cargo.toml
+      - run: python python/lanista_env.py
+      # One snapshot per stage, so that export.py finds a recruit and a veteran to export.
+      - run: python python/train.py gladiateur duel --steps 4096 --envs 2 --snapshot-every 2048 --check 20 --live-check 5
+      - run: python python/train.py gladiateur melee --steps 4096 --envs 2 --snapshot-every 2048 --check 20 --live-check 5
+      # Overwrites the checkout's gladiateur models only; export.py skips the untrained classes.
+      - run: |
+          python python/export.py --version 0
+          test -f assets/ai/gladiateur-recruit.json
+          test -f assets/ai/gladiateur-veteran.json
 
   test:
     strategy:
