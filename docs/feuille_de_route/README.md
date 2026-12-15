@@ -10,7 +10,7 @@ Version du 11 octobre 2026. Ce document remplace la partie technique du plan de 
 - **En cours** :
   - [phase 7](phase-7.md), l'IA apprenante : environnement, entraînement et inférence faits, les modèles de `assets/ai/` ne sont que des remplaçants en attendant le vrai entraînement ;
   - [phase 5 bis](phase-5-bis.md) s'enrichit encore au fil des besoins.
-- **Prochaine étape** : le vrai entraînement de la phase 7, jusqu'à son jalon (le modèle appris bat nettement l'IA scriptée), puis la [phase 8](phase-8.md), les grands événements.
+- **Prochaine étape** : le vrai entraînement de la phase 7, jusqu'à son jalon (le modèle appris bat nettement l'IA scriptée, mesuré par le binaire `learned`), puis la [phase 8](phase-8.md), les grands événements.
 
 ## Changement de cap
 
