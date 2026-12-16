@@ -38,8 +38,6 @@ Ce qui ne change pas : la règle d'or. La logique du jeu est séparée de l'affi
 | Sérialisation | `serde`, `serde_json`, `ron` | JSON compact (sans indentation) pour les sauvegardes, RON pour les données de design |
 | Compression des sauvegardes | `flate2` | GZip, écarté pour l'instant (voir ci-dessous) |
 | Historique volumineux | `rusqlite` | Écarté pour l'instant (voir ci-dessous) |
-
-Taille des sauvegardes, mesurée avec l'outil `save_size` (graine 7, décisions suggérées) : 0,7 Mo après une saison, 0,9 Mo après trois, 1,9 Mo après dix, soit environ 0,13 Mo de plus par saison ; écrite en 12 ms et relue en 45 ms en version optimisée. Les combattants des clubs de l'ordinateur font les trois quarts du poids, et les combattants qui ne sont plus actifs (morts, retraités, vendus, libérés) 60 % à dix saisons : c'est l'histoire du monde, qui croît sans fin. L'indentation multipliait la taille par 2,6 : la sauvegarde s'écrit désormais sans. GZip la diviserait encore par 8 (220 Ko à dix saisons), et un historique à part dans SQLite allégerait le JSON des combattants partis, mais ni l'un ni l'autre ne sont nécessaires à ces tailles : à relancer si une partie de cinquante saisons dépasse une dizaine de Mo, ou si l'écriture devient sensible. Le test `ten_seasons_save_small_and_reload` borne la sauvegarde de dix saisons à 2,5 Mo pour qu'une régression se voie.
 | Parallélisme des simulations | `rayon` | Simulation de masse, calibration |
 | Inférence ML | `tract` (100 % Rust) | Derrière le trait commun d'IA ; préféré à `ort` en phase 0 : aucune bibliothèque native à livrer |
 | Pont Python | `pyo3` + `maturin` | Le moteur de combat devient un module Python |
@@ -51,6 +49,8 @@ Taille des sauvegardes, mesurée avec l'outil `save_size` (graine 7, décisions 
 | Éditeur | VS Code + rust-analyzer + CodeLLDB | CodeLLDB pour le débogueur |
 | Sprites | Aseprite, Kenney.nl, OpenGameArt | Export en spritesheets PNG, formats dans [Formats_graphiques.md](../Formats_graphiques.md) |
 | Versionnage | Git + Git LFS + GitHub | LFS pour les PNG, sons, fichiers Aseprite |
+
+Taille des sauvegardes, mesurée avec l'outil `save_size` (graine 7, décisions suggérées) : 0,7 Mo après une saison, 0,9 Mo après trois, 1,9 Mo après dix, soit environ 0,13 Mo de plus par saison ; écrite en 12 ms et relue en 45 ms en version optimisée. Les combattants des clubs de l'ordinateur font les trois quarts du poids, et les combattants qui ne sont plus actifs (morts, retraités, vendus, libérés) 60 % à dix saisons : c'est l'histoire du monde, qui croît sans fin. L'indentation multipliait la taille par 2,6 : la sauvegarde s'écrit désormais sans. GZip la diviserait encore par 8 (220 Ko à dix saisons), et un historique à part dans SQLite allégerait le JSON des combattants partis, mais ni l'un ni l'autre ne sont nécessaires à ces tailles : à relancer si une partie de cinquante saisons dépasse une dizaine de Mo, ou si l'écriture devient sensible. Le test `ten_seasons_save_small_and_reload` borne la sauvegarde de dix saisons à 2,5 Mo pour qu'une régression se voie.
 
 Toutes les versions de crates sont figées par le `Cargo.lock`, versionné dans le dépôt puisque le projet produit un exécutable.
 
