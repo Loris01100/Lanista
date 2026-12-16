@@ -178,6 +178,67 @@ jobs:
           # without a mutant, a bad option) fails the job.
           case $status in 0 | 2 | 3) exit 0 ;; *) exit "$status" ;; esac
 
+  # Instructions counted by Callgrind (gungraun) on lanista_core's hot paths, the pull
+  # request's against its base's: unlike times, the count does not depend on the runner. A
+  # bench over the threshold is a warning; like mutants, not required and failing nothing.
+  instructions:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 40
+    env:
+      # Percent more instructions than the base over which a bench is a warning.
+      THRESHOLD: 10
+    steps:
+      # The pull request's own commit against its base's, as in the mutants job.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
+      # Restores the Linux test job's cache (same key) for the downloaded crates, never saves its own.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: test
+          save-if: false
+      # Same retry as in the test job.
+      - run: |
+          for _ in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y valgrind && exit 0
+            sleep 10
+          done
+          exit 1
+      # The runner must be at the version of the gungraun library in Cargo.lock.
+      - id: runner
+        run: echo "version=$(awk '/^name = "gungraun-runner"$/ { getline; gsub(/"/, "", $3); print $3 }' Cargo.lock)" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2
+        with:
+          tool: gungraun-runner@${{ steps.runner.outputs.version }}
+      # The base's counts saved as the "base" baseline in target/gungraun, then the pull
+      # request's compared with them. A base without the bench, or whose bench fails (another
+      # gungraun version), leaves the comparison column empty.
+      - run: |
+          head=$(git rev-parse HEAD)
+          git checkout --quiet --detach ${{ github.event.pull_request.base.sha }}
+          compared=true
+          if [ ! -f crates/lanista_core/benches/instructions.rs ] ||
+            ! cargo bench -p lanista_core --bench instructions -- --save-baseline=base > /dev/null; then
+            compared=false
+          fi
+          git checkout --quiet --detach "$head"
+          cargo bench -p lanista_core --bench instructions -- --baseline=base --output-format=json > "$RUNNER_TEMP/instructions.json"
+          {
+            echo "## Instructions of \`lanista_core\`'s hot paths"
+            if [ "$compared" = false ]; then
+              echo "No bench to compare with on the base: the pull request's counts alone."
+            fi
+            echo
+            jq -rs --arg mode table --argjson threshold "$THRESHOLD" -f .github/instructions.jq "$RUNNER_TEMP/instructions.json"
+            echo
+            echo "A warning over +$THRESHOLD %. Locally: \`cargo bench -p lanista_core --bench instructions\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+          jq -rs --arg mode warnings --argjson threshold "$THRESHOLD" -f .github/instructions.jq "$RUNNER_TEMP/instructions.json"
+
   sonar:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
