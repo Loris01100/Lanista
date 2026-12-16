@@ -19,7 +19,8 @@ use crate::state::WeekSummary;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Journal {
-    /// Each club fighter's weeks, newest first, in club order.
+    /// Each club fighter's weeks, oldest first, in club order: a week is pushed at the
+    /// end, without moving the ones before it.
     pub fighters: Vec<Vec<FighterWeek>>,
     /// The last week played, whole.
     pub last: Option<PlayedWeek>,
@@ -196,7 +197,7 @@ impl Journal {
             // A free agent signed this week was not there before it.
             let before = before.get(i).unwrap_or(after);
             let entry = FighterWeek::new(week, (before, after), report, data);
-            self.fighters[i].insert(0, entry);
+            self.fighters[i].push(entry);
         }
         self.last = Some(PlayedWeek {
             week,
