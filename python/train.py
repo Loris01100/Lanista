@@ -1,10 +1,11 @@
 """Phase 7: trains the learned AI of one class with PPO (Stable-Baselines3), duel first,
 then melee.
 
-Each fight's opponents are drawn at its start (`Opponents`): the latest snapshot of the
-model being trained (self-play), an older snapshot, or the utility AI, a third each,
-the utility AI alone until the first snapshot. The melee stage starts from the duel
-model, which joins its older versions. At the end, the model plays duels against the
+Each fight's opponents are drawn at its start (`Opponents`), each played by a policy of its
+own class: for the trained class, the latest snapshot of the model being trained
+(self-play), an older snapshot, or the utility AI, a third each, the utility AI alone until
+the first snapshot; for another class, its latest trained model, or the utility AI if it has
+none yet. The melee stage starts from the duel model, which joins its older versions. At the end, the model plays duels against the
 utility AI and prints its win rate.
 
 From the repo root inside python/.venv (pip install stable-baselines3), for each class:
@@ -21,6 +22,7 @@ Self-check: python python/train.py chasseur duel --steps 4096 --envs 2 --check 2
 
 import argparse
 import shutil
+from collections import OrderedDict
 from pathlib import Path
 
 import numpy as np
@@ -35,30 +37,64 @@ DUEL_MODEL = "duel.zip"
 
 
 class Opponents:
-    """Plays every opponent of a fight with one policy drawn in `snapshots` at its start."""
+    """Plays each opponent of a fight with a policy of its own class, drawn at the fight's start.
 
-    def __init__(self, snapshots):
-        self.snapshots = snapshots
-        self.loaded = {}
-        self.policy = None
+    Opponents of the trained class (`fighter_class`) share one policy: the latest snapshot in
+    `snapshots` (self-play), an older one, or the utility AI, a third each, the utility AI
+    alone until the first snapshot. Those of another class are played by that class's latest
+    trained model in `models` (its melee model, else its duel model), the utility AI if it has
+    none. Only the `CACHE` policies last used stay loaded.
+    """
 
-    def new_fight(self, rng):
+    CACHE = 8
+
+    def __init__(self, fighter_class, snapshots, models=MODELS):
+        self.fighter_class, self.snapshots, self.models = fighter_class, snapshots, models
+        self.loaded = OrderedDict()
+        self.policies = []
+
+    def load(self, path):
+        """The policy saved at `path`, reloaded if the file changed since."""
+        key = (path, path.stat().st_mtime_ns)
+        if key in self.loaded:
+            self.loaded.move_to_end(key)
+        else:
+            self.loaded[key] = PPO.load(path, device="cpu")
+            if len(self.loaded) > self.CACHE:
+                self.loaded.popitem(last=False)
+        return self.loaded[key]
+
+    def own_class(self, rng):
         saved = sorted(self.snapshots.glob("*.zip"), key=lambda p: p.stat().st_mtime)
         draw = rng.random()
         if not saved or draw < 1 / 3:
-            self.policy = None
-            return
-        path = saved[-1] if draw < 2 / 3 else saved[rng.integers(len(saved))]
-        # ponytail: every snapshot drawn stays loaded; drop old ones if memory runs short.
-        if path not in self.loaded:
-            self.loaded[path] = PPO.load(path, device="cpu")
-        self.policy = self.loaded[path]
+            return None
+        return saved[-1] if draw < 2 / 3 else saved[rng.integers(len(saved))]
+
+    def latest_model(self, fighter_class):
+        for stage in ("melee", "duel"):
+            path = self.models / fighter_class / f"{stage}.zip"
+            if path.exists():
+                return path
+        return None
+
+    def new_fight(self, rng, classes):
+        """Draws the policy of each opponent, of `classes`."""
+        paths = {c: self.latest_model(c) for c in set(classes) - {self.fighter_class}}
+        paths[self.fighter_class] = self.own_class(rng)
+        self.policies = [paths[c] and self.load(paths[c]) for c in classes]
 
     def __call__(self, observations):
-        if self.policy is None or not observations:
-            return utility_ai(observations)
-        actions, _ = self.policy.predict(np.array(observations, np.float32))
-        return [int(a) for a in actions]
+        actions = [None] * len(observations)
+        groups = {}
+        for i, policy in enumerate(self.policies):
+            if policy is not None:
+                groups.setdefault(id(policy), (policy, []))[1].append(i)
+        for policy, indices in groups.values():
+            batch = np.array([observations[i] for i in indices], np.float32)
+            for i, action in zip(indices, policy.predict(batch)[0], strict=True):
+                actions[i] = int(action)
+        return actions
 
 
 def win_rate(model, fights, fighter_class):
@@ -107,8 +143,7 @@ def main():
     models = MODELS / args.fighter_class
     snapshots = models / args.stage
     snapshots.mkdir(parents=True, exist_ok=True)
-    # ponytail: the snapshots play every opponent, of any class, though trained for one.
-    opponents = Opponents(snapshots)
+    opponents = Opponents(args.fighter_class, snapshots)
     envs = SubprocVecEnv([lambda: FightEnv(opponents, melee, args.fighter_class)] * args.envs)
     envs.seed(0)
     logs = models / "logs"

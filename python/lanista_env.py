@@ -50,7 +50,7 @@ class FightEnv(gym.Env):
             if self.fighter_class in (None, self.env.classes[0]):
                 break
         if hasattr(self.opponent, "new_fight"):
-            self.opponent.new_fight(self.np_random)
+            self.opponent.new_fight(self.np_random, self.env.classes[1:])
         self.others = observations[1:]
         return np.array(observations[0], np.float32), {}
 
