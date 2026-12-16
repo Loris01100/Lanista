@@ -62,14 +62,22 @@ pub fn log_panics(folder: PathBuf) {
     }));
 }
 
-/// Writes `state` to `file` in `folder`, whole or not at all: a crash while
-/// writing leaves the previous save in place. Writing `AUTO` keeps the two before it
-/// in `OLDER_AUTOS`.
+/// Writes `state` to `file` in `folder`, whole or not at all: a crash or a power cut
+/// while writing leaves the previous save in place. Writing `AUTO` keeps the two before
+/// it in `OLDER_AUTOS`.
 pub fn write(folder: &Path, file: &str, state: &GameState) -> std::io::Result<()> {
     std::fs::create_dir_all(folder)?;
     let path = folder.join(file);
     let partial = path.with_extension("json.tmp");
-    std::fs::write(&partial, to_json_of_build(state, crate::BUILD))?;
+    // On disk before the rename, or a power cut right after it could leave an empty
+    // or truncated file in place of the previous save.
+    let mut written = std::fs::File::create(&partial)?;
+    std::io::Write::write_all(
+        &mut written,
+        to_json_of_build(state, crate::BUILD).as_bytes(),
+    )?;
+    written.sync_all()?;
+    drop(written);
     if file == AUTO {
         let [second, third] = OLDER_AUTOS.map(|f| folder.join(f));
         for (from, to) in [(&second, &third), (&path, &second)] {
@@ -79,7 +87,18 @@ pub fn write(folder: &Path, file: &str, state: &GameState) -> std::io::Result<()
             }
         }
     }
-    std::fs::rename(partial, path)
+    std::fs::rename(partial, path)?;
+    sync_folder(folder)
+}
+
+/// Puts the folder's entries, so the renames of `write`, on disk. Windows (NTFS) keeps
+/// renames in its journal and cannot open a folder as a file without unsafe code.
+fn sync_folder(folder: &Path) -> std::io::Result<()> {
+    if cfg!(unix) {
+        std::fs::File::open(folder)?.sync_all()
+    } else {
+        Ok(())
+    }
 }
 
 /// Reads `file` in `folder`; `Ok(None)` if there is no such save.
