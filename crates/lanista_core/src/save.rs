@@ -327,6 +327,20 @@ mod tests {
         assert_eq!(from_json(&json, &data).unwrap(), state);
     }
 
+    /// The same over fifty seasons: 9.9 MB, about 0.2 MB more each season, near the ten
+    /// megabytes past which the README plans to compress the save or move the fighters
+    /// no longer active out of it. Ignored, too slow for the suite (twenty seconds):
+    /// `cargo test -p lanista_core fifty_seasons -- --ignored`.
+    #[test]
+    #[ignore = "plays fifty seasons"]
+    fn fifty_seasons_save_under_twelve_megabytes_and_reload() {
+        let data = data();
+        let state = played(7, 50 * data.calendar.season_weeks(), &data);
+        let json = to_json(&state);
+        assert!(json.len() < 12_000_000, "{} bytes", json.len());
+        assert_eq!(from_json(&json, &data).unwrap(), state);
+    }
+
     #[test]
     fn the_build_is_written_and_ignored_on_load() {
         let data = data();

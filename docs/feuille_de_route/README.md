@@ -50,7 +50,16 @@ Ce qui ne change pas : la règle d'or. La logique du jeu est séparée de l'affi
 | Sprites | Aseprite, Kenney.nl, OpenGameArt | Export en spritesheets PNG, formats dans [Formats_graphiques.md](../Formats_graphiques.md) |
 | Versionnage | Git + Git LFS + GitHub | LFS pour les PNG, sons, fichiers Aseprite |
 
-Taille des sauvegardes, mesurée avec l'outil `save_size` (graine 7, décisions suggérées) : 0,7 Mo après une saison, 0,9 Mo après trois, 1,9 Mo après dix, soit environ 0,13 Mo de plus par saison ; écrite en 12 ms et relue en 45 ms en version optimisée. Les combattants des clubs de l'ordinateur font les trois quarts du poids, et les combattants qui ne sont plus actifs (morts, retraités, vendus, libérés) 60 % à dix saisons : c'est l'histoire du monde, qui croît sans fin. L'indentation multipliait la taille par 2,6 : la sauvegarde s'écrit désormais sans. GZip la diviserait encore par 8 (220 Ko à dix saisons), et un historique à part dans SQLite allégerait le JSON des combattants partis, mais ni l'un ni l'autre ne sont nécessaires à ces tailles : à relancer si une partie de cinquante saisons dépasse une dizaine de Mo, ou si l'écriture devient sensible. Le test `ten_seasons_save_small_and_reload` borne la sauvegarde de dix saisons à 2,5 Mo pour qu'une régression se voie.
+Taille des sauvegardes, mesurée avec l'outil `save_size` (graine 7, décisions suggérées, version optimisée) :
+
+| Saisons | Sauvegarde | Écriture | Lecture | État en mémoire | Combattants partis (part du poids) |
+|---|---|---|---|---|---|
+| 1 | 0,6 Mo | 1 ms | 20 ms | 0,4 Mo | 15 % |
+| 10 | 1,8 Mo | 4 ms | 60 ms | 2,1 Mo | 61 % |
+| 25 | 4,4 Mo | 11 ms | 95 ms | 6,3 Mo | 79 % |
+| 50 | 9,9 Mo | 25 ms | 225 ms | 15,8 Mo | 87 % |
+
+La sauvegarde grossit d'environ 0,13 Mo par saison au début, 0,24 Mo vers la cinquantième, car les combattants partis s'accumulent. L'état en mémoire est mesuré par un allocateur qui compte les octets d'un clone de l'état (sans la capacité inutilisée des `Vec`). Une semaine, au début d'une saison, prend environ 41 ms dans une partie neuve, 21 ms après dix saisons et 62 ms après cinquante (banc `world`, phase 6). Les combattants des clubs de l'ordinateur font les trois quarts du poids, et les combattants qui ne sont plus actifs (morts, retraités, vendus, libérés) 60 % à dix saisons : c'est l'histoire du monde, qui croît sans fin. L'indentation multipliait la taille par 2,6 : la sauvegarde s'écrit désormais sans. GZip la diviserait encore par 8 (220 Ko à dix saisons), et un historique à part dans SQLite allégerait le JSON des combattants partis, mais ni l'un ni l'autre ne sont nécessaires à ces tailles : le seuil fixé était qu'une partie de cinquante saisons dépasse une dizaine de Mo, ou que l'écriture devienne sensible. Mesuré (issue #91) : 9,9 Mo, à la limite, écrite en 25 ms et relue en un quart de seconde, ce qui reste acceptable ; archiver ou résumer les combattants partis deviendra utile pour des parties plus longues. Le test `ten_seasons_save_small_and_reload` borne la sauvegarde de dix saisons à 2,5 Mo pour qu'une régression se voie, et `fifty_seasons_save_under_twelve_megabytes_and_reload` (ignoré, vingt secondes : `cargo test -p lanista_core fifty_seasons -- --ignored`) celle de cinquante saisons à 12 Mo.
 
 Toutes les versions de crates sont figées par le `Cargo.lock`, versionné dans le dépôt puisque le projet produit un exécutable.
 
