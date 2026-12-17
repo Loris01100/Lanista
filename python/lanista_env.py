@@ -68,10 +68,11 @@ def vector_env(n, opponent=None, melee=False):
     return gym.vector.AsyncVectorEnv([lambda: FightEnv(opponent, melee)] * n)
 
 
-def review(policy, seed, opponent=None, melee=False):
-    """Plays the fight of `seed` with `policy` (observation -> action) as fighter 0;
-    gives its log, report and the agent's total reward, to read for absurd behaviour."""
-    env = FightEnv(opponent, melee)
+def review(policy, seed, opponent=None, melee=False, fighter_class=None):
+    """Plays the fight of `seed` with `policy` (observation -> action) as fighter 0, of
+    `fighter_class` if given; gives its log, report and the agent's total reward, to read
+    for absurd behaviour."""
+    env = FightEnv(opponent, melee, fighter_class)
     observation, _ = env.reset(seed=seed)
     total, done = 0.0, False
     while not done:

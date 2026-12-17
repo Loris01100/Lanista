@@ -18,19 +18,35 @@ Curves (reward, fight length, losses, entropy, and the win rate against the util
 over `--live-check` duels at each snapshot, `check/win_rate`) go to python/models/<class>/logs/;
 watch them live with: tensorboard --logdir python/models
 Self-check: python python/train.py chasseur duel --steps 4096 --envs 2 --check 20
+With --resume, a stage goes on from its own model: a second pass, once the other classes
+are trained, makes the class meet their latest models. train_all.py chains every stage of
+every class.
 """
 
 import argparse
+import os
 import shutil
 from collections import OrderedDict
 from pathlib import Path
 
+# One thread per process: the networks are small, and the processes of the environments
+# (and of trainings run side by side) would otherwise fight over the cores, five times slower.
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+
 import numpy as np
+import torch
 from stable_baselines3 import PPO
-from stable_baselines3.common.callbacks import BaseCallback, CallbackList, CheckpointCallback
+from stable_baselines3.common.callbacks import (
+    BaseCallback,
+    CallbackList,
+    CheckpointCallback,
+)
+from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import SubprocVecEnv
 
 from lanista_env import FightEnv, utility_ai
+
+torch.set_num_threads(1)
 
 MODELS = Path(__file__).parent / "models"
 DUEL_MODEL = "duel.zip"
@@ -135,7 +151,21 @@ def main():
     parser.add_argument("--snapshot-every", type=int, default=100_000, help="steps")
     parser.add_argument("--check", type=int, default=1000, help="duels against the utility AI")
     parser.add_argument(
+        "--ent-coef", type=float, default=0.01, help="PPO's entropy bonus, to keep exploring"
+    )
+    parser.add_argument(
+        "--gamma",
+        type=float,
+        default=0.999,
+        help="PPO's discount per decision; lower, putting off a defeat pays, and a losing agent flees",
+    )
+    parser.add_argument(
         "--live-check", type=int, default=100, help="duels against the utility AI at each snapshot"
+    )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="go on from this stage's model (a second pass, facing the other classes' latest)",
     )
     args = parser.parse_args()
 
@@ -144,14 +174,34 @@ def main():
     snapshots = models / args.stage
     snapshots.mkdir(parents=True, exist_ok=True)
     opponents = Opponents(args.fighter_class, snapshots)
-    envs = SubprocVecEnv([lambda: FightEnv(opponents, melee, args.fighter_class)] * args.envs)
+    # Monitor gives the curves of the fights' reward and length (rollout/ep_rew_mean, ep_len_mean).
+    envs = SubprocVecEnv(
+        [lambda: Monitor(FightEnv(opponents, melee, args.fighter_class))] * args.envs
+    )
     envs.seed(0)
     logs = models / "logs"
-    if melee:
+    start = models / f"{args.stage}.zip" if args.resume else melee and models / DUEL_MODEL
+    if melee and not args.resume:
         shutil.copy(models / DUEL_MODEL, snapshots / DUEL_MODEL)
-        model = PPO.load(models / DUEL_MODEL, envs, device="cpu", tensorboard_log=logs)
+    if start:
+        model = PPO.load(
+            start,
+            envs,
+            device="cpu",
+            tensorboard_log=logs,
+            ent_coef=args.ent_coef,
+            gamma=args.gamma,
+        )
     else:
-        model = PPO("MlpPolicy", envs, device="cpu", verbose=1, tensorboard_log=logs)
+        model = PPO(
+            "MlpPolicy",
+            envs,
+            device="cpu",
+            verbose=1,
+            tensorboard_log=logs,
+            ent_coef=args.ent_coef,
+            gamma=args.gamma,
+        )
     every = max(args.snapshot_every // args.envs, 1)
     callbacks = CallbackList(
         [
@@ -159,7 +209,7 @@ def main():
             LiveCheck(every, args.live_check, args.fighter_class),
         ]
     )
-    model.learn(args.steps, callbacks, tb_log_name=args.stage, reset_num_timesteps=not melee)
+    model.learn(args.steps, callbacks, tb_log_name=args.stage, reset_num_timesteps=not start)
     model.save(models / args.stage)
     envs.close()
     rate = win_rate(model, args.check, args.fighter_class)
