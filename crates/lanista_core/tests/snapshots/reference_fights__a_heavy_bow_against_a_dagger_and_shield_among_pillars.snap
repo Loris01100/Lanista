@@ -5,17 +5,17 @@ expression: "loadout_duel(ArenaKind::Pillars, [(2, 0), (1, 0)], 42)"
 [   30] fighter 0 casts Pluie de flèches on fighter 1: 19 damage to the left leg
 [   42] fighter 1 casts Récolte: 4 elements gathered
 [   42] fighter 0 casts Tir précis on fighter 1: 29 damage to the head
-[   48] fighter 1 casts Jette on fighter 0: 21 damage to the right arm
+[   48] fighter 1 casts Jette on fighter 0: 19 damage to the right arm
 [   48] fighter 0 casts Piège à ours: a trap is laid
 [   93] fighter 0's Piège à ours snaps: fighter 1 takes 6 damage to the body
 [   93] fighter 1 is caught in a trap, taking 50 % more damage
 [  216] fighter 0 casts Tir précis on fighter 1: 44 damage to the left leg
 [  216] fighter 1 is out of the trap
-[  222] fighter 1 casts Jette on fighter 0: 21 damage to the right arm
+[  222] fighter 1 casts Jette on fighter 0: 19 damage to the right arm
 [  228] fighter 1 casts Récolte: 4 elements gathered
-[  276] fighter 1 casts Jette on fighter 0: 21 damage to the head
+[  276] fighter 1 casts Jette on fighter 0: 19 damage to the head
 [  294] fighter 1 casts Récolte: 1 elements gathered
-[  330] fighter 1 casts Jette on fighter 0: 21 damage to the left leg
+[  330] fighter 1 casts Jette on fighter 0: 19 damage to the left leg
 [  330] fighter 0 casts Pluie de flèches on fighter 1: missed
 [  354] fighter 0 casts Piège à ours: a trap is laid
 [  360] fighter 1 casts Récolte: 1 elements gathered
@@ -23,5 +23,5 @@ expression: "loadout_duel(ArenaKind::Pillars, [(2, 0), (1, 0)], 42)"
 [  366] fighter 1 dies
 
 over after 367 ticks, winner: fighter 0
-fighter 0: 16/100 HP, dealt 100, taken 84, 7 spells cast, 1 missed
-fighter 1: 0/100 HP, dealt 84, taken 100, 8 spells cast, 0 missed
+fighter 0: 24/100 HP, dealt 100, taken 76, 7 spells cast, 1 missed
+fighter 1: 0/100 HP, dealt 76, taken 100, 8 spells cast, 0 missed

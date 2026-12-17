@@ -1,23 +1,26 @@
 ---
 source: crates/lanista_core/tests/reference_fights.rs
-expression: standard_duel(11)
+expression: standard_duel(161)
 ---
-[   24] fighter 1 casts Récolte: 4 elements gathered
-[   30] fighter 1 casts Jette on fighter 0: 10 damage to the head
-[   36] fighter 1 casts Mine: a mine is laid
-[   84] fighter 1 casts Jette on fighter 0: 10 damage to the body
-[   90] fighter 1 casts Récolte: 4 elements gathered
-[  138] fighter 0 casts Guillotine on fighter 1: 48 damage to the right arm
-[  138] fighter 1 casts Jette on fighter 0: 10 damage to the right arm
-[  144] fighter 0 casts Bouclier tranchant on fighter 1: 19 damage to the body
-[  150] fighter 0 casts Slash sanguin on fighter 1: 14 damage to the head
-[  150] fighter 1's head bleeds
-[  156] fighter 1 casts Récolte: 1 elements gathered
-[  180] fighter 1 bleeds 1 from the head
-[  186] fighter 0 casts Slash sanguin on fighter 1: 14 damage to the head
-[  186] fighter 1 is beheaded
-[  186] fighter 1 dies
+[   18] fighter 1 casts Tir précis on fighter 0: 29 damage to the left leg
+[   24] fighter 1 casts Pluie de flèches on fighter 0: missed
+[   30] fighter 1 casts Piège à ours: a trap is laid
+[  156] fighter 1 casts Tir simple on fighter 0: 13 damage to the body
+[  174] fighter 0 casts Guillotine on fighter 1: 48 damage to the body
+[  192] fighter 1 casts Tir précis on fighter 0: 29 damage to the left arm
+[  198] fighter 0 casts Bouclier tranchant on fighter 1: 25 damage to the body
+[  222] fighter 1 casts Tir simple on fighter 0: 13 damage to the body
+[  228] fighter 0 casts Slash sanguin on fighter 1: 14 damage to the head
+[  228] fighter 1 is stunned
+[  228] fighter 1's head bleeds
+[  258] fighter 1 bleeds 1 from the head
+[  288] fighter 1 gets up
+[  288] fighter 1 bleeds 1 from the head
+[  288] fighter 1 casts Tir simple on fighter 0: 13 damage to the head
+[  288] fighter 0 casts Slash sanguin on fighter 1: 11 damage to the head
+[  288] fighter 1 is beheaded
+[  288] fighter 1 dies
 
-over after 187 ticks, winner: fighter 0
-fighter 0: 70/100 HP, dealt 96, taken 30, 4 spells cast, 0 missed
-fighter 1: 0/100 HP, dealt 30, taken 96, 7 spells cast, 0 missed, beheaded
+over after 289 ticks, winner: fighter 0
+fighter 0: 3/100 HP, dealt 100, taken 97, 4 spells cast, 0 missed
+fighter 1: 0/100 HP, dealt 97, taken 100, 7 spells cast, 1 missed, stunned once, beheaded

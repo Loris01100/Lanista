@@ -4,19 +4,24 @@ expression: "arena_duel(ArenaKind::Pillars, 42)"
 ---
 [   42] fighter 1 casts Mine: a mine is laid
 [   48] fighter 1 casts Récolte: 4 elements gathered
-[   54] fighter 1 casts Jette on fighter 0: 21 damage to the left leg
-[  108] fighter 1 casts Jette on fighter 0: 21 damage to the right arm
+[   54] fighter 1 casts Jette on fighter 0: 19 damage to the left leg
+[  108] fighter 1 casts Jette on fighter 0: 19 damage to the right arm
 [  114] fighter 1 casts Récolte: 4 elements gathered
-[  162] fighter 1 casts Jette on fighter 0: 21 damage to the body
+[  162] fighter 1 casts Jette on fighter 0: 19 damage to the body
 [  168] fighter 0 casts Guillotine on fighter 1: missed
+[  168] fighter 1 casts Coup de dague on fighter 0: 6 damage to the body
+[  174] fighter 0 casts Bouclier tranchant on fighter 1: 25 damage to the right leg
 [  180] fighter 1 casts Récolte: 1 elements gathered
-[  186] fighter 0 casts Bouclier tranchant on fighter 1: 19 damage to the head
-[  216] fighter 1 casts Jette on fighter 0: 21 damage to the right leg
-[  222] fighter 0 casts Slash sanguin on fighter 1: 14 damage to the body
+[  186] fighter 0 casts Slash sanguin on fighter 1: missed
+[  216] fighter 1 casts Jette on fighter 0: 19 damage to the left leg
+[  222] fighter 1 casts Coup de dague on fighter 0: 6 damage to the head
+[  222] fighter 0 casts Slash sanguin on fighter 1: 14 damage to the head
+[  222] fighter 1's head bleeds
 [  246] fighter 1 casts Récolte: 1 elements gathered
-[  270] fighter 1 casts Jette on fighter 0: 16 damage to the head
+[  252] fighter 1 bleeds 1 from the head
+[  270] fighter 1 casts Jette on fighter 0: 12 damage to the head
 [  270] fighter 0 dies
 
 over after 271 ticks, winner: fighter 1
-fighter 0: 0/100 HP, dealt 33, taken 100, 3 spells cast, 1 missed
-fighter 1: 67/100 HP, dealt 100, taken 33, 10 spells cast, 0 missed
+fighter 0: 0/100 HP, dealt 40, taken 100, 4 spells cast, 2 missed
+fighter 1: 60/100 HP, dealt 100, taken 40, 12 spells cast, 0 missed
