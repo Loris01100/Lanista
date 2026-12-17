@@ -580,6 +580,7 @@ fn a_loadout_one_is_not_at_ease_with_weakens_and_fighting_in_it_helps() {
     let easy = f.combat_fighter(FighterId(0), Refused::NONE, &data, at);
     assert!(awkward.stats.melee_defense < easy.stats.melee_defense);
     assert_eq!(awkward.stats.hp, easy.stats.hp);
+    assert_eq!((awkward.ease, easy.ease), (0, 100), "its AI sees its ease");
     f.ease = vec![100, 0];
     // Timid, so that it gives up early and lives to learn from the fight.
     f.personality.boldness = crate::fighter::personality::TraitValue::new(0);
