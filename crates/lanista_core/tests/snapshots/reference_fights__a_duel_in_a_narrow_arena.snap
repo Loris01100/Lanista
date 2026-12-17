@@ -6,13 +6,18 @@ expression: "arena_duel(ArenaKind::Narrow, 42)"
 [    6] fighter 1 casts Récolte: 4 elements gathered
 [   12] fighter 1 casts Jette on fighter 0: 21 damage to the left leg
 [   42] fighter 0 casts Guillotine on fighter 1: 48 damage to the right arm
-[   48] fighter 0 casts Bouclier tranchant on fighter 1: 25 damage to the head
+[   48] fighter 0 casts Bouclier tranchant on fighter 1: 19 damage to the head
 [   54] fighter 0 casts Slash sanguin on fighter 1: 14 damage to the body
-[   60] fighter 1 casts Jette on fighter 0: missed
+[   66] fighter 1 casts Jette on fighter 0: missed
 [   72] fighter 1 casts Récolte: 4 elements gathered
-[   90] fighter 0 casts Slash sanguin on fighter 1: 13 damage to the body
-[   90] fighter 1 dies
+[   90] fighter 0 casts Slash sanguin on fighter 1: 14 damage to the body
+[  120] fighter 1 casts Jette on fighter 0: 21 damage to the body
+[  120] fighter 0 is stunned
+[  180] fighter 0 gets up
+[  180] fighter 1 casts Jette on fighter 0: 21 damage to the left leg
+[  180] fighter 0 casts Slash sanguin on fighter 1: 5 damage to the left arm
+[  180] fighter 1 dies
 
-over after 91 ticks, winner: fighter 0
-fighter 0: 79/100 HP, dealt 100, taken 21, 4 spells cast, 0 missed
-fighter 1: 0/100 HP, dealt 21, taken 100, 5 spells cast, 1 missed
+over after 181 ticks, winner: fighter 0
+fighter 0: 37/100 HP, dealt 100, taken 63, 5 spells cast, 0 missed, stunned once
+fighter 1: 0/100 HP, dealt 63, taken 100, 7 spells cast, 1 missed

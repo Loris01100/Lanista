@@ -4,9 +4,9 @@ expression: standard_duel(23)
 ---
 [   72] fighter 1 casts Guillotine on fighter 0: missed
 [   72] fighter 0 casts Guillotine on fighter 1: 48 damage to the head
-[   78] fighter 0 casts Bouclier tranchant on fighter 1: 25 damage to the left arm
+[   78] fighter 0 casts Bouclier tranchant on fighter 1: 19 damage to the left arm
 [   78] fighter 1 loses its left arm
 
 over after 79 ticks, winner: fighter 0
-fighter 0: 100/100 HP, dealt 73, taken 0, 2 spells cast, 0 missed
-fighter 1: 27/100 HP, dealt 0, taken 73, 1 spells cast, 1 missed, lost its left arm
+fighter 0: 100/100 HP, dealt 67, taken 0, 2 spells cast, 0 missed
+fighter 1: 33/100 HP, dealt 0, taken 67, 1 spells cast, 1 missed, lost its left arm
