@@ -70,7 +70,10 @@
     // Each weapon type's auto attack, a spell outside the class's three, cheap: a fighter
     // strikes with it only once none of its spells is both affordable and of use there
     // (a mine with the target too close, nothing to gather, a shot blocked), so it always
-    // has a little attack left. The weapon types wait for balancing.
+    // has a little attack left. A shooter its enemy has closed in on (within that enemy's
+    // longest reach plus 1 m, when its own reaches farther) strikes with it as soon as none
+    // of its spells is ready, cooldowns included, rather than wait to be hit. The weapon
+    // types wait for balancing.
     weapons: {
         "sword": (
             name: "Taille d'épée",
