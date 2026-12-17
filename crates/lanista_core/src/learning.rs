@@ -10,7 +10,7 @@ use serde::Deserialize;
 use crate::ai::{Action, CombatAi, UtilityAi};
 use crate::combat::{
     Arena, ArenaKind, Element, Floor, Mine, Pillar, TICKS_PER_DECISION, Vec2, can_cast_on,
-    edge_distance, tick,
+    edge_distance, of_use, path_direction, tick,
 };
 use crate::design_data::DesignData;
 use crate::duel::{STATS, random_duel};
@@ -58,6 +58,15 @@ const MOVES: [Vec2; 8] = [
     Vec2::new(0.0, -1.0),
     Vec2::new(1.0, -1.0),
 ];
+
+/// Moves relative to the nearest opponent, after `MOVES`: towards it, around the pillars
+/// as the utility AI walks (`path_direction`), then straight away from it. Chasing a
+/// shooter or keeping away from a swordsman is then one action, not a direction to work
+/// out from the opponent's offset.
+const RELATIVE_MOVES: usize = 2;
+
+/// Index of the first spell slot's action: after waiting and every move.
+const SPELL_ACTIONS: usize = 1 + MOVES.len() + RELATIVE_MOVES;
 /// Values of a fighter's own state in an observation, its loadout and class aside: hit
 /// points, mana, endurance, elements carried, position, standing, surrender share, stats,
 /// form, morale, boldness, ego and whether a berserker, injury by location, bleeding by
@@ -171,7 +180,8 @@ impl Environment {
     }
 
     /// Plays `actions[i]` (below [`Environment::action_count`]) for fighter `i` until the
-    /// next decision: 0 waits, 1 to 8 move (see `MOVES`), then each spell slot and last
+    /// next decision: 0 waits, 1 to 8 move (see `MOVES`), 9 and 10 move towards and away
+    /// from the nearest opponent (see `RELATIVE_MOVES`), then each spell slot and last
     /// the auto attack cast on the nearest opponent, waiting without one or without a
     /// spell in the slot; `None` lets the utility AI decide. A
     /// fighter down or out ignores its action.
@@ -295,7 +305,7 @@ impl Senses {
     /// the auto attack's last.
     #[must_use]
     pub fn action_count(self) -> usize {
-        1 + MOVES.len() + self.spell_slots()
+        SPELL_ACTIONS + self.spell_slots()
     }
 
     /// Number of values of each fighter's observation.
@@ -350,9 +360,30 @@ impl Senses {
         match index {
             0 => Action::Wait,
             m if m <= MOVES.len() => Action::Move(MOVES[m - 1]),
+            r if r < SPELL_ACTIONS => {
+                let me = &arena.fighters[i];
+                Self::others(arena, i)
+                    .0
+                    .first()
+                    .map_or(Action::Wait, |target| {
+                        Action::Move(if r == 1 + MOVES.len() {
+                            path_direction(&arena.obstacles(me.id), me.position, target.position)
+                        } else {
+                            Vec2::new(
+                                me.position.x - target.position.x,
+                                me.position.y - target.position.y,
+                            )
+                        })
+                    })
+            }
             s => {
-                let spell = self.spell_of_slot(&arena.fighters[i], s - 1 - MOVES.len());
-                let target = Self::others(arena, i).0.first().map(|t| t.id);
+                let me = &arena.fighters[i];
+                let spell = self.spell_of_slot(me, s - SPELL_ACTIONS);
+                // A gathering spell is cast on oneself (`combat::ready_gather`).
+                let target = match spell {
+                    Some(spell) if me.spells[spell].gathers > 0 => Some(me.id),
+                    _ => Self::others(arena, i).0.first().map(|t| t.id),
+                };
                 spell
                     .zip(target)
                     .map_or(Action::Wait, |(spell, target)| Action::Cast {
@@ -379,9 +410,15 @@ impl Senses {
         for slot in 0..self.spell_slots() {
             values.extend(self.spell_of_slot(me, slot).map_or([0.0; 3], |s| {
                 let spell = &me.spells[s];
+                // A gathering spell needs no target: "in reach" when there is something to gather.
+                let in_reach = if spell.gathers > 0 {
+                    nearest.is_some_and(|o| of_use(arena, me, s, o))
+                } else {
+                    distance.is_some_and(|d| d <= spell.reach)
+                };
                 [
                     flag(nearest.map_or_else(|| me.can_cast(s), |o| can_cast_on(arena, me, s, o))),
-                    flag(distance.is_some_and(|d| d <= spell.reach)),
+                    flag(in_reach),
                     ratio(me.cooldowns[s], spell.cooldown).min(1.0),
                 ]
             }));
@@ -601,7 +638,7 @@ mod tests {
                         (m.x * offset[0] + m.y * offset[1]) / m.length()
                     };
                     let closest = (0..MOVES.len()).max_by(|a, b| towards(a).total_cmp(&towards(b)));
-                    Some(cast.map_or_else(|| 1 + closest.unwrap(), |s| 1 + MOVES.len() + s))
+                    Some(cast.map_or_else(|| 1 + closest.unwrap(), |s| SPELL_ACTIONS + s))
                 })
                 .collect();
             let step = env.step(&actions);
@@ -777,6 +814,63 @@ mod tests {
     }
 
     #[test]
+    fn the_relative_moves_go_towards_and_away_from_the_nearest_opponent() {
+        let mut env = Environment::new(DesignData::load().unwrap());
+        env.reset(1);
+        env.arena.pillars.clear();
+        let (me, them) = (
+            env.arena.fighters[0].position,
+            env.arena.fighters[1].position,
+        );
+        let towards = Vec2::new(them.x - me.x, them.y - me.y);
+        let direction = |index| match env.senses.action(&env.arena, 0, index) {
+            Action::Move(d) => {
+                (d.x * towards.x + d.y * towards.y) / (d.length() * towards.length())
+            }
+            other => panic!("{other:?} is no move"),
+        };
+        assert!((direction(1 + MOVES.len()) - 1.0).abs() < 1e-9, "towards");
+        assert!((direction(2 + MOVES.len()) + 1.0).abs() < 1e-9, "away");
+        assert_eq!(SPELL_ACTIONS, 1 + MOVES.len() + RELATIVE_MOVES);
+    }
+
+    #[test]
+    fn a_gathering_spell_is_cast_on_oneself_and_gathers() {
+        let mut env = Environment::new(DesignData::load().unwrap());
+        let gathering = |env: &Environment| {
+            env.arena.fighters[0]
+                .spells
+                .iter()
+                .position(|s| s.gathers > 0)
+        };
+        let seed = (0..1000)
+            .find(|&seed| {
+                env.reset(seed);
+                gathering(&env).is_some()
+            })
+            .unwrap();
+        env.reset(seed);
+        let slot = gathering(&env).unwrap();
+        let index = SPELL_ACTIONS + slot;
+        assert_eq!(
+            env.senses.action(&env.arena, 0, index),
+            Action::Cast {
+                spell: slot,
+                target: FighterId(0)
+            }
+        );
+        let o = &env.observations()[0];
+        let at = env.senses.spells_start() + SPELL_VALUES * slot;
+        assert_eq!(
+            o[at..at + 2],
+            [1.0, 1.0],
+            "it can gather, and has something to"
+        );
+        env.step(&[Some(index), Some(0)]);
+        assert!(env.arena.fighters[0].elements.current > 0, "it gathered");
+    }
+
+    #[test]
     fn the_last_action_strikes_with_the_auto_attack() {
         let mut env = Environment::new(DesignData::load().unwrap());
         env.reset(1);
@@ -792,7 +886,7 @@ mod tests {
             }
         );
         assert_eq!(
-            senses.action(&env.arena, 0, 1 + MOVES.len()),
+            senses.action(&env.arena, 0, SPELL_ACTIONS),
             Action::Cast { spell: 0, target }
         );
         env.arena.fighters[0].auto_attack = None;
