@@ -146,8 +146,8 @@ fn thumbnails_stack_in_the_bottom_left_corner() {
 #[test]
 fn only_the_dead_bleed_from_their_death_on() {
     let mut screen = screen(13);
-    // The fight lasts 115 ticks, under 5 s.
-    for _ in 0..60 * 5 {
+    // The fight lasts 151 ticks, about 5 s.
+    for _ in 0..60 * 6 {
         if screen
             .fight()
             .looks
@@ -462,13 +462,25 @@ fn the_anatomy_counts_every_hit_point_lost() {
                 .iter()
                 .map(|&p| part_damage(&arena.log, f.id, p))
                 .sum();
-            assert_eq!(total, f.stats.hp - f.hp, "seed {seed}");
+            // A beheading kills whatever HP were left: no blow takes them.
+            let beheaded = arena.log.iter().any(|e| {
+                e.kind
+                    == EventKind::Sever {
+                        fighter: f.id,
+                        part: Head,
+                    }
+            });
+            if beheaded {
+                assert!(total <= f.stats.hp, "seed {seed}");
+            } else {
+                assert_eq!(total, f.stats.hp - f.hp, "seed {seed}");
+            }
         }
     }
     assert!(bled, "no fight bled");
 }
 
-/// In the standard duel of seed 128, fighter 1's Tir précis takes 28 HP off fighter
+/// In the standard duel of seed 128, fighter 1's Tir précis takes 29 HP off fighter
 /// 0's right leg at tick 18 and stuns it: its damage and its stun rise over fighter 0
 /// once the blow lands, then fade away; the feed tells the blow, the stun and the
 /// knock-out.
@@ -497,7 +509,7 @@ fn a_hit_shows_its_damage_over_its_target_and_in_the_feed() {
     assert_eq!(
         words(&screen),
         [
-            (FighterId(0), "-28".to_owned(), Tone::Damage),
+            (FighterId(0), "-29".to_owned(), Tone::Damage),
             (FighterId(0), "étourdi".to_owned(), Tone::Out)
         ]
     );
@@ -507,7 +519,7 @@ fn a_hit_shows_its_damage_over_its_target_and_in_the_feed() {
     assert_eq!(
         lines,
         [
-            "combattant 1 : Tir précis sur combattant 0, -28 PV (jambe droite)",
+            "combattant 1 : Tir précis sur combattant 0, -29 PV (jambe droite)",
             "combattant 0 est étourdi."
         ]
     );

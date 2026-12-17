@@ -54,7 +54,7 @@
                     name: "Bouclier tranchant",
                     range: Melee,
                     reach: 1.0,
-                    power: 130,
+                    power: 100,
                     cooldown: 150,
                     cost: (endurance: 20),
                     damage_kind: Cutting,
@@ -118,7 +118,7 @@
                     range: Ranged,
                     reach: 7.0,
                     power: 50,
-                    cooldown: 45,
+                    cooldown: 50,
                     cost: (endurance: 5, elements: 1),
                     damage_kind: Neutral,
                     thrown: {
@@ -141,6 +141,7 @@
             ),
             (
                 key: "two-daggers",
+                shot_cooldown_percent: 85,
                 weapon: "rune-dagger",
                 off_hand: Weapon,
                 mines_per_cast: 2,
@@ -149,7 +150,7 @@
                     range: Ranged,
                     reach: 7.0,
                     power: 50,
-                    cooldown: 45,
+                    cooldown: 50,
                     cost: (endurance: 5, elements: 1),
                     damage_kind: Neutral,
                     thrown: {
@@ -206,7 +207,7 @@
                 weapon: "bow",
                 off_hand: BothHands,
                 speed_percent: 85,
-                shot_power_percent: 130,
+                shot_power_percent: 135,
                 shot_cooldown_percent: 140,
             ),
             (

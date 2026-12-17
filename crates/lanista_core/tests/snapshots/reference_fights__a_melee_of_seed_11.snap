@@ -18,143 +18,143 @@ expression: reference_melee(11)
 [   12] fighter 7 casts Jette on fighter 6: 10 damage to the body
 [   12] fighter 6 loses 15 % accuracy
 [   54] fighters 0 and 1 make a pact
-[   60] fighter 1 casts Jette on fighter 2: 10 damage to the head
-[   60] fighter 2 loses 15 % accuracy
-[   60] fighter 3 casts Jette on fighter 4: 10 damage to the body
-[   60] fighter 4 loses 15 % accuracy
-[   60] fighter 7 casts Jette on fighter 6: 10 damage to the body
-[   60] fighter 6 loses 15 % accuracy
+[   66] fighter 1 casts Jette on fighter 2: 10 damage to the head
+[   66] fighter 2 loses 15 % accuracy
+[   66] fighter 3 casts Jette on fighter 4: 10 damage to the body
+[   66] fighter 4 loses 15 % accuracy
+[   66] fighter 7 casts Jette on fighter 6: 10 damage to the body
+[   66] fighter 6 loses 15 % accuracy
 [   72] fighter 3 casts Récolte: 4 elements gathered
 [   72] fighter 1 casts Récolte: 4 elements gathered
 [   72] fighter 7 casts Récolte: 4 elements gathered
 [   78] fighter 0 casts Guillotine on fighter 2: 48 damage to the body
 [   78] fighter 2 casts Guillotine on fighter 0: missed
-[   84] fighter 0 casts Bouclier tranchant on fighter 2: 25 damage to the head
+[   84] fighter 0 casts Bouclier tranchant on fighter 2: 19 damage to the head
 [   84] fighter 2 casts Bouclier tranchant on fighter 0: missed
 [   90] fighter 2 casts Slash sanguin on fighter 0: 14 damage to the body
-[   90] fighter 0 casts Slash sanguin on fighter 2: 7 damage to the right arm
+[   90] fighter 0 casts Slash sanguin on fighter 2: 13 damage to the right arm
 [   90] fighter 2 dies
 [   96] fighters 3 and 4 make a pact
-[  108] fighter 7 casts Jette on fighter 6: 10 damage to the body
-[  108] fighter 6 loses 15 % accuracy
-[  114] fighter 1 casts Jette on fighter 7: missed
-[  120] fighter 3 casts Jette on fighter 0: 10 damage to the body
+[  114] fighters 6 and 7 make a pact
+[  120] fighter 5 casts Jette on fighter 6: 10 damage to the head
+[  120] fighter 6 loses 15 % accuracy
+[  120] fighter 1 casts Jette on fighter 7: 10 damage to the body
+[  120] fighter 7 loses 15 % accuracy
+[  120] fighter 3 casts Jette on fighter 0: 10 damage to the left arm
 [  120] fighter 0 loses 15 % accuracy
-[  126] fighter 5 casts Jette on fighter 6: 10 damage to the left arm
-[  126] fighter 6 loses 15 % accuracy
-[  138] fighter 7 casts Récolte: 1 elements gathered
-[  138] fighter 3 casts Récolte: 1 elements gathered
-[  138] fighter 1 casts Récolte: 1 elements gathered
-[  150] fighter 5 casts Récolte: 4 elements gathered
-[  156] fighter 7 casts Jette on fighter 6: 10 damage to the left arm
-[  156] fighter 6 loses 15 % accuracy
-[  162] fighters 6 and 7 make a pact
-[  162] fighter 1 casts Jette on fighter 7: 10 damage to the body
-[  162] fighter 7 loses 15 % accuracy
-[  168] fighter 3 casts Jette on fighter 0: missed
-[  186] fighter 5 casts Jette on fighter 6: 10 damage to the left leg
-[  186] fighter 6 loses 15 % accuracy
-[  204] fighter 1 casts Récolte: 1 elements gathered
-[  204] fighter 7 casts Jette on fighter 1: 10 damage to the head
-[  204] fighter 1 loses 15 % accuracy
-[  210] fighter 7 casts Récolte: 2 elements gathered
-[  210] fighter 1 casts Jette on fighter 6: 10 damage to the body
-[  210] fighter 6 loses 15 % accuracy
-[  222] fighter 5 casts Récolte: 1 elements gathered
-[  234] fighter 5 casts Jette on fighter 7: 10 damage to the head
-[  234] fighter 7 loses 15 % accuracy
+[  120] fighter 7 casts Jette on fighter 1: 10 damage to the left leg
+[  120] fighter 1 loses 15 % accuracy
+[  126] fighter 5 casts Récolte: 4 elements gathered
+[  144] fighter 7 casts Récolte: 1 elements gathered
+[  150] fighter 3 casts Récolte: 1 elements gathered
+[  174] fighter 5 casts Jette on fighter 6: 10 damage to the left arm
+[  174] fighter 6 loses 15 % accuracy
+[  174] fighter 1 casts Jette on fighter 4: 10 damage to the body
+[  174] fighter 4 loses 15 % accuracy
+[  174] fighter 3 casts Jette on fighter 0: 10 damage to the left arm
+[  174] fighter 0 loses 15 % accuracy
+[  174] fighter 7 casts Jette on fighter 0: 10 damage to the head
+[  174] fighter 0 loses 15 % accuracy
+[  180] fighter 1 casts Récolte: 2 elements gathered
+[  192] fighter 5 casts Récolte: 1 elements gathered
+[  210] fighter 7 casts Récolte: 1 elements gathered
+[  228] fighter 1 casts Jette on fighter 4: 10 damage to the left arm
+[  228] fighter 4 loses 15 % accuracy
+[  228] fighter 5 casts Jette on fighter 6: 10 damage to the head
+[  228] fighter 6 loses 15 % accuracy
+[  234] fighter 7 casts Jette on fighter 0: 10 damage to the left arm
+[  234] fighter 0 loses 15 % accuracy
+[  246] fighter 5 casts Mine: a mine is laid
 [  246] fighter 1 casts Mine: a mine is laid
-[  246] fighter 7 casts Mine: a mine is laid
-[  252] fighter 7 casts Jette on fighter 1: 10 damage to the head
-[  252] fighter 1 loses 15 % accuracy
-[  276] fighter 7 casts Récolte: 1 elements gathered
-[  276] fighter 3 casts Jette on fighter 0: 10 damage to the head
-[  276] fighter 0 loses 15 % accuracy
-[  276] fighter 0 casts Bouclier tranchant on fighter 4: missed
-[  276] fighter 4 casts Guillotine on fighter 0: 48 damage to the left arm
-[  282] fighter 3 casts Récolte: 2 elements gathered
-[  282] fighter 4 casts Bouclier tranchant on fighter 0: 18 damage to the head
-[  282] fighter 0 is beheaded
-[  282] fighter 0 dies
+[  252] fighter 1 casts Récolte: 1 elements gathered
+[  256] fighter 1's Mine blasts: fighter 3 takes 29 damage to the head
+[  258] fighter 5 casts Récolte: 1 elements gathered
+[  270] fighter 4 casts Guillotine on fighter 0: missed
+[  270] fighter 0 casts Bouclier tranchant on fighter 4: 19 damage to the head
+[  270] fighter 3 casts Jette on fighter 0: 10 damage to the right leg
+[  270] fighter 0 loses 15 % accuracy
+[  276] fighter 4 casts Bouclier tranchant on fighter 0: 19 damage to the left leg
+[  276] fighter 0 casts Slash sanguin on fighter 4: 14 damage to the body
+[  276] fighter 3 casts Récolte: 2 elements gathered
+[  282] fighter 5 casts Jette on fighter 6: 10 damage to the right leg
+[  282] fighter 6 loses 15 % accuracy
+[  282] fighter 7 casts Récolte: 1 elements gathered
 [  282] fighter 1 casts Jette on fighter 4: 10 damage to the body
 [  282] fighter 4 loses 15 % accuracy
-[  282] fighter 5 casts Jette on fighter 7: 10 damage to the head
-[  282] fighter 7 loses 15 % accuracy
-[  288] fighter 1 casts Récolte: 2 elements gathered
-[  288] fighter 5 casts Récolte: 2 elements gathered
-[  293] fighter 1's Mine blasts: fighter 6 takes 20 damage to the right arm
-[  293] fighter 6 dies
-[  300] fighter 5 casts Mine: a mine is laid
-[  300] fighter 7 casts Jette on fighter 5: 10 damage to the body
-[  300] fighter 5 loses 15 % accuracy
+[  282] fighter 4 casts Slash sanguin on fighter 0: 14 damage to the head
+[  282] fighter 0's head bleeds
+[  288] fighter 7 casts Jette on fighter 0: 3 damage to the head
+[  288] fighter 0 dies
+[  318] fighter 1 casts Récolte: 1 elements gathered
 [  318] fighter 3 casts Mine: a mine is laid
-[  324] fighter 3 casts Jette on fighter 1: 10 damage to the head
-[  324] fighter 1 loses 15 % accuracy
-[  330] fighter 5 casts Jette on fighter 7: missed
-[  336] fighter 4 casts Slash sanguin on fighter 1: missed
-[  342] fighter 7 casts Récolte: 1 elements gathered
-[  348] fighter 7 casts Jette on fighter 5: 10 damage to the head
-[  348] fighter 5 loses 15 % accuracy
-[  348] fighter 3 casts Récolte: 1 elements gathered
-[  354] fighter 5 casts Récolte: 1 elements gathered
-[  366] fighter 1 casts Jette on fighter 4: missed
-[  372] fighter 1 casts Récolte: 1 elements gathered
-[  372] fighter 3 casts Jette on fighter 1: 10 damage to the head
-[  372] fighter 1 loses 15 % accuracy
-[  372] fighter 4 casts Slash sanguin on fighter 1: 14 damage to the right leg
-[  378] fighter 5 casts Jette on fighter 7: missed
-[  396] fighter 7 casts Jette on fighter 5: 10 damage to the right arm
-[  396] fighter 5 loses 15 % accuracy
-[  402] fighter 3's Mine blasts: fighter 1 takes 29 damage to the body
-[  414] fighter 3 casts Récolte: 1 elements gathered
-[  414] fighter 1 casts Jette on fighter 3: 10 damage to the left arm
-[  414] fighter 3 loses 15 % accuracy
-[  420] fighter 7 casts Coup de dague on fighter 5: 6 damage to the right leg
-[  420] fighter 5 casts Récolte: 1 elements gathered
-[  420] fighter 3 casts Jette on fighter 1: 10 damage to the body
-[  420] fighter 1 loses 15 % accuracy
-[  426] fighter 5 casts Jette on fighter 7: 10 damage to the left leg
-[  426] fighter 7 loses 15 % accuracy
-[  444] fighter 4 casts Bouclier tranchant on fighter 1: 7 damage to the body
-[  444] fighter 1 dies
-[  449] fighter 4 is out for dealing too little damage
-[  449] fighter 5 is out for dealing too little damage
-[  468] fighter 3 casts Jette on fighter 7: missed
-[  486] fighter 7 casts Jette on fighter 3: missed
-[  492] fighter 7 casts Mine: a mine is laid
-[  504] fighter 7 casts Coup de dague on fighter 3: 6 damage to the body
-[  522] fighter 3 casts Jette on fighter 7: 10 damage to the right leg
-[  522] fighter 7 loses 15 % accuracy
-[  528] fighter 3 casts Coup de dague on fighter 7: 6 damage to the right leg
-[  540] fighter 7 casts Coup de dague on fighter 3: 6 damage to the left arm
-[  570] fighter 3 casts Jette on fighter 7: 10 damage to the head
-[  570] fighter 7 loses 15 % accuracy
-[  576] fighter 3 casts Coup de dague on fighter 7: 6 damage to the body
-[  576] fighter 7 casts Jette on fighter 3: missed
-[  606] fighter 7 casts Coup de dague on fighter 3: 6 damage to the body
-[  612] fighter 3 casts Coup de dague on fighter 7: 6 damage to the body
-[  642] fighter 7 casts Coup de dague on fighter 3: 6 damage to the head
-[  648] fighter 3 casts Coup de dague on fighter 7: 6 damage to the right arm
-[  666] fighter 3 casts Jette on fighter 7: missed
-[  678] fighter 7 casts Coup de dague on fighter 3: 6 damage to the right leg
-[  696] fighter 7 casts Jette on fighter 3: 10 damage to the left leg
-[  696] fighter 3 loses 15 % accuracy
-[  696] fighter 3 casts Coup de dague on fighter 7: 6 damage to the body
-[  726] fighter 7 casts Coup de dague on fighter 3: 6 damage to the head
-[  732] fighter 3 casts Coup de dague on fighter 7: missed
-[  762] fighter 7 casts Coup de dague on fighter 3: 6 damage to the body
-[  768] fighter 3 casts Coup de dague on fighter 7: 6 damage to the body
-[  786] fighter 3 casts Jette on fighter 7: 4 damage to the body
-[  786] fighter 7 dies
+[  318] fighter 4 casts Slash sanguin on fighter 1: 14 damage to the head
+[  318] fighter 6 casts Guillotine on fighter 5: missed
+[  324] fighter 5 casts Récolte: 1 elements gathered
+[  324] fighter 3 casts Jette on fighter 1: missed
+[  324] fighter 6 casts Bouclier tranchant on fighter 5: 19 damage to the head
+[  330] fighter 6 casts Slash sanguin on fighter 5: 14 damage to the right arm
+[  336] fighter 5 casts Jette on fighter 6: 10 damage to the head
+[  336] fighter 6 loses 15 % accuracy
+[  342] fighter 3 casts Récolte: 1 elements gathered
+[  354] fighter 1 casts Jette on fighter 4: 10 damage to the left arm
+[  354] fighter 4 loses 15 % accuracy
+[  366] fighter 7 casts Jette on fighter 4: 10 damage to the body
+[  366] fighter 4 loses 15 % accuracy
+[  366] fighter 6 casts Slash sanguin on fighter 5: missed
+[  372] fighter 7 casts Récolte: 2 elements gathered
+[  378] fighter 3 casts Jette on fighter 1: 10 damage to the body
+[  378] fighter 1 loses 15 % accuracy
+[  378] fighter 4 casts Slash sanguin on fighter 1: 14 damage to the body
+[  378] fighter 1's body bleeds
+[  384] fighter 1 casts Récolte: 1 elements gathered
+[  390] fighter 5 casts Jette on fighter 6: missed
+[  396] fighter 5 casts Récolte: 2 elements gathered
+[  402] fighter 6 casts Slash sanguin on fighter 5: missed
+[  408] fighter 1 bleeds 1 from the body
+[  408] fighter 3 casts Récolte: 1 elements gathered
+[  408] fighter 1 casts Jette on fighter 3: missed
+[  424] fighter 1's Mine blasts: fighter 4 takes 7 damage to the head
+[  424] fighter 4 dies
+[  432] fighter 3 casts Jette on fighter 1: 10 damage to the body
+[  432] fighter 1 loses 15 % accuracy
+[  438] fighter 1 bleeds 1 from the body
+[  438] fighter 6 casts Slash sanguin on fighter 5: 14 damage to the right leg
+[  444] fighter 5 casts Jette on fighter 6: 10 damage to the head
+[  444] fighter 6 loses 15 % accuracy
+[  449] fighter 3 is out for dealing too little damage
+[  449] fighter 6 is out for dealing too little damage
+[  449] fighter 7 is out for dealing too little damage
+[  468] fighter 1 bleeds 1 from the body
+[  498] fighter 1 bleeds 1 from the body
+[  528] fighter 1 bleeds 1 from the body
+[  552] fighter 5 casts Jette on fighter 1: 10 damage to the body
+[  552] fighter 1 loses 15 % accuracy
+[  552] fighter 1 casts Jette on fighter 5: 10 damage to the body
+[  552] fighter 5 loses 15 % accuracy
+[  558] fighter 1 bleeds 1 from the body
+[  558] fighter 1 casts Récolte: 2 elements gathered
+[  558] fighter 5 casts Récolte: 2 elements gathered
+[  570] fighter 5 casts Mine: a mine is laid
+[  570] fighter 1 casts Mine: a mine is laid
+[  612] fighter 1 casts Jette on fighter 5: 10 damage to the right arm
+[  612] fighter 5 loses 15 % accuracy
+[  618] fighter 5 casts Jette on fighter 1: 10 damage to the body
+[  618] fighter 1 loses 15 % accuracy
+[  672] fighter 1 casts Coup de dague on fighter 5: 6 damage to the body
+[  672] fighter 5 casts Coup de dague on fighter 1: 6 damage to the head
+[  696] fighter 1 casts Jette on fighter 5: 10 damage to the right arm
+[  696] fighter 5 loses 15 % accuracy
+[  696] fighter 5 casts Jette on fighter 1: 10 damage to the head
+[  696] fighter 1 dies
 
-over after 787 ticks, winner: fighter 3
-fighter 0: 0/100 HP, dealt 80, taken 100, 4 spells cast, 1 missed, beheaded
-fighter 1: 0/100 HP, dealt 80, taken 100, 16 spells cast, 2 missed
+over after 697 ticks, winner: fighter 5
+fighter 0: 0/100 HP, dealt 113, taken 100, 5 spells cast, 0 missed
+fighter 1: 0/100 HP, dealt 142, taken 100, 22 spells cast, 1 missed
 fighter 2: 0/100 HP, dealt 14, taken 100, 3 spells cast, 2 missed
-fighter 3: 38/100 HP, dealt 149, taken 62, 28 spells cast, 5 missed
-fighter 4: 80/100 HP, dealt 87, taken 20, 5 spells cast, 1 missed, eliminated
-fighter 5: 64/100 HP, dealt 60, taken 36, 16 spells cast, 2 missed, eliminated
-fighter 6: 0/100 HP, dealt 0, taken 100, 0 spells cast, 0 missed
-fighter 7: 0/100 HP, dealt 148, taken 100, 29 spells cast, 2 missed
+fighter 3: 71/100 HP, dealt 60, taken 29, 16 spells cast, 2 missed, eliminated
+fighter 4: 0/100 HP, dealt 67, taken 100, 5 spells cast, 1 missed
+fighter 5: 17/100 HP, dealt 106, taken 83, 22 spells cast, 1 missed
+fighter 6: 10/100 HP, dealt 47, taken 90, 6 spells cast, 3 missed, eliminated
+fighter 7: 90/100 HP, dealt 63, taken 10, 14 spells cast, 0 missed, eliminated
 
-places: [7, 5, 8, 1, 3, 3, 6, 2]
+places: [7, 2, 8, 3, 6, 1, 3, 3]

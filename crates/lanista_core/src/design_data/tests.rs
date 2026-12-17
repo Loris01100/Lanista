@@ -24,7 +24,12 @@ fn shipped_data_loads() {
         for (i, loadout) in class.loadouts.iter().enumerate() {
             assert_eq!(class.spells_in(i).len(), 3, "{}", class.key);
             if let Some(spell) = &loadout.spell {
-                assert_eq!(&class.spells_in(i)[1], spell, "{}", loadout.key);
+                assert_eq!(
+                    class.spells_in(i)[1],
+                    loadout.shot(spell.clone()),
+                    "{}",
+                    loadout.key
+                );
             }
             let weapon = data.combat.weapons.get(&loadout.weapon).cloned();
             assert_eq!(
@@ -39,6 +44,9 @@ fn shipped_data_loads() {
     // The double dague lays two mines a cast, the dague and bouclier one.
     let mines = |loadout| data.classes[1].spells_in(loadout)[2].blows;
     assert_eq!((mines(0), mines(1)), (1, 2));
+    // ... and throws faster: its off hand throws too.
+    let throw = |loadout| data.classes[1].spells_in(loadout)[1].cooldown;
+    assert!(throw(1) < throw(0));
     // The hunter's heavy bow shoots harder and slower than the light one, its trap
     // alike in both, and slows it down.
     let hunter = &data.classes[2];

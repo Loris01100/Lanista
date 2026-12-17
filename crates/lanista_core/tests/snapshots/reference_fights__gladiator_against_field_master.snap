@@ -5,9 +5,9 @@ expression: "duel([0, 1], 42)"
 [   60] fighter 1 casts Mine: a mine is laid
 [  306] fighter 1 casts Mine: a mine is laid
 [  324] fighter 0 casts Guillotine on fighter 1: 48 damage to the left leg
-[  360] fighter 0 casts Bouclier tranchant on fighter 1: 25 damage to the head
+[  360] fighter 0 casts Bouclier tranchant on fighter 1: 19 damage to the head
 [  552] fighter 1 casts Mine: a mine is laid
-[  708] fighter 0 casts Guillotine on fighter 1: 27 damage to the left leg
+[  708] fighter 0 casts Guillotine on fighter 1: 33 damage to the left leg
 [  708] fighter 1 dies
 
 over after 709 ticks, winner: fighter 0
