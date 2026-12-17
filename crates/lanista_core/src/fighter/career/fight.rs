@@ -82,6 +82,7 @@ impl CareerFighter {
         fighter.surrender_hp = self.surrender_hp(stats.hp, rules);
         fighter.appearance = self.appearance.clone();
         fighter.refused = refused;
+        fighter.ease = self.ease_with(self.loadout);
         let models = usize::try_from(self.class.0)
             .ok()
             .and_then(|c| data.models.get(c));
