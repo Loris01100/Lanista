@@ -450,7 +450,7 @@ mod tests {
     static SAVES: LazyLock<(DesignData, [Value; 2])> = LazyLock::new(|| {
         let data = data();
         let founded = GameState::found(3, (Wealth::Rich, Continent::Asia), None, &data);
-        let mut state = GameState::new(7, &data);
+        let mut state = GameState::new(8, &data);
         let signed: Vec<Move> = (0..state.free_agents.len())
             .filter(|&a| state.free_agents[a].status == Status::Active)
             .take(2)

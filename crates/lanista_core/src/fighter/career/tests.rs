@@ -608,10 +608,7 @@ fn injuries_illness_and_morale_shape_the_fighting_stats() {
     let data = data();
     let fighter = f.combat_fighter(FighterId(0), Refused::NONE, &data, Vec2::new(3.0, 10.0));
     let loadout = data.class(f.class).unwrap().loadout(f.loadout).unwrap();
-    let equipped =
-        loadout
-            .off_hand
-            .stats(f.fighting_stats(&rules), f.ambidextrous, &rules.equipment);
+    let equipped = loadout.stats(f.fighting_stats(&rules), f.ambidextrous, &rules.equipment);
     let equipped = rules.ease.stats(equipped, f.ease_with(f.loadout));
     assert_eq!(fighter.stats, equipped);
     assert_eq!(fighter.condition.injuries, f.injuries);

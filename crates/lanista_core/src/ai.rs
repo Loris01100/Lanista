@@ -1,6 +1,7 @@
 use crate::combat::{
-    AccuracyRules, Arena, Mine, Pillar, RADIUS, Range, Vec2, can_cast_on, edge_distance, of_use,
-    path_direction, shot_blocked, spell_damage, spell_hit_percent,
+    AccuracyRules, Arena, Mine, Pillar, RADIUS, Range, THREAT_MARGIN, Vec2, can_cast_on,
+    edge_distance, longest_reach, of_use, path_direction, shot_blocked, spell_damage,
+    spell_hit_percent,
 };
 use crate::design_data::SpellData;
 use crate::fighter::form::Form;
@@ -39,8 +40,6 @@ const RETREAT_WEIGHT: f64 = 2.0;
 pub const STANDOFF_TICKS: u32 = 150;
 /// Below this retreat score a fighter still closes in and fights normally.
 const RETREAT_MIN: f64 = 0.1;
-/// An enemy threatens a fighter within its longest reach plus this margin, in meters.
-const THREAT_MARGIN: f64 = 1.0;
 /// Score of stepping in on an enemy in reach while no spell is ready, at boldness 100.
 const PRESS_SCORE: f64 = 0.05;
 /// Closer than this, in meters, there is nothing left to press.
@@ -160,7 +159,6 @@ pub fn score_actions(arena: &Arena, me: FighterId) -> Vec<(Action, f64)> {
         fear(&me.condition) * (1.0 - share(me.hp, me.stats.hp)) * RETREAT_WEIGHT
     };
     let toward = path_direction(&arena.obstacles(me.id), me.position, target.position);
-    let longest_reach = |f: &Fighter| f.spells.iter().map(|s| s.reach).fold(0.0, f64::max);
     let usable_reach = me
         .spells
         .iter()
@@ -692,6 +690,45 @@ mod tests {
                 target: FighterId(1)
             }
         );
+    }
+
+    #[test]
+    fn a_caught_shooter_strikes_with_its_weapon_between_its_spells() {
+        let data = shipped_classes();
+        let fighter = |class: u32, x: f64, id: u32| {
+            let data = &data.classes[usize::try_from(class).unwrap()];
+            Fighter::new(
+                FighterId(id),
+                ClassId(class),
+                data,
+                STATS,
+                Vec2::new(x, 10.0),
+            )
+        };
+        // A hunter with a gladiator, 1 m of reach, at its side.
+        let fighters = vec![fighter(2, 5.0, 0), fighter(0, 6.5, 1)];
+        let mut arena = Arena::new(20.0, 20.0, fighters, 0);
+        let me = &mut arena.fighters[0];
+        let auto = me.auto_attack.unwrap();
+        me.cooldowns[..auto].fill(10);
+        assert!((0..auto).all(|s| me.can_afford(s)));
+        let strike = Action::Cast {
+            spell: auto,
+            target: FighterId(1),
+        };
+        // Every spell cooling down: it shoots with its bow rather than wait.
+        assert_eq!(UtilityAi.decide(&arena, FighterId(0)), strike);
+        // Out of the gladiator's threat (its reach plus THREAT_MARGIN), it keeps away.
+        arena.fighters[1].position = Vec2::new(9.0, 10.0);
+        assert!(matches!(
+            UtilityAi.decide(&arena, FighterId(0)),
+            Action::Move(_)
+        ));
+        // Against an enemy of the same reach, nobody is caught: it waits, as before.
+        let fighters = vec![fighter(2, 5.0, 0), fighter(2, 6.5, 1)];
+        let mut arena = Arena::new(20.0, 20.0, fighters, 0);
+        arena.fighters[0].cooldowns[..auto].fill(10);
+        assert_eq!(UtilityAi.decide(&arena, FighterId(0)), Action::Wait);
     }
 
     /// Fighter 0 at (`x`, 5) with `hp` left, against fighter 1 touching it on its right.

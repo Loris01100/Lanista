@@ -48,13 +48,14 @@
         loadouts: [
             (
                 key: "sword-shield",
+                speed_percent: 105,
                 weapon: "sword",
                 off_hand: Shield,
                 spell: Some((
                     name: "Bouclier tranchant",
                     range: Melee,
                     reach: 1.0,
-                    power: 100,
+                    power: 130,
                     cooldown: 150,
                     cost: (endurance: 20),
                     damage_kind: Cutting,
@@ -62,13 +63,14 @@
             ),
             (
                 key: "two-swords",
+                speed_percent: 115,
                 weapon: "sword",
                 off_hand: Weapon,
                 spell: Some((
                     name: "Lacération",
                     range: Melee,
                     reach: 1.0,
-                    power: 45,
+                    power: 65,
                     cooldown: 120,
                     cost: (endurance: 20),
                     damage_kind: Cutting,
@@ -123,11 +125,11 @@
                     damage_kind: Neutral,
                     thrown: {
                         Sand: (
-                            power: 50,
+                            power: 75,
                             damage_kind: Neutral,
                             accuracy_drop: Some((percent: 15, ticks: 90)),
                         ),
-                        Stone: (power: 110, damage_kind: Blunt),
+                        Stone: (power: 95, damage_kind: Blunt),
                         Obsidian: (power: 90, damage_kind: Cutting, bleed_percent: 40),
                         Kelp: (
                             power: 40,
@@ -155,11 +157,11 @@
                     damage_kind: Neutral,
                     thrown: {
                         Sand: (
-                            power: 50,
+                            power: 75,
                             damage_kind: Neutral,
                             accuracy_drop: Some((percent: 15, ticks: 90)),
                         ),
-                        Stone: (power: 110, damage_kind: Blunt),
+                        Stone: (power: 95, damage_kind: Blunt),
                         Obsidian: (power: 90, damage_kind: Cutting, bleed_percent: 40),
                         Kelp: (
                             power: 40,
@@ -215,7 +217,7 @@
                 weapon: "bow",
                 off_hand: BothHands,
                 speed_percent: 115,
-                shot_power_percent: 75,
+                shot_power_percent: 83,
                 shot_cooldown_percent: 70,
             ),
         ],
