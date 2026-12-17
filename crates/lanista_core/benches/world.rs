@@ -1,6 +1,7 @@
 //! How long weeks take to play: ten seasons from a new game, the player's club following
-//! its suggested decisions, and one week after those ten seasons, to see whether an old
-//! world plays slower than a new one. `cargo bench -p lanista_core --bench world`.
+//! its suggested decisions, and one week after ten and after fifty seasons, to see
+//! whether an old world plays slower than a new one. Playing the fifty seasons first
+//! takes about a minute and a half. `cargo bench -p lanista_core --bench world`.
 
 use std::hint::black_box;
 
@@ -33,11 +34,21 @@ fn benches(c: &mut Criterion) {
     let first = start.clone();
     let mut old = start;
     play(&mut old, weeks, &data);
-    for (name, state) in [("first week", first), ("a week after ten seasons", old)] {
+    let mut older = old.clone();
+    play(&mut older, 4 * weeks, &data);
+    for (name, state) in [
+        ("first week", first),
+        ("a week after ten seasons", old),
+        ("a week after fifty seasons", older),
+    ] {
         c.bench_function(name, |b| {
             b.iter_batched(
                 || state.clone(),
-                |mut state| play(black_box(&mut state), 1, &data),
+                // Returned, so criterion drops it outside the measure.
+                |mut state| {
+                    play(black_box(&mut state), 1, &data);
+                    state
+                },
                 BatchSize::LargeInput,
             );
         });

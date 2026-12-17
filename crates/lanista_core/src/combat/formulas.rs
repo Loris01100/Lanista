@@ -222,10 +222,36 @@ pub fn of_use(arena: &Arena, caster: &Fighter, spell: usize, target: &Fighter) -
 
 /// `Fighter::can_cast` against `target`: the auto attack as soon as none of the other
 /// spells is both affordable and of use (`of_use`), so that a fighter with only a mine
-/// too close to lay or nothing to gather still strikes with its weapon.
+/// too close to lay or nothing to gather still strikes with its weapon; and, for a
+/// shooter `caught` by the target, as soon as none of them is ready (cooldown included),
+/// so that it fights between its spells instead of waiting to be hit.
 #[must_use]
 pub fn can_cast_on(arena: &Arena, caster: &Fighter, spell: usize, target: &Fighter) -> bool {
-    caster.can_cast_when(spell, |s| of_use(arena, caster, s, target))
+    let useful = |s| of_use(arena, caster, s, target);
+    if Some(spell) == caster.auto_attack && caught(caster, target) {
+        let other_ready = (0..caster.spells.len())
+            .filter(|&s| Some(s) != caster.auto_attack)
+            .any(|s| caster.can_cast_when(s, useful) && useful(s));
+        // Every other spell counted as of no use: only cooldown and cost are left.
+        return !other_ready && caster.can_cast_when(spell, |_| false) && useful(spell);
+    }
+    caster.can_cast_when(spell, useful)
+}
+
+/// An enemy threatens a fighter within its longest reach plus this margin, in meters.
+pub const THREAT_MARGIN: f64 = 1.0;
+
+/// The longest reach among `f`'s spells, in meters.
+#[must_use]
+pub fn longest_reach(f: &Fighter) -> f64 {
+    f.spells.iter().map(|s| s.reach).fold(0.0, f64::max)
+}
+
+/// Whether `caster` outranges `target` (its longest reach beyond `target`'s threat) but
+/// stands within that threat: a shooter the enemy has closed in on.
+fn caught(caster: &Fighter, target: &Fighter) -> bool {
+    let threat = longest_reach(target) + THREAT_MARGIN;
+    longest_reach(caster) > threat && edge_distance(caster, target) <= threat
 }
 
 /// Whether `f` chose a cast it can make on its chosen target (`can_cast_on`).

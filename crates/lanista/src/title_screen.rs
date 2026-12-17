@@ -387,6 +387,14 @@ impl Screen for TitleScreen {
         }
         let mut opened = None;
         let mut quit = false;
+        // The build, small at the bottom, for a player reporting a bug.
+        egui::TopBottomPanel::bottom("build")
+            .show_separator_line(false)
+            .show(ui, |ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label(egui::RichText::new(crate::BUILD).small().weak());
+                });
+            });
         egui::CentralPanel::default().show(ui, |ui| {
             // Down to the last button at a large interface.
             egui::ScrollArea::vertical()

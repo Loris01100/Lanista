@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use lanista_core::design_data::DesignData;
-use lanista_core::save::{from_json, to_json};
+use lanista_core::save::{from_json, to_json_of_build};
 use lanista_core::state::GameState;
 use reesch::Audio;
 
@@ -22,6 +22,16 @@ const LANGUAGE: &str = "language.txt";
 const SETTINGS: &str = "settings.txt";
 /// Every panic, with its backtrace, for a player to send when the game crashes.
 const CRASH: &str = "crash.txt";
+/// The files a bug report gathers (`bug_report`): what the game did and the player's
+/// last weeks and choices, not the manual saves.
+pub const REPORTED: [&str; 6] = [
+    CRASH,
+    AUTO,
+    OLDER_AUTOS[0],
+    OLDER_AUTOS[1],
+    LANGUAGE,
+    SETTINGS,
+];
 
 /// The folder of save files, if the platform has one.
 pub fn folder() -> Option<PathBuf> {
@@ -40,7 +50,7 @@ pub fn log_panics(folder: PathBuf) {
             "Lanista {}, {seconds} s after 1970: {info}
 {}
 ",
-            env!("CARGO_PKG_VERSION"),
+            crate::BUILD,
             std::backtrace::Backtrace::force_capture()
         );
         let _ = std::fs::create_dir_all(&folder);
@@ -52,14 +62,22 @@ pub fn log_panics(folder: PathBuf) {
     }));
 }
 
-/// Writes `state` to `file` in `folder`, whole or not at all: a crash while
-/// writing leaves the previous save in place. Writing `AUTO` keeps the two before it
-/// in `OLDER_AUTOS`.
+/// Writes `state` to `file` in `folder`, whole or not at all: a crash or a power cut
+/// while writing leaves the previous save in place. Writing `AUTO` keeps the two before
+/// it in `OLDER_AUTOS`.
 pub fn write(folder: &Path, file: &str, state: &GameState) -> std::io::Result<()> {
     std::fs::create_dir_all(folder)?;
     let path = folder.join(file);
     let partial = path.with_extension("json.tmp");
-    std::fs::write(&partial, to_json(state))?;
+    // On disk before the rename, or a power cut right after it could leave an empty
+    // or truncated file in place of the previous save.
+    let mut written = std::fs::File::create(&partial)?;
+    std::io::Write::write_all(
+        &mut written,
+        to_json_of_build(state, crate::BUILD).as_bytes(),
+    )?;
+    written.sync_all()?;
+    drop(written);
     if file == AUTO {
         let [second, third] = OLDER_AUTOS.map(|f| folder.join(f));
         for (from, to) in [(&second, &third), (&path, &second)] {
@@ -69,7 +87,18 @@ pub fn write(folder: &Path, file: &str, state: &GameState) -> std::io::Result<()
             }
         }
     }
-    std::fs::rename(partial, path)
+    std::fs::rename(partial, path)?;
+    sync_folder(folder)
+}
+
+/// Puts the folder's entries, so the renames of `write`, on disk. Windows (NTFS) keeps
+/// renames in its journal and cannot open a folder as a file without unsafe code.
+fn sync_folder(folder: &Path) -> std::io::Result<()> {
+    if cfg!(unix) {
+        std::fs::File::open(folder)?.sync_all()
+    } else {
+        Ok(())
+    }
 }
 
 /// Reads `file` in `folder`; `Ok(None)` if there is no such save.
@@ -210,6 +239,8 @@ mod tests {
         assert_eq!(read(&folder, SLOTS[0], &data), Ok(None));
         let state = GameState::new(7, &data);
         write(&folder, SLOTS[0], &state).unwrap();
+        let text = std::fs::read_to_string(folder.join(SLOTS[0])).unwrap();
+        assert!(text.contains(&format!("\"build\":\"{}\"", crate::BUILD)));
         assert_eq!(read(&folder, SLOTS[0], &data), Ok(Some(state)));
         std::fs::remove_dir_all(folder).unwrap();
     }

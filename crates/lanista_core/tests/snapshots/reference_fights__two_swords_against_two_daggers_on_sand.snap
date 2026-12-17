@@ -4,46 +4,36 @@ expression: "loadout_duel(ArenaKind::Sand, [(0, 1), (1, 1)], 42)"
 ---
 [   48] fighter 1 casts Récolte: 4 elements gathered
 [   54] fighter 1 casts Mine: a mine is laid
-[   60] fighter 1 casts Jette on fighter 0: 10 damage to the left leg
+[   60] fighter 1 casts Jette on fighter 0: 15 damage to the left leg
 [   60] fighter 0 loses 15 % accuracy
-[  108] fighter 1 casts Jette on fighter 0: 10 damage to the left arm
+[  108] fighter 1 casts Jette on fighter 0: 15 damage to the left arm
 [  108] fighter 0 loses 15 % accuracy
 [  114] fighter 1 casts Récolte: 4 elements gathered
-[  156] fighter 1 casts Jette on fighter 0: 10 damage to the head
+[  156] fighter 1 casts Jette on fighter 0: 15 damage to the head
 [  156] fighter 0 loses 15 % accuracy
 [  180] fighter 1 casts Récolte: 1 elements gathered
-[  204] fighter 1 casts Jette on fighter 0: 10 damage to the left leg
+[  204] fighter 1 casts Jette on fighter 0: 15 damage to the left leg
 [  204] fighter 0 loses 15 % accuracy
 [  246] fighter 1 casts Récolte: 1 elements gathered
 [  252] fighter 0 casts Guillotine on fighter 1: missed
-[  252] fighter 1 casts Jette on fighter 0: 10 damage to the body
+[  252] fighter 1 casts Jette on fighter 0: 15 damage to the body
 [  252] fighter 0 loses 15 % accuracy
-[  258] fighter 0 casts Lacération on fighter 1: 9 damage to the right leg
-[  258] fighter 0 casts Lacération on fighter 1: 9 damage to the head
-[  258] fighter 1's head bleeds
-[  288] fighter 1 bleeds 1 from the head
+[  258] fighter 1 casts Coup de dague on fighter 0: missed
+[  258] fighter 0 casts Lacération on fighter 1: 13 damage to the body
+[  258] fighter 0 casts Lacération on fighter 1: 13 damage to the left leg
+[  258] fighter 1's left leg bleeds
+[  264] fighter 0 casts Slash sanguin on fighter 1: 14 damage to the head
+[  288] fighter 1 bleeds 1 from the left leg
 [  300] fighter 1 casts Mine: a mine is laid
-[  306] fighter 1 casts Jette on fighter 0: 10 damage to the head
+[  300] fighter 0 casts Slash sanguin on fighter 1: 14 damage to the head
+[  306] fighter 1 casts Jette on fighter 0: 15 damage to the body
 [  306] fighter 0 loses 15 % accuracy
 [  312] fighter 1 casts Récolte: 2 elements gathered
-[  318] fighter 1 bleeds 1 from the head
-[  330] fighter 0 casts Slash sanguin on fighter 1: 14 damage to the left arm
-[  348] fighter 1 bleeds 1 from the head
-[  354] fighter 1 casts Jette on fighter 0: 10 damage to the head
-[  354] fighter 0 loses 15 % accuracy
-[  378] fighter 1 bleeds 1 from the head
-[  378] fighter 1 casts Récolte: 1 elements gathered
-[  384] fighter 0 casts Lacération on fighter 1: 9 damage to the left leg
-[  384] fighter 0 casts Lacération on fighter 1: 9 damage to the right arm
-[  402] fighter 1 casts Jette on fighter 0: 10 damage to the left leg
-[  402] fighter 0 loses 15 % accuracy
-[  408] fighter 0 casts Slash sanguin on fighter 1: 14 damage to the head
-[  450] fighter 1 casts Jette on fighter 0: 10 damage to the left leg
-[  450] fighter 0 loses 15 % accuracy
-[  456] fighter 0 casts Slash sanguin on fighter 1: 14 damage to the left arm
-[  498] fighter 1 casts Jette on fighter 0: 10 damage to the right leg
-[  498] fighter 0 dies
+[  318] fighter 1 bleeds 1 from the left leg
+[  348] fighter 1 bleeds 1 from the left leg
+[  354] fighter 1 casts Jette on fighter 0: 10 damage to the right arm
+[  354] fighter 0 dies
 
-over after 499 ticks, winner: fighter 1
-fighter 0: 0/100 HP, dealt 82, taken 100, 6 spells cast, 1 missed
-fighter 1: 18/100 HP, dealt 100, taken 82, 18 spells cast, 0 missed
+over after 355 ticks, winner: fighter 1
+fighter 0: 0/100 HP, dealt 57, taken 100, 4 spells cast, 1 missed
+fighter 1: 43/100 HP, dealt 100, taken 57, 15 spells cast, 1 missed
