@@ -1,4 +1,4 @@
-//! `batch --seeds 100 --min 40 --max 60 --matchup 70 --twins 1`: plays every loadout
+//! `batch --seeds 100 --min 40 --max 60 --matchup 70 --twins 1 --no-winner 1`: plays every loadout
 //! against every other one, both ways, in each arena kind on each element of the floor,
 //! `--seeds` duels each (seeds 0 to n - 1), all with the standard stats and set up as a
 //! colosseum's duel (`duel::loadout_duel`). Prints each class's and each loadout's win
@@ -7,7 +7,9 @@
 //! rate against the other classes is outside `--min` to `--max` %, if a loadout wins more
 //! than `--matchup` % against another loadout (of its class or not), or if two loadouts of
 //! a class are twins: their win rates differ by `--twins` points at most against every
-//! other loadout, in every arena kind and on every element.
+//! other loadout, in every arena kind and on every element. Prints, for each pair of
+//! loadouts, the fights without a winner (at the time limit, or without a survivor) in
+//! each arena kind, and fails if more than `--no-winner` % of all fights have none.
 
 use std::process::ExitCode;
 
@@ -75,18 +77,20 @@ fn main() -> ExitCode {
         ("--max", 60),
         ("--matchup", 70),
         ("--twins", 1),
+        ("--no-winner", 1),
     ];
-    let [seeds, min, max, matchup, twins] = match options(std::env::args().skip(1), defaults) {
-        Ok([0, ..]) => {
-            eprintln!("--seeds must be at least 1");
-            return ExitCode::from(2);
-        }
-        Ok(values) => values,
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::from(2);
-        }
-    };
+    let [seeds, min, max, matchup, twins, no_winner] =
+        match options(std::env::args().skip(1), defaults) {
+            Ok([0, ..]) => {
+                eprintln!("--seeds must be at least 1");
+                return ExitCode::from(2);
+            }
+            Ok(values) => values,
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::from(2);
+            }
+        };
     let data = match DesignData::load() {
         Ok(data) => data,
         Err(e) => {
@@ -102,7 +106,7 @@ fn main() -> ExitCode {
     let fights = u64::try_from(jobs.len()).unwrap_or(u64::MAX);
     println!(
         "{fights} fights ({seeds} seeds per loadout pair, arena kind and element), \
-         average duration {} s, without a winner after one minute: {}",
+         average duration {} s, without a winner: {}",
         one_decimal(tallies.ticks, fights * u64::from(TICKS_PER_SECOND)),
         tallies.no_winner,
     );
@@ -111,11 +115,21 @@ fn main() -> ExitCode {
         + tallies.print_matchups(&entries, matchup)
         + tallies.print_twins(&entries, twins);
     tallies.print_floors(&entries);
+    tallies.print_no_winner(&entries, seeds);
+    let too_many = tallies.no_winner * 100 > no_winner * fights;
+    if too_many {
+        println!(
+            "\n{} % of the fights without a winner, over {no_winner} %",
+            one_decimal(tallies.no_winner * 100, fights)
+        );
+    }
     if failures > 0 {
         println!("\n{failures} win rate(s) out of balance");
+    }
+    if too_many || failures > 0 {
         return ExitCode::FAILURE;
     }
-    println!("\nevery win rate in balance");
+    println!("\nevery win rate in balance, fights without a winner under {no_winner} %");
     ExitCode::SUCCESS
 }
 
@@ -188,6 +202,8 @@ struct Tallies {
     by_element: Vec<[Tally; Element::ALL.len()]>,
     ticks: u64,
     no_winner: u64,
+    /// Fights without a winner, by pair of entries (the lower index first) and arena kind.
+    no_winner_by_pair: Vec<Vec<[u64; ArenaKind::ALL.len()]>>,
 }
 
 impl Tallies {
@@ -201,10 +217,13 @@ impl Tallies {
             by_element: vec![[Tally::default(); Element::ALL.len()]; n],
             ticks: 0,
             no_winner: 0,
+            no_winner_by_pair: vec![vec![[0; ArenaKind::ALL.len()]; n]; n],
         };
         for (job, &(winner, duration)) in jobs.iter().zip(outcomes) {
             t.ticks += u64::from(duration);
             t.no_winner += u64::from(winner.is_none());
+            let [a, b] = job.entries;
+            t.no_winner_by_pair[a.min(b)][a.max(b)][job.kind] += u64::from(winner.is_none());
             for side in 0..2 {
                 let (me, other) = (job.entries[side], job.entries[1 - side]);
                 let won = winner == Some(side);
@@ -351,6 +370,34 @@ impl Tallies {
                 print!(" {:>8}", tally.percent());
             }
             println!();
+        }
+    }
+}
+
+impl Tallies {
+    /// Prints, for each pair of entries with fights without a winner, how many of their
+    /// fights end without one in each arena kind (out of `2 × seeds × elements`).
+    fn print_no_winner(&self, entries: &[Entry], seeds: u64) {
+        let width = name_width(entries);
+        let per_kind = 2 * seeds * u64::try_from(Element::ALL.len()).unwrap_or(u64::MAX);
+        println!("\nfights without a winner by pair and arena kind (out of {per_kind}):");
+        print!("{:width$}  {:width$}", "", "");
+        for kind in ArenaKind::ALL {
+            print!(" {:>8}", format!("{kind:?}"));
+        }
+        println!();
+        for (a, first) in entries.iter().enumerate() {
+            for (b, second) in entries.iter().enumerate().skip(a + 1) {
+                let counts = self.no_winner_by_pair[a][b];
+                if counts.iter().all(|&c| c == 0) {
+                    continue;
+                }
+                print!("{:<width$}  {:<width$}", first.name, second.name);
+                for count in counts {
+                    print!(" {count:>8}");
+                }
+                println!();
+            }
         }
     }
 }

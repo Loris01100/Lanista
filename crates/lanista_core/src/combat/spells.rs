@@ -154,13 +154,16 @@ pub(super) fn distance(a: Vec2, b: Vec2) -> f64 {
 
 /// Mines whose time is up are gone; an armed mine touched by a fighter standing blasts
 /// (`blast`), or, a trap, catches the first of them (`spring`): a fighter down neither
-/// sets one off nor is hit.
+/// sets one off nor is hit. They go off in the order they were laid, so in `cast_order`;
+/// once the fight is over (`Arena::is_over`), the others no longer do, as a fighter down
+/// no longer casts: of two fighters whose mines would kill each other on the same tick,
+/// the one whose mine went off first wins, instead of both dying.
 pub(super) fn blast_mines(arena: &mut Arena) {
     let tick = arena.tick;
     arena.mines.retain(|m| tick < m.gone_at);
     let reach = RADIUS + arena.mine_rules.radius;
     let mut k = 0;
-    while k < arena.mines.len() {
+    while k < arena.mines.len() && !arena.is_over() {
         let mine = arena.mines[k];
         let trap = arena.trap_of(&mine);
         let touching = |f: &Fighter| f.is_standing() && distance(f.position, mine.position) < reach;
