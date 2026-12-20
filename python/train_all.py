@@ -12,7 +12,7 @@ tensorboard --logdir python/models.
 
 From the repo root inside python/.venv, after maturin develop --release -m crates/lanista_py/Cargo.toml:
     python python/train_all.py --version 1
-Then: cargo run --release -p tools --bin learned -- --duels 10000 --min-win-rate 60 --replays 20
+Then: cargo run --release -p tools --bin learned -- --duels 10000 --min-win-rate 60 --min-recruit-win-rate 40 --replays 20
 """
 
 import argparse

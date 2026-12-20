@@ -34,7 +34,7 @@ cargo run --release -p tools --bin save_size -- --seasons 10     # the save's we
 cargo run --release -p tools --bin world_map                      # redraw the world map's land (assets/ui/world_*.png) from crates/tools/geo
 cargo run --release -p tools --bin calibrate -- --fights 20000    # fit data/stat_model.ron on real duels
 cargo run --release -p tools --bin compare -- --fights 20000      # real duels against the model, fails on a gap over --tolerance points
-cargo run --release -p tools --bin learned -- --duels 10000     # each exported network against the utility AI, by class, level and arena; fails under --min-win-rate % or on a replay that differs
+cargo run --release -p tools --bin learned -- --duels 10000     # each exported network against the utility AI, by class, level and arena; fails under --min-win-rate % (--min-recruit-win-rate for recruits) or on a replay that differs
 cargo test                           # all crates
 cargo test -p lanista_core <name>    # single test (substring filter)
 cargo bench -p lanista_core          # melee and week timings (criterion, benches/melee.rs, benches/world.rs)
