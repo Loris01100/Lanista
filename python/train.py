@@ -149,7 +149,9 @@ def main():
     parser.add_argument("--steps", type=int, default=2_000_000)
     parser.add_argument("--envs", type=int, default=8)
     parser.add_argument("--snapshot-every", type=int, default=100_000, help="steps")
-    parser.add_argument("--check", type=int, default=1000, help="duels against the utility AI")
+    parser.add_argument(
+        "--check", type=int, default=1000, help="duels against the utility AI at the end; 0: none"
+    )
     parser.add_argument(
         "--ent-coef", type=float, default=0.01, help="PPO's entropy bonus, to keep exploring"
     )
@@ -212,6 +214,9 @@ def main():
     model.learn(args.steps, callbacks, tb_log_name=args.stage, reset_num_timesteps=not start)
     model.save(models / args.stage)
     envs.close()
+    if not args.check:
+        print(f"{args.fighter_class} {args.stage}: trained, not checked (--check 0)")
+        return
     rate = win_rate(model, args.check, args.fighter_class)
     print(
         f"{args.fighter_class} {args.stage}: {rate:.1%} of {args.check} duels won against the utility AI"
