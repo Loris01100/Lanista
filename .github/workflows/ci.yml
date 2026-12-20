@@ -86,7 +86,7 @@ jobs:
       - run: python python/train.py gladiateur melee --steps 4096 --envs 2 --snapshot-every 2048 --check 20 --live-check 5
       # Overwrites the checkout's gladiateur models only; export.py skips the untrained classes.
       - run: |
-          python python/export.py --version 0
+          python python/export.py --version 0 --recruit-check 5
           test -f assets/ai/gladiateur-recruit.json
           test -f assets/ai/gladiateur-veteran.json
 

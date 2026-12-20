@@ -1,6 +1,8 @@
 """Phase 7: exports each trained class's models (python/models/<class>/) to the game's
 ONNX models in assets/ai/:
-- <class>-recruit.onnx: its first duel snapshot, lightly trained, for recruits;
+- <class>-recruit.onnx: its first duel snapshot to win about as often as the utility AI
+  (`--recruit-win-rate` of `--recruit-check` duels against it; the best one if none does),
+  so that a learned recruit fights about as well as a recruit of the utility AI;
 - <class>-veteran.onnx: its melee model, the most advanced, for veterans.
 A model takes one observation [1, observation_size] and gives one logit per action
 [1, action_count]; the likeliest is played. `--version` goes to the ONNX model_version,
@@ -23,7 +25,7 @@ from onnx.reference import ReferenceEvaluator
 from stable_baselines3 import PPO
 
 from lanista_env import FightEnv
-from train import MODELS
+from train import MODELS, win_rate
 
 ASSETS = Path(__file__).parent.parent / "assets" / "ai"
 
@@ -87,9 +89,31 @@ def export(model_path, path, version, metadata):
     path.with_suffix(".json").write_text(json.dumps(network(exported)))
 
 
+def recruit_snapshot(snapshots, fighter_class, target, fights):
+    """The first of `snapshots` (oldest first) to win `target` of `fights` duels against the
+    utility AI, or the one that wins the most if none does."""
+    rates = []
+    for path in snapshots:
+        rate = win_rate(PPO.load(path, device="cpu"), fights, fighter_class)
+        print(f"{fighter_class}: {path.name} wins {rate:.1%} against the utility AI")
+        if rate >= target:
+            return path
+        rates.append(rate)
+    return snapshots[int(np.argmax(rates))]
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", type=int, required=True)
+    parser.add_argument(
+        "--recruit-win-rate",
+        type=float,
+        default=0.5,
+        help="share of duels won against the utility AI that picks the recruit's snapshot",
+    )
+    parser.add_argument(
+        "--recruit-check", type=int, default=200, help="duels per snapshot to pick the recruit's"
+    )
     args = parser.parse_args()
     ASSETS.mkdir(parents=True, exist_ok=True)
     for fighter_class in FightEnv().env.class_keys:
@@ -101,7 +125,10 @@ def main():
         if not snapshots or not (models / "melee.zip").exists():
             print(f"{fighter_class}: not trained, skipped")
             continue
-        for level, model_path in [("recruit", snapshots[0]), ("veteran", models / "melee.zip")]:
+        recruit = recruit_snapshot(
+            snapshots, fighter_class, args.recruit_win_rate, args.recruit_check
+        )
+        for level, model_path in [("recruit", recruit), ("veteran", models / "melee.zip")]:
             path = ASSETS / f"{fighter_class}-{level}.onnx"
             export(model_path, path, args.version, {"class": fighter_class, "level": level})
             print(f"{path.name}: version {args.version}, from {model_path.name}")
