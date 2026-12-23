@@ -20,7 +20,7 @@ use crate::fighter::fame::{Fame, FightResult};
 use crate::fighter::percent_of;
 use crate::fighter::traits::Trait;
 use crate::journal::Journal;
-use crate::ludus::{Ludus, LudusMove};
+use crate::ludus::Ludus;
 use crate::market::{Move, SaleOffer, Target, value};
 use crate::names::ClubName;
 use crate::relations::{Club, Reason, Relation, Standing, StandingRules, TieRules};
@@ -723,27 +723,40 @@ impl GameState {
         self.staff.training_cost(data.economy.training_cost)
     }
 
-    /// Which of the club's fighters `next_week` would cut the week of (`plans`, in club
-    /// order) for want of money: no care, or rest instead. Paid one after the other as
-    /// the week does, the salaries first, then the `ludus` moves and the buildings'
-    /// upkeep, each fighter's upkeep and wage after its week; no fight's earnings are
-    /// counted, so the forecast errs on the safe side.
+    /// Which of the club's fighters `next_week` would cut the week of (the plans of
+    /// `decisions`, in club order) for want of money: no care, or rest instead. Paid one
+    /// after the other as the week does, the salaries first, after the changes of staff,
+    /// then the ludus's moves and the buildings' upkeep, each fighter's upkeep and wage
+    /// after its week. The market moves are not counted, nor any fight's earnings, so
+    /// that a fight errs on the safe side.
     #[must_use]
-    pub fn unpaid(&self, plans: &[WeekPlan], ludus: &[LudusMove], data: &DesignData) -> Vec<bool> {
-        let costs = (self.training_cost(data), self.staff_effects(data).medicine);
-        let care = self.care_rules(data);
-        let mut left = self.money - self.staff.salaries().map(i64::from).sum::<i64>();
+    pub fn unpaid(&self, decisions: &Decisions, data: &DesignData) -> Vec<bool> {
+        let shares = i64::from(self.salary_shares(data));
+        let (mut staff, mut market) = (self.staff.clone(), self.staff_market.clone());
+        staff::make_moves(
+            &mut staff,
+            &mut market,
+            &decisions.staff,
+            self.money / shares,
+        );
+        let salaries: i64 = staff.salaries().map(i64::from).sum();
+        let mut left = self.money - salaries * shares;
         let mut site = self.ludus.clone();
-        for &m in ludus {
+        for &m in &decisions.ludus {
             left -= site.make(m, left, &data.ludus).map_or(0, i64::from);
         }
         left -= i64::from(site.week(&data.ludus).0);
+        let costs = (
+            staff.training_cost(data.economy.training_cost),
+            staff.with_ludus(&site, &data.ludus).medicine,
+        );
+        let care = costs.1.care_rules(&data.fighter.care);
         let upkeep = site
             .effects(&data.ludus)
             .fighter_upkeep(data.economy.upkeep);
         self.fighters
             .iter()
-            .zip(plans)
+            .zip(&decisions.plans)
             .map(|(f, &plan)| {
                 if f.status != Status::Active {
                     return false;
