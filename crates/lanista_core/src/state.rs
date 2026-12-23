@@ -420,6 +420,21 @@ impl GameState {
         }
     }
 
+    /// The suggested decisions, and every free agent asked to sign on its own terms
+    /// until the club is full: a club that stays in activity over the seasons, for the
+    /// benches, the tools and the tests that play long games on their own.
+    #[must_use]
+    pub fn recruiting_decisions(&self, data: &DesignData) -> Decisions {
+        Decisions {
+            // The club full, or a fighter gone, `may_move` drops the move at its turn.
+            moves: (0..self.free_agents.len())
+                .map(|a| Move::Sign(a, Self::asked_terms(&self.free_agents[a], data)))
+                .filter(|&m| self.may_move(m, data))
+                .collect(),
+            ..self.suggested_decisions(data)
+        }
+    }
+
     /// [`GameState::ordered_plan`] under the club's fighter `i`'s own orders.
     #[must_use]
     pub fn suggested_plan(&self, i: usize, data: &DesignData) -> WeekPlan {

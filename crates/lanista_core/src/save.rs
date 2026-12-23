@@ -292,11 +292,13 @@ mod tests {
         DesignData::load().unwrap()
     }
 
-    /// The game of `seed` after `weeks` weeks of suggested decisions.
+    /// The game of `seed` after `weeks` weeks of suggested decisions, the club's free
+    /// places filled.
     fn played(seed: u64, weeks: u32, data: &DesignData) -> GameState {
         let mut state = GameState::new(seed, data);
         for _ in 0..weeks {
-            next_week(&mut state, &Decisions::default(), data);
+            let decisions = state.recruiting_decisions(data);
+            next_week(&mut state, &decisions, data);
         }
         state
     }
@@ -316,28 +318,30 @@ mod tests {
         assert_eq!(reloaded, state);
     }
 
-    /// Watches the save's growth: 1.9 MB after ten seasons, about 0.13 MB more each
+    /// Watches the save's growth: 2.5 MB after ten seasons, about 0.2 MB more each
     /// season, mostly fighters no longer active (`save_size` tells what weighs most).
     #[test]
     fn ten_seasons_save_small_and_reload() {
         let data = data();
         let state = played(7, 10 * data.calendar.season_weeks(), &data);
+        // The club still fights: its own fighters weigh in the save too.
+        assert!(state.active_fighters() > 0);
         let json = to_json(&state);
-        assert!(json.len() < 2_500_000, "{} bytes", json.len());
+        assert!(json.len() < 3_200_000, "{} bytes", json.len());
         assert_eq!(from_json(&json, &data).unwrap(), state);
     }
 
-    /// The same over fifty seasons: 9.9 MB, about 0.2 MB more each season, near the ten
+    /// The same over fifty seasons: 12.7 MB, about 0.3 MB more each season, over the ten
     /// megabytes past which the README plans to compress the save or move the fighters
     /// no longer active out of it. Ignored, too slow for the suite (twenty seconds):
     /// `cargo test -p lanista_core fifty_seasons -- --ignored`.
     #[test]
     #[ignore = "plays fifty seasons"]
-    fn fifty_seasons_save_under_twelve_megabytes_and_reload() {
+    fn fifty_seasons_save_under_fifteen_megabytes_and_reload() {
         let data = data();
         let state = played(7, 50 * data.calendar.season_weeks(), &data);
         let json = to_json(&state);
-        assert!(json.len() < 12_000_000, "{} bytes", json.len());
+        assert!(json.len() < 15_000_000, "{} bytes", json.len());
         assert_eq!(from_json(&json, &data).unwrap(), state);
     }
 
