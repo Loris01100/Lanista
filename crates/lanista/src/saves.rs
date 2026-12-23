@@ -10,8 +10,9 @@ use reesch::Audio;
 
 /// Written after every week, so quitting never loses a week played.
 pub const AUTO: &str = "autosave.json";
-/// The two autosaves before `AUTO`, newest first, to go back when a week went wrong.
-const OLDER_AUTOS: [&str; 2] = ["autosave-2.json", "autosave-3.json"];
+/// The two autosaves before `AUTO`, newest first: the main menu offers the
+/// newest readable one when `AUTO` is not.
+pub const OLDER_AUTOS: [&str; 2] = ["autosave-2.json", "autosave-3.json"];
 /// The save slots, written when the player asks; the first keeps the name of the
 /// single manual save of before.
 pub const SLOTS: [&str; 3] = ["save.json", "save-2.json", "save-3.json"];

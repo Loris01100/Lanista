@@ -586,6 +586,7 @@ menu-new-game-started = Nouvelle partie, { $club }, club { $wealth } { $continen
 confirm-new-game = Commencer une nouvelle partie avec { $club }, club { $wealth } { $continent } ? La partie en cours sera perdue si elle n'est pas sauvegardée.
 confirm-load = Charger l'emplacement { $slot } ({ $game }) ? La partie en cours sera perdue si elle n'est pas sauvegardée.
 confirm-overwrite = Écraser l'emplacement { $slot } ({ $game }) ?
+confirm-older-autosaves = La sauvegarde automatique ne peut pas être lue ; jouer cette partie effacera peu à peu les précédentes, dont celle-ci : { $game }.
 menu-language = Langue :
 
 pending-market = Marché : { $what }
@@ -1128,6 +1129,8 @@ elimination-standing = { $fighter } : { $damage ->
 ## Menu principal
 
 title-continue = Continuer
+title-autosave-unreadable = La dernière sauvegarde automatique est illisible ou absente.
+title-continue-older = Reprendre la précédente
 title-load = Charger une partie
 title-new-game = Nouvelle partie
 title-quit = Quitter

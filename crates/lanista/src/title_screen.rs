@@ -67,6 +67,9 @@ pub struct TitleScreen {
     page: Page,
     /// What the autosave holds: the game « Continuer » goes on with.
     autosave: Slot,
+    /// When there is no reading the autosave, the newest of `saves::OLDER_AUTOS` that
+    /// can be read: its file and the game it holds.
+    older: Option<(&'static str, Slot)>,
     /// What each of `saves::SLOTS` holds.
     slots: [Slot; saves::SLOTS.len()],
     /// Why the last game could not be opened, for the player.
@@ -92,6 +95,7 @@ impl TitleScreen {
             bindings,
             page: Page::Main,
             autosave: Slot::Empty,
+            older: None,
             slots: [const { Slot::Empty }; saves::SLOTS.len()],
             message: None,
             confirm: None,
@@ -105,17 +109,32 @@ impl TitleScreen {
         screen
     }
 
-    /// What the autosave and each slot hold.
+    /// What the autosave, or an older one in its place, and each slot hold.
     fn read_files(&mut self) {
         let folder = self.saves.as_deref();
         self.autosave = read_slot(folder, saves::AUTO, &self.data);
+        // A power cut between the renames of `saves::write` can also leave no autosave.
+        self.older = if matches!(self.autosave, Slot::Game(..)) {
+            None
+        } else {
+            saves::OLDER_AUTOS
+                .map(|file| (file, read_slot(folder, file, &self.data)))
+                .into_iter()
+                .find(|(_, slot)| matches!(slot, Slot::Game(..)))
+        };
         self.slots = read_slots(folder, &self.data);
     }
 
     /// The club screen on the game the autosave holds; `None`, told to the player, if
     /// it cannot be read.
     pub(crate) fn resume(&mut self) -> Option<ClubScreen> {
-        let state = self.read(saves::AUTO)?;
+        self.resume_from(saves::AUTO)
+    }
+
+    /// The club screen on the game of the autosave `file`, one of the older ones when
+    /// `saves::AUTO` cannot be read. Nothing is written before the next week is played.
+    fn resume_from(&mut self, file: &str) -> Option<ClubScreen> {
+        let state = self.read(file)?;
         Some(self.club(state).telling(tr!("save-resumed")))
     }
 
@@ -176,10 +195,10 @@ impl TitleScreen {
         )
     }
 
-    /// Asks the player to confirm `choice` when it loses the game the autosave holds,
-    /// or carries it out at once.
+    /// Asks the player to confirm `choice` when it loses the game the autosave holds, or
+    /// starts to erase the older ones kept behind it, or carries it out at once.
     fn ask(&mut self, choice: Confirm) -> Option<ClubScreen> {
-        if matches!(self.autosave, Slot::Game(..)) {
+        if self.autosave != Slot::Empty || self.older.is_some() {
             self.confirm = Some(choice);
             return None;
         }
@@ -206,6 +225,16 @@ impl TitleScreen {
         }
         if resumable {
             ui.label(slot_text(&self.autosave, &self.data));
+        } else if self.autosave == Slot::Unreadable || self.older.is_some() {
+            ui.colored_label(egui::Color32::LIGHT_RED, tr!("title-autosave-unreadable"));
+        }
+        if let Some((file, slot)) = &self.older {
+            let (file, game) = (*file, slot_text(slot, &self.data));
+            let button = egui::Button::new(tr!("title-continue-older")).min_size(size);
+            if ui.add(button).clicked() {
+                opened = self.resume_from(file);
+            }
+            ui.label(game);
         }
         ui.add_space(6.0);
         let saved = self.slots.iter().any(|s| *s != Slot::Empty);
@@ -356,6 +385,13 @@ impl TitleScreen {
     /// game to open.
     fn confirmation(&mut self, ui: &mut egui::Ui, choice: Confirm) -> Option<ClubScreen> {
         ui.colored_label(egui::Color32::LIGHT_RED, self.question(choice));
+        if let Some((_, slot)) = &self.older {
+            let game = slot_text(slot, &self.data);
+            ui.colored_label(
+                egui::Color32::LIGHT_RED,
+                tr!("confirm-older-autosaves", game = game),
+            );
+        }
         let mut opened = None;
         ui.horizontal(|ui| {
             if ui.button(tr!("confirm")).clicked() {
@@ -576,6 +612,43 @@ mod tests {
                 .ask(Confirm::NewGame(Wealth::Rich, Continent::Asia))
                 .is_none()
         );
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_damaged_autosave_offers_the_newest_older_one_that_reads() {
+        let data = DesignData::load().unwrap();
+        let folder = std::env::temp_dir().join(format!("lanista-older-{}", std::process::id()));
+        let states = [1, 2, 3].map(|seed| GameState::new(seed, &data));
+        for state in &states {
+            saves::write(&folder, saves::AUTO, state).unwrap();
+        }
+        let offered = |title: &TitleScreen| title.older.as_ref().map(|(file, _)| *file);
+        let new_game = Confirm::NewGame(Wealth::Rich, Continent::Asia);
+        // Only the last one is offered while it reads.
+        assert_eq!(offered(&title(Some(folder.clone()))), None);
+        // Damaged, or lost: the one before it, and a new game waits for the player.
+        let damage = |file: &str| std::fs::write(folder.join(file), "{").unwrap();
+        damage(saves::AUTO);
+        let mut menu = title(Some(folder.clone()));
+        assert_eq!(menu.autosave, Slot::Unreadable);
+        assert_eq!(offered(&menu), Some(saves::OLDER_AUTOS[0]));
+        assert!(menu.ask(new_game).is_none());
+        assert_eq!(menu.confirm, Some(new_game));
+        let resumed = menu.resume_from(saves::OLDER_AUTOS[0]).unwrap();
+        assert_eq!(resumed.state(), &states[1]);
+        std::fs::remove_file(folder.join(saves::AUTO)).unwrap();
+        let mut menu = title(Some(folder.clone()));
+        assert_eq!(offered(&menu), Some(saves::OLDER_AUTOS[0]));
+        assert!(menu.ask(new_game).is_none());
+        // Damaged too, the one before that; then none.
+        damage(saves::OLDER_AUTOS[0]);
+        assert_eq!(
+            offered(&title(Some(folder.clone()))),
+            Some(saves::OLDER_AUTOS[1])
+        );
+        damage(saves::OLDER_AUTOS[1]);
+        assert_eq!(offered(&title(Some(folder.clone()))), None);
         std::fs::remove_dir_all(folder).unwrap();
     }
 }
