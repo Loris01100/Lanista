@@ -371,6 +371,32 @@ mod tests {
         assert!(matches!(from_json("{", &data), Err(SaveError::Json(_))));
     }
 
+    /// Only what the save leaves out when empty may be missing.
+    #[test]
+    fn a_save_without_one_of_its_fields_is_refused() {
+        let (data, saves) = &*SAVES;
+        for (of, field) in [
+            ("/state", "name"),
+            ("/state", "ludus"),
+            ("/state", "journal"),
+            ("/state/ludus", "owned"),
+            ("/state/rivals/0", "ludus"),
+            ("/state/colosseums/0", "reigns"),
+            ("/state/fighters/0", "id"),
+            ("/state/fighters/0", "orders"),
+            ("/state/fighters/0/contract", "win_bonus"),
+            ("/state/rivals/0/fighters/0", "record"),
+            ("/state/journal/last/summary", "built"),
+        ] {
+            let mut save = saves[1].clone();
+            let fields = save.pointer_mut(of).and_then(Value::as_object_mut);
+            let removed = fields.and_then(|fields| fields.remove(field));
+            assert!(removed.is_some(), "no {of}/{field}");
+            let read = from_json(&save.to_string(), data);
+            assert!(matches!(read, Err(SaveError::Json(_))), "{of}/{field}");
+        }
+    }
+
     #[test]
     fn edited_saves_cannot_break_the_game() {
         let data = data();

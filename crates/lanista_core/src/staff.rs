@@ -199,7 +199,6 @@ pub struct Scouting {
     /// Whether the personality of a fighter observed is seen.
     pub personality: bool,
     /// Whether its ease with each loadout of its class is seen, once observed.
-    #[serde(default)]
     pub ease: bool,
 }
 

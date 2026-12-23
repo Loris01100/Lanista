@@ -233,7 +233,6 @@ pub struct Colosseum {
     /// Week the title was last won or defended.
     pub title_since: u64,
     /// Every champion since the opening, oldest first, the current one last.
-    #[serde(default)]
     pub reigns: Vec<Reign>,
 }
 

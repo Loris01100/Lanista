@@ -53,12 +53,8 @@ const REST: WeekPlan = WeekPlan {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GameState {
     /// The player's club's name, chosen or drawn at the start; no rival club takes it.
-    /// Empty in a save from before the club had one, until it is loaded
-    /// (`GameState::open_world`).
-    #[serde(default)]
     pub name: ClubName,
     /// The key of the culture its name is of, in `data/names.ron`.
-    #[serde(default)]
     pub culture: String,
     /// Number of the next week to play, from 1.
     pub week: u64,
@@ -96,25 +92,19 @@ pub struct GameState {
     /// The staff candidates on the market, for the club and the rival clubs alike;
     /// one hired leaves it.
     pub staff_market: Vec<Candidate>,
-    /// Its plots and their buildings; given its starting plots when the world opens,
-    /// in a save from before it had one too.
-    #[serde(default)]
+    /// Its plots and their buildings.
     pub ludus: Ludus,
     /// What happened in the world, oldest first, over the last `WorldRules::news_weeks`.
     pub news: Vec<News>,
     /// Each rival club's relation with the player's club, by its index; a club
     /// missing has a relation of 0.
     pub relations: BTreeMap<usize, Relation>,
-    /// The club's weeks, as its screen tells them again; empty in a save from before
-    /// it was kept.
-    #[serde(default)]
+    /// The club's weeks, as its screen tells them again.
     pub journal: Journal,
     /// The last `CareerFighter::id` given.
-    #[serde(default)]
     pub last_fighter_id: u64,
     /// The free agents offered as the club's first fighter, one of each class, by
     /// index (`found`); empty once one is picked, or in a game started with its own.
-    #[serde(default)]
     pub starters: Vec<usize>,
     /// The only source of chance after the start: same seed and decisions, same game.
     pub rng: ChaCha8Rng,
