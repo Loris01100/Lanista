@@ -28,6 +28,19 @@ fn duel(gap: f64) -> Arena {
 }
 
 #[test]
+fn the_arena_keeps_the_tick_of_the_last_blow_taking_hp() {
+    let mut arena = duel(0.5);
+    play(
+        &mut arena,
+        &[Action::Wait, Action::Wait],
+        TICKS_PER_DECISION,
+    );
+    assert_eq!(arena.last_blow, 0);
+    play(&mut arena, &[HIT, Action::Wait], 1);
+    assert_eq!(arena.last_blow, TICKS_PER_DECISION);
+}
+
+#[test]
 fn casts_on_a_target_in_reach() {
     let mut arena = duel(0.5);
     play(&mut arena, &[HIT, Action::Wait], 1);
@@ -1125,6 +1138,32 @@ fn a_mine_falls_at_its_target_s_feet_and_blasts_on_everyone_around_once_armed() 
     let text = crate::log::log_text(&arena);
     assert!(text.contains("fighter 0 casts Coup: a mine is laid"));
     assert!(text.contains("fighter 0's Coup blasts: fighter 2 takes 10 damage"));
+}
+
+#[test]
+fn of_two_mines_killing_each_other_s_layer_on_one_tick_only_the_first_laid_blasts() {
+    let mut fighters = vec![fighter(0, 5.0, 5.0), fighter(1, 10.0, 5.0)];
+    for f in &mut fighters {
+        f.spells[0].mine = true;
+        f.hp = 5;
+    }
+    let mut arena = Arena::new(20.0, 20.0, fighters, 0);
+    arena.mine_rules = MINES;
+    let under = |owner: u32, x| Mine {
+        position: Vec2::new(x, 5.0),
+        owner: FighterId(owner),
+        spell: 0,
+        armed_at: 0,
+        gone_at: 300,
+    };
+    arena.mines = vec![under(1, 5.0), under(0, 10.0)];
+    play(&mut arena, &[Action::Wait, Action::Wait], 1);
+    assert!(arena.is_over());
+    assert_eq!(
+        arena.fighters.iter().map(|f| f.hp).collect::<Vec<_>>(),
+        [0, 5]
+    );
+    assert_eq!(arena.mines, vec![under(0, 10.0)]);
 }
 
 #[test]

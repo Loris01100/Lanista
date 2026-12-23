@@ -982,6 +982,11 @@ options-graphics = Graphics
 options-audio = Audio
 options-language = Language
 close = Close
+bug-report = Report a bug
+bug-report-hint = Gathers the crash report, the last three autosaves and your settings in an archive to attach to the report.
+bug-report-written = Archive created: { $path }
+bug-report-issues = Report the bug on GitHub, with the archive attached
+bug-report-failed = Could not create the archive: { $error }
 
 fighter-number = fighter { $number }
 result-time-up = Time is up: nobody wins the fight.
