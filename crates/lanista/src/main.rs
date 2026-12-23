@@ -119,7 +119,7 @@ async fn main() {
     reesch::run(
         assets,
         audio,
-        |ui, _assets| {
+        |ui| {
             theme::apply(ui);
             options::apply(ui, display);
         },
