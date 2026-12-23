@@ -428,14 +428,6 @@ impl Colosseum {
         odds
     }
 
-    /// The best-ranked outsider still fighting, other than `except`.
-    #[must_use]
-    pub fn best_outsider(&self, rosters: Rosters, except: Option<Contender>) -> Option<Contender> {
-        self.active_ranking(rosters)
-            .map(|r| r.contender)
-            .find(|&c| !c.is_club() && Some(c) != except)
-    }
-
     /// Gives the Elo and the title of `from` to `to`: the same fighter, gone to another
     /// club or to the market.
     pub fn transfer(&mut self, from: Contender, to: Contender) {
@@ -708,6 +700,18 @@ mod tests {
         World { club, rivals, rome }
     }
 
+    /// The best-ranked outsider still fighting, other than `except`.
+    fn best_outsider(
+        colosseum: &Colosseum,
+        rosters: Rosters,
+        except: Option<Contender>,
+    ) -> Option<Contender> {
+        colosseum
+            .active_ranking(rosters)
+            .map(|r| r.contender)
+            .find(|&c| !c.is_club() && Some(c) != except)
+    }
+
     /// Elo won by a fighter of Elo `a` placed `place_a` in a duel against one of Elo
     /// `b` placed `place_b`; the other loses as many.
     fn duel(a: i32, b: i32, place_a: u32, place_b: u32) -> i32 {
@@ -868,7 +872,7 @@ mod tests {
             Some(best)
         );
         world.rivals[0].fighters[id.fighter].status = Status::Dead;
-        let second = world.rome.best_outsider(world.rosters(), None).unwrap();
+        let second = best_outsider(&world.rome, world.rosters(), None).unwrap();
         assert_ne!(second, best);
         assert_eq!(
             world
@@ -1004,10 +1008,10 @@ mod tests {
             free_agents: &agents,
         };
         // The best ranked outsider, the club's fighters' opponent for the title.
-        assert_eq!(world.rome.best_outsider(rosters, None), Some(agent));
+        assert_eq!(best_outsider(&world.rome, rosters, None), Some(agent));
         world.rome.champion = Some(agent);
         assert_eq!(
-            world.rome.best_outsider(rosters, Some(agent)),
+            best_outsider(&world.rome, rosters, Some(agent)),
             Some(rival(1))
         );
         world
