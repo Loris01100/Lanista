@@ -48,13 +48,10 @@ pub struct FighterWeek {
     pub new_illness: Option<Illness>,
     pub illness_healed: bool,
     /// The traits it earned.
-    #[serde(default)]
     pub new_traits: Vec<Trait>,
     /// Those it now bears a grudge against.
-    #[serde(default)]
     pub new_grudges: Vec<FighterName>,
     /// Those it bore a grudge against and beat.
-    #[serde(default)]
     pub revenges: Vec<FighterName>,
     /// A year went by: the fighter is now `age`.
     pub birthday: bool,

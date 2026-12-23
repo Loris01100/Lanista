@@ -14,9 +14,7 @@ use crate::names::FighterName;
 enum Entry<F> {
     Moved {
         class: ClassId,
-        #[serde(default)]
         name: FighterName,
-        #[serde(default)]
         culture: String,
         status: Status,
         moved_to: Contender,

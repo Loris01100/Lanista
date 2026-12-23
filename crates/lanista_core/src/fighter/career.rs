@@ -71,16 +71,13 @@ impl Record {
 pub struct CareerFighter {
     /// Its number in the world, given as it comes into it (`GameState::named`) and to
     /// no one else; 0 for a fighter out of a game.
-    #[serde(default)]
     pub id: u64,
     pub class: ClassId,
     /// Its stage name, given as it comes into the world (`GameState::named`); empty
     /// for a fighter out of a game.
-    #[serde(default)]
     pub name: FighterName,
     /// The key of its culture in `data/names.ron`, which named it: its continent is
     /// the culture's.
-    #[serde(default)]
     pub culture: String,
     /// Trained stats, before injuries, illness and morale.
     pub stats: Stats,
@@ -88,28 +85,22 @@ pub struct CareerFighter {
     pub potential: Stats,
     pub dominant_hand: Side,
     /// Strikes as well with both hands: no malus with two weapons.
-    #[serde(default)]
     pub ambidextrous: bool,
     /// Its loadout, an index of its class's `loadouts`: the last one its club chose
     /// (`WeekPlan::loadout`).
-    #[serde(default)]
     pub loadout: usize,
     /// The stat its training aims at, an index of [`Stats::to_array`], or all of them:
     /// the last one its club chose (`WeekPlan::focus`).
-    #[serde(default)]
     pub focus: Option<usize>,
     /// What its club has it do week after week (`suggested_plan`).
-    #[serde(default)]
     pub orders: Orders,
     /// Its ease with each loadout of its class, from 0 to 100 (`EaseRules`): drawn as a
     /// recruit, raised by each fight in it.
-    #[serde(default)]
     pub ease: Vec<u32>,
     /// In years.
     pub age: u32,
     pub personality: Personality,
     /// Its traits, none at first, each earned in its career for life.
-    #[serde(default)]
     pub traits: Vec<Trait>,
     /// The fighters that beat a spiteful one in a duel and it has not beaten since, by
     /// `id`, with their name to tell them.
@@ -128,7 +119,6 @@ pub struct CareerFighter {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub routine: Option<(Activity, u32)>,
     /// Its fights on a great stage (`VainRules::great_prestige`, or for a title).
-    #[serde(default)]
     pub great_stages: u32,
     pub morale: Morale,
     pub fame: Fame,
@@ -136,15 +126,12 @@ pub struct CareerFighter {
     pub injuries: Vec<Injury>,
     pub illness: Option<Illness>,
     pub status: Status,
-    #[serde(default)]
     pub record: Record,
     /// The record since the last birthday, the start of the last off-season: worth
     /// stats at the next one.
-    #[serde(default)]
     pub season_record: Record,
     /// Weeks the player's club observed it: the more, the more of its stats are seen,
     /// and the narrower (`market::stat_ranges`).
-    #[serde(default)]
     pub observed_weeks: u32,
     /// How it looks, for life.
     pub appearance: Appearance,

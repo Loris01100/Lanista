@@ -372,7 +372,6 @@ pub struct Orders {
     /// The percentage of its max HP at which it gives up, one of
     /// `PersonalityRules::surrender_orders`; None: at its own threshold
     /// ([`CareerFighter::surrender_hp`]).
-    #[serde(default)]
     pub surrender: Option<u32>,
 }
 

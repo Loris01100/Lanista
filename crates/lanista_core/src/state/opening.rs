@@ -96,7 +96,7 @@ impl GameState {
             counter_offer: None,
             staff: Staff::default(),
             staff_market: Vec::new(),
-            ludus: Ludus::default(),
+            ludus: Ludus::new(&data.ludus),
             news: Vec::new(),
             relations: BTreeMap::new(),
             journal: Journal::default(),
@@ -105,6 +105,9 @@ impl GameState {
             rng,
         };
         state.open_world(data);
+        if state.name.name.is_empty() {
+            state.name_the_club(data);
+        }
         state
     }
 
@@ -116,22 +119,8 @@ impl GameState {
     /// ranked there; then each new club gets
     /// generated fighters up to `roster.wanted`, ranked nowhere yet. Then brings the free agents up
     /// to their fewest, and the staff candidates up to `StaffMarketRules::candidates`
-    /// for each post. Last, names the fighters in activity who have none, and the
-    /// player's club if it has none (`name_the_club`), and gives a contract to the
-    /// club's fighters in activity who have none, those of an older save.
-    /// First of all, the club's ludus gets its starting plot if it has no plan of the rules' size.
+    /// for each post.
     pub fn open_world(&mut self, data: &DesignData) {
-        let plots = data.ludus.plot_count();
-        if self.ludus.owned.len() != plots {
-            self.ludus = Ludus::new(&data.ludus);
-        }
-        for rival in self
-            .rivals
-            .iter_mut()
-            .filter(|r| r.ludus.owned.len() != plots)
-        {
-            rival.ludus = Ludus::new(&data.ludus);
-        }
         let drawn = self.rivals.len();
         let count = usize::try_from(data.world.clubs.count).unwrap_or(0);
         while self.rivals.len() < count {
@@ -186,23 +175,11 @@ impl GameState {
             self.free_agents.push(agent);
         }
         staff::fill_market(&mut self.staff_market, &data.economy.staff, &mut self.rng);
-        self.name_the_nameless(data);
-        self.name_the_club(data);
-        self.place_the_unplaced(data);
-        for i in 0..self.fighters.len() {
-            let fighter = &self.fighters[i];
-            if fighter.status == Status::Active && fighter.contract.is_none() {
-                self.fighters[i].contract = Some(self.contract_for(fighter, data));
-            }
-        }
     }
 
-    /// Names the player's club if it has no name: a culture of its continent, then a
-    /// name of it that no open rival club bears.
+    /// Names the player's club: a culture of its continent, then a name of it that no
+    /// open rival club bears.
     fn name_the_club(&mut self, data: &DesignData) {
-        if !self.name.name.is_empty() {
-            return;
-        }
         let key = rivals::culture_on(&mut self.rng, Some(self.continent), data);
         let Some(culture) = key.and_then(|key| data.culture(&key)) else {
             return;
@@ -257,53 +234,5 @@ impl GameState {
         fighter.name = names::fighter_name(&mut self.rng, culture, &taken);
         fighter.culture.clone_from(&culture.key);
         fighter
-    }
-
-    /// Names the fighters in activity who have none: the club's first, and all those
-    /// of a game saved before fighters had names. The club's are of its continent, a
-    /// rival club's of its own, the free agents of any.
-    fn name_the_nameless(&mut self, data: &DesignData) {
-        let nameless = |f: &CareerFighter| {
-            f.status == Status::Active && f.moved_to.is_none() && f.name.is_empty()
-        };
-        for i in 0..self.fighters.len() {
-            if nameless(&self.fighters[i]) {
-                let fighter = self.fighters[i].clone();
-                self.fighters[i] = self.named(fighter, Some(self.continent), data);
-            }
-        }
-        for club in 0..self.rivals.len() {
-            let home = self.rivals[club].continent;
-            for i in 0..self.rivals[club].fighters.len() {
-                if nameless(&self.rivals[club].fighters[i]) {
-                    let fighter = self.rivals[club].fighters[i].clone();
-                    self.rivals[club].fighters[i] = self.named(fighter, Some(home), data);
-                }
-            }
-        }
-        for a in 0..self.free_agents.len() {
-            if nameless(&self.free_agents[a]) {
-                let fighter = self.free_agents[a].clone();
-                self.free_agents[a] = self.named(fighter, None, data);
-            }
-        }
-    }
-
-    /// Puts the fighters in activity of a game saved before they had a place where they
-    /// would have come into the world: at their club's home, a free agent on its
-    /// culture's continent.
-    fn place_the_unplaced(&mut self, data: &DesignData) {
-        let unplaced = |f: &CareerFighter| f.location.is_none() && f.moved_to.is_none();
-        for f in self.fighters.iter_mut().filter(|f| unplaced(f)) {
-            f.location = Some(self.continent);
-        }
-        for rival in &mut self.rivals {
-            for f in rival.fighters.iter_mut().filter(|f| unplaced(f)) {
-                f.location = Some(rival.continent);
-            }
-        }
-        for f in self.free_agents.iter_mut().filter(|f| unplaced(f)) {
-            f.location = data.culture(&f.culture).map(|c| c.continent);
-        }
     }
 }

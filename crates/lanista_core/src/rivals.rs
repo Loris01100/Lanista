@@ -189,9 +189,7 @@ pub struct Rival {
     pub ruined_seasons: u32,
     /// The week it closed, ruined: its fighters went to the market, it plays no more.
     pub closed: Option<u64>,
-    /// Built by its wealth's plan (`Ludus::rival_move`); empty in an older save until
-    /// `GameState::open_world` gives it its starting plot.
-    #[serde(default)]
+    /// Built by its wealth's plan (`Ludus::rival_move`).
     pub ludus: Ludus,
 }
 
