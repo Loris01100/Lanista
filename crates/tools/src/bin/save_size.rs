@@ -1,4 +1,5 @@
-//! `save_size --seed 7 --seasons 10`: plays a game of suggested decisions and, after
+//! `save_size --seed 7 --seasons 10`: plays a game of suggested decisions, the club's
+//! free places filled, and, after
 //! the first, third, 25th and every tenth season up to `--seasons`, prints the save's
 //! weight, the time to write and read it, the state's size in memory, and what weighs
 //! most in the save, with array elements put together (`rivals[].fighters[].journal`),
@@ -12,7 +13,7 @@ use std::time::Instant;
 
 use lanista_core::design_data::DesignData;
 use lanista_core::save::{from_json, to_json};
-use lanista_core::state::{Decisions, GameState, next_week};
+use lanista_core::state::{GameState, next_week};
 use serde_json::Value;
 use tools::{one_decimal, options};
 
@@ -78,7 +79,8 @@ fn main() -> ExitCode {
     let mut state = GameState::new(seed, &data);
     for season in 1..=seasons {
         for _ in 0..data.calendar.season_weeks() {
-            next_week(&mut state, &Decisions::default(), &data);
+            let decisions = state.recruiting_decisions(&data);
+            next_week(&mut state, &decisions, &data);
         }
         let shown =
             season == 1 || season == 3 || season % 10 == 0 || season == 25 || season == seasons;
