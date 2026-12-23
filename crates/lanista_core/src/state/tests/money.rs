@@ -87,18 +87,21 @@ fn a_week_the_money_cannot_pay_for_is_foreseen() {
         activity: Activity::Train,
         ..state.suggested_plan(0, &data)
     };
-    let plans = [week, week];
+    let mut decisions = Decisions {
+        plans: vec![week, week],
+        ..Decisions::default()
+    };
     let cost = i64::from(state.training_cost(&data));
     let upkeep = i64::from(data.economy.upkeep);
     let wage = i64::from(state.fighters[0].contract.unwrap().wage);
     // The first trains and is paid for, the second is left a coin short.
     state.money = cost + upkeep + wage + cost - 1;
-    assert_eq!(state.unpaid(&plans, &[], &data), [false, true]);
+    assert_eq!(state.unpaid(&decisions, &data), [false, true]);
     state.money += 1;
-    assert_eq!(state.unpaid(&plans, &[], &data), [false, false]);
+    assert_eq!(state.unpaid(&decisions, &data), [false, false]);
     // As the week does it.
     state.money = cost - 1;
-    assert_eq!(state.unpaid(&plans, &[], &data), [true, true]);
+    assert_eq!(state.unpaid(&decisions, &data), [true, true]);
     // A construction decided this week is paid before the fighters.
     let price = i64::from(data.ludus.buildings[0].price);
     state.money = price + cost + upkeep + wage + cost - 1;
@@ -106,16 +109,67 @@ fn a_week_the_money_cannot_pay_for_is_foreseen() {
         plot: usize::try_from(data.ludus.start).unwrap(),
         building: 0,
     };
-    assert_eq!(state.unpaid(&plans, &[build], &data), [false, true]);
-    assert_eq!(state.unpaid(&plans, &[], &data), [false, false]);
+    decisions.ludus = vec![build];
+    assert_eq!(state.unpaid(&decisions, &data), [false, true]);
+    decisions.ludus.clear();
+    assert_eq!(state.unpaid(&decisions, &data), [false, false]);
     state.money = cost - 1;
-    let decisions = Decisions {
-        plans: plans.to_vec(),
-        ..state.suggested_decisions(&data)
-    };
     let summary = next_week(&mut state, &decisions, &data);
     let report = summary.reports[0].as_ref().unwrap();
     assert_eq!(report.plan.activity, Activity::Rest);
+}
+
+#[test]
+fn the_forecast_is_the_week_played_with_new_staff_and_more_fighters() {
+    let data = data();
+    let mut start = game(7, &data);
+    let hires = [(Role::Trainer, 3), (Role::Doctor, 2)]
+        .map(|(role, level)| StaffMove::Hire(offered(&mut start, role, level, &data)));
+    let one = start.fighters[0].clone();
+    // One more fighter than a salary covers: each is paid twice.
+    let many = usize::try_from(data.economy.staff.fighters_per_salary).unwrap() + 1;
+    for fighters in [1, many] {
+        start.fighters = vec![one.clone(); fighters];
+        let week = WeekPlan {
+            activity: Activity::Train,
+            ..start.suggested_plan(0, &data)
+        };
+        let mut staffed = start.clone();
+        staffed.money = 10_000;
+        let hire = Decisions {
+            plans: vec![week; fighters],
+            staff: hires.to_vec(),
+            ..Decisions::default()
+        };
+        next_week(&mut staffed, &hire, &data);
+        staffed.fighters.clone_from(&start.fighters);
+        let keep = Decisions {
+            staff: vec![],
+            ..hire.clone()
+        };
+        let dismiss = Decisions {
+            staff: vec![StaffMove::Dismiss(Role::Trainer)],
+            ..hire.clone()
+        };
+        for (club, decisions) in [(&start, &hire), (&staffed, &keep), (&staffed, &dismiss)] {
+            let mut cut = Vec::new();
+            for money in (0..1_000).step_by(5) {
+                let mut state = club.clone();
+                state.money = money;
+                let foreseen = state.unpaid(decisions, &data);
+                let summary = next_week(&mut state, decisions, &data);
+                let played: Vec<bool> = summary
+                    .reports
+                    .iter()
+                    .zip(&decisions.plans)
+                    .map(|(r, plan)| r.as_ref().unwrap().plan != *plan)
+                    .collect();
+                assert_eq!(foreseen, played, "{fighters} fighters, {money} coins");
+                cut.extend(played);
+            }
+            assert!(cut.contains(&true) && cut.contains(&false));
+        }
+    }
 }
 
 #[test]
