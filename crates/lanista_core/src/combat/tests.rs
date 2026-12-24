@@ -1627,3 +1627,214 @@ fn a_fighter_at_its_threshold_gives_up_on_the_spot_or_runs_for_the_door() {
         Some(EventKind::Surrender { fighter })
     );
 }
+
+#[test]
+fn a_part_is_severed_when_the_draw_is_under_the_chance_and_no_chance_draws_nothing() {
+    let target = fighter(1, 0.0, 0.0);
+    let mut rng = ChaCha8Rng::seed_from_u64(3);
+    let roll = rng.clone().random_range(0..10_000_u32);
+    assert!(roll > 0);
+    // 10 of its 100 HP: the chance is `limb_hundredths` itself.
+    let arm = Location::Arm(Side::Left);
+    let cut = |limb_hundredths| {
+        let rules = CutRules {
+            limb_hundredths,
+            ..CUT
+        };
+        severs(&mut rng.clone(), (10, false), &target, arm, &rules)
+    };
+    assert!(!cut(roll));
+    assert!(cut(roll + 1));
+    let next = rng.clone().next_u64();
+    let hit = (10, false);
+    assert!(!severs(&mut rng, hit, &target, Location::Body, &SURE));
+    assert_eq!(rng.next_u64(), next);
+}
+
+#[test]
+fn the_distance_between_two_fighters_is_from_edge_to_edge() {
+    let from_first = |x, y| edge_distance(&fighter(0, 5.0, 5.0), &fighter(1, x, y));
+    // 3 m and 4 m aside: 5 m between the centers.
+    assert!((from_first(8.0, 9.0) - (5.0 - 2.0 * RADIUS)).abs() < 1e-9);
+    assert!(from_first(5.0, 5.5).abs() < 1e-9);
+}
+
+#[test]
+fn a_shot_grazing_a_pillar_goes_through() {
+    let pillars = [pillar(10.0, 10.0, 1.0)];
+    let shot = |y| shot_blocked(&pillars, Vec2::new(3.0, y), Vec2::new(17.0, y));
+    assert!(!shot(11.0));
+    assert!(shot(10.99));
+}
+
+#[test]
+fn the_distance_to_a_segment_without_length_is_to_its_point() {
+    let point = Vec2::new(4.0, 5.0);
+    let distance = segment_distance(Vec2::new(1.0, 1.0), point, point);
+    assert!((distance - 5.0).abs() < 1e-9, "{distance}");
+}
+
+#[test]
+fn gathering_is_of_use_on_a_floor_with_an_element_until_the_reserve_is_full() {
+    let gathers = |element, current| {
+        let mut arena = throwing_duel(element);
+        arena.fighters[0].elements.current = current;
+        of_use(&arena, &arena.fighters[0], 1, &arena.fighters[1])
+    };
+    assert!(gathers(Some(Element::Sand), 0));
+    assert!(gathers(Some(Element::Sand), 3));
+    assert!(!gathers(Some(Element::Sand), 4));
+    assert!(!gathers(None, 0));
+}
+
+#[test]
+fn a_spell_is_of_use_in_reach_with_a_clear_shot() {
+    let useful =
+        |arena: &Arena, spell| of_use(arena, &arena.fighters[0], spell, &arena.fighters[1]);
+    assert!(useful(&duel(1.0), 0));
+    assert!(!useful(&duel(1.5), 0));
+    assert!(!useful(&duel(1.0), 1));
+    let mut arena = duel(3.0);
+    let spell = &mut arena.fighters[0].spells[0];
+    (spell.range, spell.reach) = (Range::Ranged, 10.0);
+    assert!(useful(&arena, 0));
+    arena.pillars = vec![pillar(7.0, 5.0, 0.5)];
+    assert!(!useful(&arena, 0));
+}
+
+#[test]
+fn a_mine_is_of_use_with_its_target_out_of_its_blast_unless_it_is_a_trap() {
+    // `MINES` blasts 1.5 m around: up to 0.5 m between the edges.
+    let useful = |gap, mine, trap| {
+        let mut arena = duel(gap);
+        arena.mine_rules = MINES;
+        let spell = &mut arena.fighters[0].spells[0];
+        (spell.mine, spell.trap, spell.reach) = (mine, trap, 5.0);
+        of_use(&arena, &arena.fighters[0], 0, &arena.fighters[1])
+    };
+    assert!(!useful(0.25, true, None));
+    assert!(!useful(0.5, true, None));
+    assert!(useful(1.0, true, None));
+    assert!(useful(4.0, true, None));
+    assert!(useful(0.25, true, Some(HOLD)));
+    assert!(useful(0.25, false, None));
+}
+
+#[test]
+fn a_shooter_strikes_between_its_spells_only_once_the_enemy_has_closed_in() {
+    // A thrower with a weapon reaching 3 m as its auto attack, its throw reaching `reach`
+    // and ready after `cooldown` ticks, `gap` meters from an enemy threatening up to 2 m.
+    let strikes = |gap: f64, reach: f64, cooldown| {
+        let fighters = vec![test_thrower(0, 5.0, 5.0), fighter(1, 6.0 + gap, 5.0)];
+        let mut arena = Arena::new(20.0, 20.0, fighters, 0);
+        let shooter = &mut arena.fighters[0];
+        shooter.auto_attack = Some(0);
+        shooter.elements.current = 2;
+        shooter.spells[0].reach = reach.min(3.0);
+        shooter.spells[2].reach = reach;
+        shooter.cooldowns[2] = cooldown;
+        assert!((longest_reach(shooter) - reach).abs() < 1e-9);
+        can_cast_on(&arena, &arena.fighters[0], 0, &arena.fighters[1])
+    };
+    assert!(strikes(1.0, 8.0, 10));
+    assert!(strikes(2.0, 8.0, 10));
+    // Its throw is ready, or the enemy is still too far to threaten it.
+    assert!(!strikes(1.0, 8.0, 0));
+    assert!(!strikes(2.5, 8.0, 10));
+    // It does not outrange the enemy: no shooter, it waits for its throw.
+    assert!(!strikes(1.0, 2.0, 10));
+}
+
+#[test]
+fn a_caught_shooter_does_not_strike_out_of_its_weapon_s_reach() {
+    let mut arena = throwing_duel(None);
+    arena.fighters[1].position.x = 7.5;
+    let shooter = &mut arena.fighters[0];
+    shooter.auto_attack = Some(0);
+    shooter.elements.current = 2;
+    shooter.cooldowns[2] = 10;
+    // 1.5 m away, its weapon reaches 1 m.
+    assert!(!can_cast_on(
+        &arena,
+        &arena.fighters[0],
+        0,
+        &arena.fighters[1]
+    ));
+}
+
+/// The way from `from` past the edge of `around`, turned left of it (towards higher
+/// angles) or right: as far as its center, 0.1 rad past the tangent.
+fn past(around: Pillar, from: Vec2, left: bool) -> Vec2 {
+    let (x, y) = (around.x - from.x, around.y - from.y);
+    let distance = libm::hypot(x, y);
+    let turn = libm::asin((around.radius + RADIUS) / distance) + 0.1;
+    let angle = libm::atan2(y, x) + if left { turn } else { -turn };
+    Vec2::new(distance * libm::cos(angle), distance * libm::sin(angle))
+}
+
+#[track_caller]
+fn assert_way(way: Vec2, expected: Vec2) {
+    let gap = libm::hypot(way.x - expected.x, way.y - expected.y);
+    assert!(gap < 1e-6, "{way:?}, expected {expected:?}");
+}
+
+#[test]
+fn the_way_around_a_pillar_passes_its_edge_on_the_side_of_the_target() {
+    let from = Vec2::new(2.0, 3.0);
+    let around = pillar(6.0, 6.0, 1.0);
+    for (to, left) in [
+        (Vec2::new(10.0, 9.5), true),
+        (Vec2::new(10.0, 8.5), false),
+        (Vec2::new(9.5, 9.0), true),
+        (Vec2::new(10.5, 9.0), false),
+    ] {
+        assert_way(
+            path_direction(&[around], from, to),
+            past(around, from, left),
+        );
+    }
+    // The other way across: to the left of it is now towards lower y.
+    let (from, to) = (Vec2::new(10.0, 9.0), Vec2::new(2.0, 2.5));
+    assert_way(
+        path_direction(&[around], from, to),
+        past(around, from, true),
+    );
+}
+
+#[test]
+fn a_pillar_as_good_as_right_ahead_is_passed_towards_higher_y() {
+    let (from, to) = (Vec2::new(0.0, 0.0), Vec2::new(14.0, 0.0));
+    let around = pillar(7.0, 5e-10, 1.0);
+    assert_way(
+        path_direction(&[around], from, to),
+        past(around, from, true),
+    );
+}
+
+#[test]
+fn the_way_goes_around_the_nearest_pillar_first() {
+    let (from, to) = (Vec2::new(0.0, 0.0), Vec2::new(14.0, 0.0));
+    let (near, far) = (pillar(4.0, 0.5, 1.0), pillar(9.0, -0.5, 1.0));
+    for pillars in [[near, far], [far, near]] {
+        assert_way(path_direction(&pillars, from, to), past(near, from, false));
+    }
+    // As near as each other: the first of the arena's.
+    let twin = pillar(4.0, -0.5, 1.0);
+    assert_way(
+        path_direction(&[near, twin], from, to),
+        past(near, from, false),
+    );
+    assert_way(
+        path_direction(&[twin, near], from, to),
+        past(twin, from, true),
+    );
+}
+
+#[test]
+fn a_pillar_just_cleared_or_right_beside_the_fighter_is_not_in_the_way() {
+    let (from, to) = (Vec2::new(0.0, 0.0), Vec2::new(14.0, 0.0));
+    let cleared = pillar(7.0, 0.5 + RADIUS, 0.5);
+    assert_eq!(path_direction(&[cleared], from, to), to);
+    let beside = pillar(0.0, 0.9, 0.5);
+    assert_eq!(path_direction(&[beside], from, to), to);
+}
