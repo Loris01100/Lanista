@@ -3,7 +3,7 @@ use rand_chacha::rand_core::Rng;
 use super::formulas::segment_distance;
 use super::*;
 use crate::design_data::{AccuracyDrop, PoisonData};
-use crate::fighter::injury::Side;
+use crate::fighter::injury::{Side, roll_location};
 use crate::fighter::{FighterId, Gauge, Lasting, Stats, test_fighter as fighter, test_thrower};
 
 struct Fixed(Action);
@@ -1837,4 +1837,265 @@ fn a_pillar_just_cleared_or_right_beside_the_fighter_is_not_in_the_way() {
     assert_eq!(path_direction(&[cleared], from, to), to);
     let beside = pillar(0.0, 0.9, 0.5);
     assert_eq!(path_direction(&[beside], from, to), to);
+}
+
+#[test]
+fn a_lone_caster_that_cannot_miss_draws_nothing() {
+    // Fighter 1, as fast, casts nothing: no tie to settle.
+    let mut arena = duel(0.5);
+    let next = arena.rng.clone().next_u64();
+    play(&mut arena, &[HIT, Action::Wait], 1);
+    assert_eq!(arena.fighters[1].hp, 100 - HIT_DAMAGE);
+    assert_eq!(arena.rng.next_u64(), next);
+}
+
+#[test]
+fn a_strike_aimed_at_oneself_does_nothing_even_where_one_can_gather() {
+    let mut arena = throwing_duel(Some(Element::Stone));
+    play(&mut arena, &[HIT_BACK, Action::Wait], 1);
+    assert_eq!(arena.fighters[0].endurance.current, 50);
+    assert_eq!(arena.log, Vec::new());
+}
+
+#[test]
+fn mines_fall_aside_across_the_caster_s_line() {
+    let lay = |at: Vec2, blast_radius| {
+        let mut arena = mining(600);
+        (
+            arena.mine_rules.max_per_fighter,
+            arena.mine_rules.blast_radius,
+        ) = (3, blast_radius);
+        arena.fighters[0].spells[0].blows = 3;
+        arena.fighters[1].position = at;
+        arena.fighters[0].action = LAY;
+        cast_spells(&mut arena);
+        arena.mines.iter().map(|m| m.position).collect::<Vec<_>>()
+    };
+    let check = |mines: &[Vec2], expected: &[Vec2]| {
+        assert_eq!(mines.len(), expected.len());
+        for (m, e) in mines.iter().zip(expected) {
+            let gap = libm::hypot(m.x - e.x, m.y - e.y);
+            assert!(gap < 1e-9, "{mines:?}, expected {expected:?}");
+        }
+    };
+    // 3 m and 4 m aside from (5, 5): each next mine 1.8 m further along (-0.8, 0.6).
+    check(
+        &lay(Vec2::new(8.0, 9.0), 1.5),
+        &[
+            Vec2::new(8.0, 9.0),
+            Vec2::new(6.56, 10.08),
+            Vec2::new(5.12, 11.16),
+        ],
+    );
+    // On the very spot of the caster, no line: along y, 1.2 m apart.
+    check(
+        &lay(Vec2::new(5.0, 5.0), 0.9),
+        &[
+            Vec2::new(5.0, 5.0),
+            Vec2::new(5.0, 6.2),
+            Vec2::new(5.0, 7.4),
+        ],
+    );
+}
+
+/// An armed mine of `owner`'s first spell at `x`, on the line of [`mining`]'s fighters.
+fn armed(owner: u32, x: f64) -> Mine {
+    Mine {
+        position: Vec2::new(x, 5.0),
+        owner: FighterId(owner),
+        spell: 0,
+        armed_at: 0,
+        gone_at: 300,
+    }
+}
+
+#[test]
+fn a_mine_goes_off_once_a_fighter_s_edge_is_over_it() {
+    // A mine 0.5 m wide around: touched from under 1 m.
+    let goes_off = |gap: f64| {
+        let mut arena = mining(600);
+        arena.mine_rules.radius = 0.5;
+        arena.mines = vec![armed(0, 10.0 - gap)];
+        blast_mines(&mut arena);
+        arena.mines.is_empty()
+    };
+    assert!(goes_off(0.75));
+    assert!(!goes_off(1.0));
+}
+
+#[test]
+fn a_mine_without_a_layer_goes_off_harmless() {
+    let mut arena = mining(600);
+    arena.mines = vec![armed(3, 10.0)];
+    blast_mines(&mut arena);
+    assert_eq!(arena.mines, Vec::new());
+    assert!(arena.fighters.iter().all(|f| f.hp == 100));
+    assert_eq!(arena.log, Vec::new());
+}
+
+#[test]
+fn a_blast_reaches_its_radius_and_counts_for_its_layer_but_on_itself() {
+    let mut arena = mining(600);
+    arena.fighters[0].position.x = 9.0;
+    arena.fighters[2].position.x = 11.5;
+    arena.mines = vec![armed(0, 10.0)];
+    blast_mines(&mut arena);
+    let hp: Vec<u32> = arena.fighters.iter().map(|f| f.hp).collect();
+    assert_eq!(hp, [90, 90, 90]);
+    assert_eq!(arena.fighters[0].round_damage, 20);
+}
+
+#[test]
+fn only_a_cutting_mine_severs() {
+    let severed = |kind| {
+        let mut arena = mining(600);
+        arena.fighters[0].spells[0].damage_kind = kind;
+        (arena.cut, arena.hits) = (SURE, Some(landing(0, 0, 1, 0)));
+        arena.mines = vec![armed(0, 10.0)];
+        blast_mines(&mut arena);
+        assert_eq!(arena.fighters[1].hp, 90);
+        arena.fighters[1].severed.is_some()
+    };
+    assert!(severed(DamageKind::Cutting));
+    assert!(!severed(DamageKind::Blunt));
+}
+
+#[test]
+fn a_trap_counts_for_its_layer_and_holds_only_who_still_fights() {
+    // The trap at `x` goes off on a fighter 1 with `hp` left.
+    let snap = |x, hp, ticks| {
+        let mut arena = trapping();
+        arena.fighters[0].spells[0].trap = Some(TrapData { ticks, ..HOLD });
+        arena.fighters[1].hp = hp;
+        arena.mines = vec![armed(0, x)];
+        blast_mines(&mut arena);
+        assert_eq!(arena.mines, Vec::new());
+        arena
+    };
+    let arena = snap(10.0, 100, 45);
+    assert_eq!(arena.fighters[0].round_damage, 10);
+    assert!(arena.fighters[1].trapped().is_some());
+    // Caught in its own.
+    let arena = snap(5.0, 100, 45);
+    assert_eq!(arena.fighters[0].hp, 90);
+    assert_eq!(arena.fighters[0].round_damage, 0);
+    // Killed by its bite, or a trap that does not hold.
+    let arena = snap(10.0, 10, 45);
+    assert!(!arena.fighters[1].is_alive());
+    assert_eq!(arena.fighters[1].effects, Vec::new());
+    let arena = snap(10.0, 100, 0);
+    assert_eq!(arena.fighters[1].hp, 90);
+    assert_eq!(arena.fighters[1].effects, Vec::new());
+}
+
+#[test]
+fn a_spell_without_an_area_hits_its_target_alone() {
+    let fighters = vec![
+        fighter(0, 5.0, 5.0),
+        fighter(1, 6.5, 5.0),
+        fighter(2, 6.5, 5.0),
+    ];
+    let mut arena = Arena::new(20.0, 20.0, fighters, 0);
+    arena.fighters[0].action = HIT;
+    cast_spells(&mut arena);
+    let hp: Vec<u32> = arena.fighters.iter().map(|f| f.hp).collect();
+    assert_eq!(hp, [100, 100 - HIT_DAMAGE, 100]);
+}
+
+#[test]
+fn a_spell_strikes_all_its_blows_while_its_target_still_fights() {
+    let blows = |hp| {
+        let mut arena = duel(0.5);
+        arena.fighters[0].spells[0].blows = 3;
+        arena.fighters[1].hp = hp;
+        play(&mut arena, &[HIT, Action::Wait], 1);
+        let cast = |e: &&Event| matches!(e.kind, EventKind::Cast { .. });
+        let struck = arena.log.iter().filter(cast).count();
+        (struck, arena.fighters[1].hp)
+    };
+    assert_eq!(blows(100), (3, 100 - 3 * HIT_DAMAGE));
+    assert_eq!(blows(2 * HIT_DAMAGE), (2, 0));
+}
+
+#[test]
+fn a_miss_lands_nowhere() {
+    let mut arena = duel(0.5);
+    arena.fighters[0].spells[0].accuracy_percent = 0;
+    arena.hits = Some(landing(0, 1, 0, 0));
+    play(&mut arena, &[HIT, Action::Wait], 1);
+    assert_eq!(arena.log.len(), 1);
+    assert!(matches!(
+        arena.log[0].kind,
+        EventKind::Cast {
+            missed: true,
+            part: None,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn a_part_bleeds_when_the_draw_is_under_its_chance_drawn_only_above_zero() {
+    let mut rng = bleeding_duel().rng;
+    roll_location(&mut rng, &landing(0, 1, 0, 0));
+    let landed = rng.clone();
+    let roll = rng.random_range(0..100_u32);
+    assert!(roll > 0);
+    let hit = |bleed_percent| {
+        let mut arena = bleeding_duel();
+        arena.fighters[0].spells[0].bleed_percent = bleed_percent;
+        play(&mut arena, &[HIT, Action::Wait], 1);
+        arena
+    };
+    let bleeds = |percent| hit(percent).fighters[1].bleeds(Location::Body);
+    assert!(!bleeds(roll));
+    assert!(bleeds(roll + 1));
+    assert_eq!(hit(0).rng.next_u64(), landed.clone().next_u64());
+}
+
+#[test]
+fn an_effect_without_strength_or_time_leaves_nothing() {
+    let drop = |percent, ticks| Some(AccuracyDrop { percent, ticks });
+    let poison = |hp_percent_per_second, seconds| {
+        Some(PoisonData {
+            hp_percent_per_second,
+            seconds,
+        })
+    };
+    let hold = |ticks| Some(TrapData { ticks, ..HOLD });
+    let left = |accuracy_drop, poison, hold| {
+        let mut arena = duel(0.5);
+        let spell = &mut arena.fighters[0].spells[0];
+        (spell.accuracy_drop, spell.poison, spell.hold) = (accuracy_drop, poison, hold);
+        arena.fighters[0].action = HIT;
+        cast_spells(&mut arena);
+        assert_eq!(arena.fighters[1].hp, 100 - HIT_DAMAGE);
+        arena.fighters[1].effects.len()
+    };
+    assert_eq!(left(drop(20, 60), poison(1, 2), hold(45)), 3);
+    assert_eq!(left(drop(0, 60), poison(0, 2), hold(0)), 0);
+    assert_eq!(left(drop(20, 0), poison(1, 0), None), 0);
+}
+
+#[test]
+fn a_new_poison_takes_the_place_of_the_old_one_alone() {
+    let mut arena = duel(0.5);
+    let spell = &mut arena.fighters[0].spells[0];
+    spell.poison = Some(PoisonData {
+        seconds: 10,
+        ..POISON
+    });
+    spell.accuracy_drop = Some(AccuracyDrop {
+        percent: 20,
+        ticks: 600,
+    });
+    play(&mut arena, &[HIT, Action::Wait], 31);
+    let count = |poisoned| {
+        let effects = &arena.fighters[1].effects;
+        effects
+            .iter()
+            .filter(|l| matches!(l.effect, Effect::Poisoned { .. }) == poisoned)
+            .count()
+    };
+    assert_eq!((count(true), count(false)), (1, 2));
 }
