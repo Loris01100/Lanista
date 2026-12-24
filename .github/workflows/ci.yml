@@ -124,8 +124,10 @@ jobs:
   # Mutation testing of the lines a pull request changes in lanista_core: each change is
   # made wrong in turn, and a mutant the tests still pass is a warning in the job's summary.
   # A warning only for now: not required by the rulesets, and missed mutants fail nothing.
+  # Not on the release pull request (into main): its diff gathers hundreds of mutants, hours
+  # of work, on lines each feature's pull request into develop has already been through.
   mutants:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.base_ref != 'main'
     runs-on: ubuntu-latest
     continue-on-error: true
     timeout-minutes: 60
