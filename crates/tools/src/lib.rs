@@ -1,9 +1,11 @@
 //! Shared by the command-line tools: argument parsing, number formatting, the
-//! calibration of the statistical model and its comparison with real duels. The duel
-//! setup itself lives in `lanista_core::duel`, shared with the game.
+//! calibration of the statistical model and its comparison with real duels, the measure
+//! of the learned AI against the utility AI. The duel setup itself lives in
+//! `lanista_core::duel`, shared with the game.
 
 pub mod calibration;
 pub mod comparison;
+pub mod learned;
 
 /// Value of the `--name value` option among `args` (program name excluded), or `default`.
 ///

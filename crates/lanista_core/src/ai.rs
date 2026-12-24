@@ -1,6 +1,7 @@
 use crate::combat::{
-    AccuracyRules, Arena, Mine, RADIUS, Range, Vec2, can_cast_on, edge_distance, of_use,
-    path_direction, shot_blocked, spell_damage, spell_hit_percent,
+    AccuracyRules, Arena, Mine, Pillar, RADIUS, Range, THREAT_MARGIN, Vec2, can_cast_on,
+    edge_distance, longest_reach, of_use, path_direction, shot_blocked, spell_damage,
+    spell_hit_percent,
 };
 use crate::design_data::SpellData;
 use crate::fighter::form::Form;
@@ -33,10 +34,12 @@ const MOVE_SCORE: f64 = 1.0;
 /// Retreat score of a fighter with fear 1 at 0 HP; casts score the share of the
 /// target's HP they take, so 1 is a killing blow.
 const RETREAT_WEIGHT: f64 = 2.0;
+/// Ticks without a blow taking HP (`Arena::last_blow`) after which the crowd's patience
+/// runs out: fear no longer makes anyone back away, so that two fearful fighters of the
+/// same reach, each keeping out of the other's, do not wait out the time limit.
+pub const STANDOFF_TICKS: u32 = 150;
 /// Below this retreat score a fighter still closes in and fights normally.
 const RETREAT_MIN: f64 = 0.1;
-/// An enemy threatens a fighter within its longest reach plus this margin, in meters.
-const THREAT_MARGIN: f64 = 1.0;
 /// Score of stepping in on an enemy in reach while no spell is ready, at boldness 100.
 const PRESS_SCORE: f64 = 0.05;
 /// Closer than this, in meters, there is nothing left to press.
@@ -44,6 +47,9 @@ const PRESS_MIN_DISTANCE: f64 = 0.1;
 /// Score of a shooter stepping back from an enemy it outranges while no spell is ready:
 /// above a showman's wait would be a choice, any positive value works otherwise.
 const KITE_SCORE: f64 = 0.05;
+/// Score of a shooter stepping aside from the pillar that blocks a shot in reach while
+/// no spell is ready: any positive value works.
+const CLEAR_SHOT_SCORE: f64 = 0.05;
 /// Ticks a showman at ego 100 waits for its strongest spell instead of a weaker hit.
 const SHOW_WAIT_TICKS: f64 = 60.0;
 /// Share of the strongest spell's value a showman gives to waiting for it.
@@ -102,7 +108,10 @@ pub fn fear(condition: &Condition) -> f64 {
 /// threatening enemy while it has room to get out of its reach (`can_back_off`), and
 /// otherwise fights as if unafraid.
 /// A pillar between the two makes ranged spells useless: the fighter walks around it,
-/// as it closes in around any pillar or mine in its way (`Arena::obstacles`). A mine
+/// as it closes in around any pillar or mine in its way (`Arena::obstacles`); in reach
+/// of such a shot, with no spell ready, it steps aside to clear it
+/// (`clear_shot_direction`). After `STANDOFF_TICKS` without a blow, fear no longer
+/// makes it back away. A mine
 /// not yet armed whose blast would reach it scores stepping away (`escape_mine`); a mine
 /// spell is not cast on a target within its own blast. In a melee, a fighter the next check
 /// would put out (`in_danger`), or in the final (`in_final`), neither backs away nor
@@ -132,18 +141,24 @@ pub fn score_actions(arena: &Arena, me: FighterId) -> Vec<(Action, f64)> {
         scored.push((Action::Cast { spell, target: on }, value));
     }
     let can_cast = scored.len() > 1;
+    // A shot in reach that a pillar stops: stepping aside clears the line.
+    let shot_hidden = blocked
+        && me
+            .spells
+            .iter()
+            .any(|s| !usable(s) && !s.mine && distance <= s.reach);
     let endangered = in_danger(arena, me) || in_final(arena);
     if !endangered {
         scored[0].1 = show_wait_value(me, target, distance, &arena.accuracy);
     }
 
-    let retreat = if endangered {
+    let standoff = arena.tick.saturating_sub(arena.last_blow) >= STANDOFF_TICKS;
+    let retreat = if endangered || standoff {
         0.0
     } else {
         fear(&me.condition) * (1.0 - share(me.hp, me.stats.hp)) * RETREAT_WEIGHT
     };
     let toward = path_direction(&arena.obstacles(me.id), me.position, target.position);
-    let longest_reach = |f: &Fighter| f.spells.iter().map(|s| s.reach).fold(0.0, f64::max);
     let usable_reach = me
         .spells
         .iter()
@@ -169,6 +184,9 @@ pub fn score_actions(arena: &Arena, me: FighterId) -> Vec<(Action, f64)> {
         scored.push((Action::Move(direction), KITE_SCORE));
     } else if distance > usable_reach {
         scored.push((Action::Move(toward), MOVE_SCORE));
+    } else if !can_cast && shot_hidden {
+        let aside = clear_shot_direction(arena, me, target).unwrap_or(toward);
+        scored.push((Action::Move(aside), CLEAR_SHOT_SCORE));
     } else if !can_cast && distance > PRESS_MIN_DISTANCE {
         let press = if endangered {
             1.0
@@ -319,6 +337,32 @@ const KITE_TURNS: [(f64, f64); 7] = [
 ];
 /// Room, in meters, a shooter wants ahead to back away that way.
 const KITE_ROOM: f64 = 2.0;
+
+/// Which way a shooter steps to clear its shot at `target` of the nearest pillar across
+/// it: square to the line between them, on the side away from the pillar's center (the
+/// other side without `KITE_ROOM` before a wall), so it keeps its distance instead of
+/// walking into the target's reach; none without a pillar across or room on either side.
+fn clear_shot_direction(arena: &Arena, me: &Fighter, target: &Fighter) -> Option<Vec2> {
+    let (from, to) = (me.position, target.position);
+    let pillar = arena
+        .pillars
+        .iter()
+        .filter(|p| shot_blocked(std::slice::from_ref(p), from, to))
+        .min_by(|a, b| {
+            let gap = |p: &&Pillar| Vec2::new(p.x - from.x, p.y - from.y).length();
+            gap(a).total_cmp(&gap(b))
+        })?;
+    let square = Vec2::new(from.y - to.y, to.x - from.x);
+    let side = (pillar.x - from.x) * square.x + (pillar.y - from.y) * square.y;
+    let away = if side > 0.0 {
+        Vec2::new(-square.x, -square.y)
+    } else {
+        square
+    };
+    [away, Vec2::new(-away.x, -away.y)]
+        .into_iter()
+        .find(|&direction| room(arena, me, direction) >= KITE_ROOM)
+}
 
 /// Which way a shooter backs away from its target, `away` from it: the first of
 /// `KITE_TURNS` with `KITE_ROOM` ahead before a wall, so that it slides along the walls
@@ -648,6 +692,45 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_caught_shooter_strikes_with_its_weapon_between_its_spells() {
+        let data = shipped_classes();
+        let fighter = |class: u32, x: f64, id: u32| {
+            let data = &data.classes[usize::try_from(class).unwrap()];
+            Fighter::new(
+                FighterId(id),
+                ClassId(class),
+                data,
+                STATS,
+                Vec2::new(x, 10.0),
+            )
+        };
+        // A hunter with a gladiator, 1 m of reach, at its side.
+        let fighters = vec![fighter(2, 5.0, 0), fighter(0, 6.5, 1)];
+        let mut arena = Arena::new(20.0, 20.0, fighters, 0);
+        let me = &mut arena.fighters[0];
+        let auto = me.auto_attack.unwrap();
+        me.cooldowns[..auto].fill(10);
+        assert!((0..auto).all(|s| me.can_afford(s)));
+        let strike = Action::Cast {
+            spell: auto,
+            target: FighterId(1),
+        };
+        // Every spell cooling down: it shoots with its bow rather than wait.
+        assert_eq!(UtilityAi.decide(&arena, FighterId(0)), strike);
+        // Out of the gladiator's threat (its reach plus THREAT_MARGIN), it keeps away.
+        arena.fighters[1].position = Vec2::new(9.0, 10.0);
+        assert!(matches!(
+            UtilityAi.decide(&arena, FighterId(0)),
+            Action::Move(_)
+        ));
+        // Against an enemy of the same reach, nobody is caught: it waits, as before.
+        let fighters = vec![fighter(2, 5.0, 0), fighter(2, 6.5, 1)];
+        let mut arena = Arena::new(20.0, 20.0, fighters, 0);
+        arena.fighters[0].cooldowns[..auto].fill(10);
+        assert_eq!(UtilityAi.decide(&arena, FighterId(0)), Action::Wait);
+    }
+
     /// Fighter 0 at (`x`, 5) with `hp` left, against fighter 1 touching it on its right.
     fn face_to_face(x: f64, hp: u32, condition: Condition) -> Arena {
         let mut me = test_fighter(0, x, 5.0);
@@ -746,6 +829,147 @@ mod tests {
             UtilityAi.decide(&arena, FighterId(0)),
             Action::Move(_)
         ));
+    }
+
+    #[test]
+    fn a_fearful_fighter_stops_backing_away_once_no_blow_has_landed_for_a_while() {
+        let mut arena = face_to_face(5.0, 30, fearful());
+        arena.tick = STANDOFF_TICKS;
+        assert_eq!(UtilityAi.decide(&arena, FighterId(0)), hit());
+        arena.last_blow = 1;
+        assert_eq!(
+            UtilityAi.decide(&arena, FighterId(0)),
+            Action::Move(Vec2::new(-1.5, 0.0))
+        );
+    }
+
+    #[test]
+    fn a_shooter_steps_aside_from_the_pillar_hiding_its_target() {
+        // A straight shot and one over pillars, cooling down, reaching as far as the
+        // target's: it neither kites nor walks into the target's reach.
+        let shooter = |id, x| {
+            let mut f = test_fighter(id, x, 10.0);
+            (f.spells[0].range, f.spells[0].reach) = (Range::Ranged, 8.0);
+            let mut over = f.spells[0].clone();
+            over.over_obstacles = true;
+            f.spells.push(over);
+            f.cooldowns = vec![0, 30];
+            f
+        };
+        let fighters = vec![shooter(0, 5.0), shooter(1, 12.0)];
+        let mut arena = Arena::new(20.0, 20.0, fighters, 0);
+        assert_eq!(UtilityAi.decide(&arena, FighterId(0)), hit());
+        arena.pillars = vec![Pillar {
+            x: 8.5,
+            y: 10.2,
+            radius: 1.0,
+        }];
+        assert_eq!(
+            UtilityAi.decide(&arena, FighterId(0)),
+            Action::Move(Vec2::new(0.0, -7.0))
+        );
+        // Against the wall on that side, the other way.
+        for f in &mut arena.fighters {
+            f.position.y = 1.5;
+        }
+        arena.pillars[0].y = 1.7;
+        assert_eq!(
+            UtilityAi.decide(&arena, FighterId(0)),
+            Action::Move(Vec2::new(0.0, 7.0))
+        );
+    }
+
+    /// Where a shooter at `from` goes with `pillars` between it and its target at `to`, its
+    /// straight shot ready and one over pillars cooling down.
+    fn step_aside(from: Vec2, to: Vec2, pillars: &[(f64, f64)]) -> Action {
+        let shooter = |id, at: Vec2| {
+            let mut f = test_fighter(id, at.x, at.y);
+            (f.spells[0].range, f.spells[0].reach) = (Range::Ranged, 8.0);
+            let mut over = f.spells[0].clone();
+            over.over_obstacles = true;
+            f.spells.push(over);
+            f.cooldowns = vec![0, 30];
+            f
+        };
+        let mut arena = Arena::new(20.0, 20.0, vec![shooter(0, from), shooter(1, to)], 0);
+        arena.pillars = pillars
+            .iter()
+            .map(|&(x, y)| Pillar { x, y, radius: 1.0 })
+            .collect();
+        UtilityAi.decide(&arena, FighterId(0))
+    }
+
+    #[test]
+    fn a_shooter_steps_to_the_side_the_pillar_covers_least_whatever_the_line_of_fire() {
+        // Straight down the arena, the pillar a little to the right, then to the left.
+        let (from, to) = (Vec2::new(10.0, 15.0), Vec2::new(10.0, 8.0));
+        let left = Action::Move(Vec2::new(-7.0, 0.0));
+        let right = Action::Move(Vec2::new(7.0, 0.0));
+        assert_eq!(step_aside(from, to, &[(10.2, 11.5)]), left);
+        assert_eq!(step_aside(from, to, &[(9.8, 11.5)]), right);
+        // Slantwise, the pillar above the line, then below it.
+        let (from, to) = (Vec2::new(5.0, 5.0), Vec2::new(11.0, 8.0));
+        let below = Action::Move(Vec2::new(3.0, -6.0));
+        let above = Action::Move(Vec2::new(-3.0, 6.0));
+        assert_eq!(step_aside(from, to, &[(8.0, 6.7)]), below);
+        assert_eq!(step_aside(from, to, &[(8.0, 6.3)]), above);
+        // Right on the line, both sides are as good: always the same one.
+        let (from, to) = (Vec2::new(5.0, 10.0), Vec2::new(12.0, 10.0));
+        let up = Action::Move(Vec2::new(0.0, 7.0));
+        assert_eq!(step_aside(from, to, &[(8.5, 10.0)]), up);
+        // Along the left wall, no room on that side: the other one.
+        let (from, to) = (Vec2::new(1.5, 15.0), Vec2::new(1.5, 8.0));
+        assert_eq!(step_aside(from, to, &[(1.7, 11.5)]), right);
+    }
+
+    #[test]
+    fn a_shooter_steps_aside_from_the_nearest_of_two_pillars() {
+        // The far pillar alone would send it to the other side.
+        let (from, to) = (Vec2::new(15.0, 10.0), Vec2::new(8.0, 10.0));
+        let (near, far) = ((13.0, 10.2), (10.0, 9.8));
+        let down = Action::Move(Vec2::new(0.0, -7.0));
+        let up = Action::Move(Vec2::new(0.0, 7.0));
+        assert_eq!(step_aside(from, to, &[far]), up);
+        assert_eq!(step_aside(from, to, &[far, near]), down);
+        let (from, to) = (Vec2::new(10.0, 15.0), Vec2::new(10.0, 8.0));
+        let (near, far) = ((10.2, 13.0), (9.8, 10.0));
+        let left = Action::Move(Vec2::new(-7.0, 0.0));
+        let right = Action::Move(Vec2::new(7.0, 0.0));
+        assert_eq!(step_aside(from, to, &[far]), right);
+        assert_eq!(step_aside(from, to, &[far, near]), left);
+    }
+
+    #[test]
+    fn a_fighter_steps_aside_only_for_a_shot_in_reach_that_a_pillar_stops() {
+        // A long melee blow cooling down on both sides: the pillar hides nothing from it.
+        let fighter = |id, x| {
+            let mut f = test_fighter(id, x, 10.0);
+            f.spells[0].reach = 8.0;
+            f.cooldowns[0] = 30;
+            f
+        };
+        let mut arena = Arena::new(20.0, 20.0, vec![fighter(0, 5.0), fighter(1, 12.0)], 0);
+        arena.pillars = vec![Pillar {
+            x: 8.5,
+            y: 10.2,
+            radius: 1.0,
+        }];
+        assert_eq!(UtilityAi.decide(&arena, FighterId(0)), Action::Wait);
+        // Nor from a shot too short to reach the target, or a mine.
+        let me = &mut arena.fighters[0];
+        let mut shot = me.spells[0].clone();
+        (shot.range, shot.reach) = (Range::Ranged, 3.0);
+        me.spells.push(shot);
+        me.cooldowns.push(30);
+        assert_eq!(UtilityAi.decide(&arena, FighterId(0)), Action::Wait);
+        let shot = &mut arena.fighters[0].spells[1];
+        (shot.reach, shot.mine) = (8.0, true);
+        assert_eq!(UtilityAi.decide(&arena, FighterId(0)), Action::Wait);
+        arena.fighters[0].spells[1].mine = false;
+        assert_eq!(
+            UtilityAi.decide(&arena, FighterId(0)),
+            Action::Move(Vec2::new(0.0, -7.0))
+        );
     }
 
     #[test]
@@ -852,6 +1076,291 @@ mod tests {
         // Too long to wait for: the showman hits now.
         arena.fighters[0].cooldowns[2] = 100;
         assert_eq!(UtilityAi.decide(&arena, FighterId(0)), cast(1));
+    }
+
+    /// The move fighter 0 considers, if any, with its score.
+    fn considered_move(arena: &Arena) -> Option<(Vec2, f64)> {
+        score_actions(arena, FighterId(0))
+            .into_iter()
+            .find_map(|(action, score)| match action {
+                Action::Move(direction) => Some((direction, score)),
+                _ => None,
+            })
+    }
+
+    /// The score fighter 0 gives to `action`.
+    fn score_of(arena: &Arena, action: Action) -> f64 {
+        let scored = score_actions(arena, FighterId(0));
+        scored.iter().find(|(a, _)| *a == action).unwrap().1
+    }
+
+    fn assert_close(value: f64, expected: f64) {
+        assert!((value - expected).abs() < 1e-9, "{value}, not {expected}");
+    }
+
+    fn bold() -> Condition {
+        Condition {
+            personality: Personality {
+                boldness: TraitValue::new(100),
+                ..Personality::neutral()
+            },
+            ..Condition::default()
+        }
+    }
+
+    #[test]
+    fn retreat_scores_fear_times_the_hp_lost() {
+        let arena = face_to_face(5.0, 30, fearful());
+        // Fear 0.75, 70 % of its HP lost.
+        let (_, score) = considered_move(&arena).unwrap();
+        assert_close(score, 0.75 * 0.7 * RETREAT_WEIGHT);
+    }
+
+    #[test]
+    fn a_retreat_needs_room_to_leave_the_threat_only() {
+        // 1.5 m from an enemy threatening up to 2 m, 1 m before the wall: enough.
+        let mut arena = face_to_face(RADIUS + 1.0, 30, fearful());
+        arena.fighters[1].position.x = RADIUS + 3.5;
+        let (direction, _) = considered_move(&arena).unwrap();
+        assert_eq!(direction, Vec2::new(-2.5, 0.0));
+    }
+
+    #[test]
+    fn a_retreat_is_considered_only_above_its_least_score() {
+        use crate::fighter::illness::Illness;
+
+        let ill = Condition {
+            illness: Some(Illness {
+                level: IllnessLevel::Mild,
+                weeks_left: 1,
+            }),
+            ..Condition::default()
+        };
+        // Fear 0.1: half its HP lost scores just `RETREAT_MIN`.
+        let arena = face_to_face(5.0, 50, ill.clone());
+        assert_eq!(considered_move(&arena), None);
+        let arena = face_to_face(5.0, 49, ill);
+        assert!(considered_move(&arena).is_some());
+    }
+
+    #[test]
+    fn nobody_backs_away_in_the_final() {
+        use crate::melee::EliminationRules;
+
+        let arena = face_to_face(5.0, 30, fearful()).with_elimination(EliminationRules {
+            every_ticks: 100,
+            out: vec![1],
+            final_fighters: 2,
+        });
+        assert!(!in_danger(&arena, &arena.fighters[0]));
+        assert_eq!(UtilityAi.decide(&arena, FighterId(0)), hit());
+    }
+
+    #[test]
+    fn a_shooter_backs_away_only_with_no_spell_ready_and_a_longer_reach_than_the_threat() {
+        let mut arena = face_to_face(10.0, 100, Condition::default());
+        arena.fighters[0].spells[0].reach = 8.0;
+        assert_eq!(considered_move(&arena), None);
+        arena.fighters[0].cooldowns[0] = 10;
+        assert!(considered_move(&arena).is_some());
+        // The enemy threatens as far as it reaches.
+        arena.fighters[0].spells[0].reach = 1.0 + THREAT_MARGIN;
+        assert_eq!(considered_move(&arena), None);
+    }
+
+    #[test]
+    fn closes_in_only_from_beyond_its_reach() {
+        let mut arena = face_to_face(5.0, 100, Condition::default());
+        arena.fighters[0].cooldowns[0] = 10;
+        // 1 m between them, its very reach.
+        arena.fighters[1].position.x = 7.0;
+        assert_eq!(considered_move(&arena), None);
+        arena.fighters[1].position.x = 7.1;
+        assert!(considered_move(&arena).is_some());
+    }
+
+    #[test]
+    fn a_fighter_presses_by_its_boldness_while_no_spell_is_ready_and_there_is_room() {
+        // A spell ready: it has better to do.
+        let mut arena = face_to_face(5.0, 100, bold());
+        assert_eq!(considered_move(&arena), None);
+        arena.fighters[0].cooldowns[0] = 10;
+        let (_, score) = considered_move(&arena).unwrap();
+        assert_close(score, PRESS_SCORE);
+        // Already touching: nothing left to press.
+        arena.fighters[1].position.x = 6.0;
+        assert_eq!(considered_move(&arena), None);
+        // Neither bold nor timid: it does not press.
+        let mut arena = face_to_face(5.0, 100, Condition::default());
+        arena.fighters[0].cooldowns[0] = 10;
+        assert_eq!(considered_move(&arena), None);
+    }
+
+    /// Fighter 0 at (5, 5), a neutral one 0.5 m from the enemy on its right, and a mine
+    /// of `owner` at `mine`, armed at tick 30: a trap if `trap`.
+    fn beside_a_mine(owner: u32, mine: Vec2, trap: bool) -> Arena {
+        use crate::combat::MineRules;
+        use crate::design_data::TrapData;
+
+        let mut arena = face_to_face(5.0, 100, Condition::default());
+        arena.mine_rules = MineRules {
+            arm_ticks: 30,
+            life_ticks: 900,
+            radius: 0.3,
+            blast_radius: 1.5,
+            max_per_fighter: 3,
+        };
+        let layer = &mut arena.fighters[usize::try_from(owner).unwrap()];
+        layer.spells[0].trap = trap.then_some(TrapData {
+            ticks: 90,
+            damage_percent: 50,
+        });
+        arena.mines.push(Mine {
+            position: mine,
+            owner: FighterId(owner),
+            spell: 0,
+            armed_at: 30,
+            gone_at: 900,
+        });
+        arena
+    }
+
+    #[test]
+    fn steps_away_from_a_mine_in_its_blast_until_it_is_armed() {
+        let mut arena = beside_a_mine(1, Vec2::new(5.0, 4.0), false);
+        // Away from the mine, not from the enemy.
+        let away = Some(Vec2::new(0.0, 1.0));
+        let direction = |arena: &Arena| considered_move(arena).map(|(d, _)| d);
+        assert_eq!(direction(&arena), away);
+        arena.tick = 29;
+        assert_eq!(direction(&arena), away);
+        // Armed: too late to step away.
+        arena.tick = 30;
+        assert_eq!(direction(&arena), None);
+        // Out of its blast.
+        let arena = beside_a_mine(1, Vec2::new(5.0, 3.0), false);
+        assert_eq!(direction(&arena), None);
+    }
+
+    #[test]
+    fn steps_away_from_its_own_trap_within_its_bite_but_sees_no_other() {
+        // It bites within 0.3 m of a fighter's edge: 0.8 m from its center.
+        let near = Vec2::new(5.0, 4.5);
+        let (direction, _) = considered_move(&beside_a_mine(0, near, true)).unwrap();
+        assert_eq!(direction, Vec2::new(0.0, 0.5));
+        let arena = beside_a_mine(0, Vec2::new(5.0, 4.0), true);
+        assert_eq!(considered_move(&arena), None);
+        let arena = beside_a_mine(1, near, true);
+        assert_eq!(considered_move(&arena), None);
+    }
+
+    #[test]
+    fn a_cast_scores_the_hp_share_of_all_its_blows_times_the_chance_to_hit() {
+        let mut arena = face_to_face(5.0, 100, Condition::default()).with_accuracy(AccuracyRules {
+            even_percent: 50,
+            min_percent: 0,
+            max_percent: 100,
+        });
+        arena.fighters[0].spells[0].blows = 3;
+        // Three blows of 10 out of 100 HP, one chance in two.
+        assert_close(score_of(&arena, hit()), 0.15);
+    }
+
+    #[test]
+    fn gathering_scores_the_best_spell_that_costs_elements() {
+        use crate::combat::{ArenaLayout, Element};
+        use crate::fighter::test_thrower;
+
+        let floor = ArenaLayout {
+            width: 20.0,
+            height: 20.0,
+            speed_percent: 100,
+            pillars: Vec::new(),
+            door: Vec2::new(10.0, 0.0),
+        };
+        let mut me = test_thrower(0, 5.0, 5.0);
+        // A far stronger strike, out of reach, which gathering does not pay for.
+        me.spells[0].power = 1000;
+        let fighters = vec![me, test_fighter(1, 10.0, 5.0)];
+        let arena = Arena::new(20.0, 20.0, fighters, 0).with_layout(&floor, Element::Stone);
+        let gather = Action::Cast {
+            spell: 1,
+            target: FighterId(0),
+        };
+        // The throw of stone takes 20 of 100 HP.
+        assert_close(score_of(&arena, gather), 0.2 * GATHER_VALUE);
+    }
+
+    #[test]
+    fn a_showman_waits_only_as_long_as_its_ego_for_a_share_of_the_spell() {
+        let showman = Condition {
+            personality: Personality {
+                ego: TraitValue::new(75),
+                ..Personality::neutral()
+            },
+            ..Condition::default()
+        };
+        let mut arena = face_to_face(5.0, 100, showman);
+        // Half the ego there can be above neutral: half of `SHOW_WAIT_TICKS`.
+        for (cooldown, value) in [(0, 0.0), (1, 0.09), (30, 0.09), (31, 0.0)] {
+            arena.fighters[0].cooldowns[0] = cooldown;
+            assert_close(score_of(&arena, Action::Wait), value);
+        }
+    }
+
+    #[test]
+    fn room_is_measured_along_the_direction_to_the_first_wall() {
+        let arena = |x, y| Arena::new(20.0, 20.0, vec![test_fighter(0, x, y)], 0);
+        let room = |x, y, direction| {
+            let arena = arena(x, y);
+            room(&arena, &arena.fighters[0], direction)
+        };
+        // 1 m before the right wall then the left one, walked at 3 for 4 sideways.
+        assert_close(room(18.5, 5.0, Vec2::new(3.0, 4.0)), 1.0 / 0.6);
+        assert_close(room(1.5, 15.0, Vec2::new(-3.0, -4.0)), 1.0 / 0.6);
+        assert_close(room(5.0, 5.0, Vec2::new(0.0, 0.0)), 0.0);
+    }
+
+    #[test]
+    fn a_shooter_backs_away_at_the_smallest_turn_with_room() {
+        // Fighter 0, `right` and `up` meters before the corner's walls.
+        let kite = |right: f64, up: f64, away| {
+            let me = test_fighter(0, 20.0 - RADIUS - right, 20.0 - RADIUS - up);
+            let arena = Arena::new(20.0, 20.0, vec![me], 0);
+            kite_direction(&arena, &arena.fighters[0], away)
+        };
+        let cos_30 = KITE_TURNS[1].0;
+        // Towards the right wall, the upper one closing the turns that way: 30, 60 then
+        // 90 degrees down as the wall gets closer.
+        let right = Vec2::new(1.0, 0.0);
+        assert_eq!(kite(5.0, 0.9, right), Some(right));
+        assert_eq!(kite(1.8, 0.9, right), Some(Vec2::new(cos_30, -0.5)));
+        assert_eq!(kite(1.2, 0.9, right), Some(Vec2::new(0.5, -cos_30)));
+        assert_eq!(kite(0.5, 0.9, right), Some(Vec2::new(0.0, -1.0)));
+        // Towards the upper wall, far from the others: 30 degrees to the left.
+        let up = Vec2::new(0.0, 1.0);
+        assert_eq!(kite(10.0, 1.8, up), Some(Vec2::new(-0.5, cos_30)));
+    }
+
+    #[test]
+    fn the_first_of_equal_actions_wins() {
+        assert_eq!(best(&[(hit(), 1.0), (Action::Wait, 1.0)]), hit());
+    }
+
+    #[test]
+    fn aims_at_the_nearest_enemy_the_lowest_id_on_a_tie() {
+        let nearest = |x1, x2| {
+            let fighters = vec![
+                test_fighter(0, 10.0, 5.0),
+                test_fighter(1, x1, 5.0),
+                test_fighter(2, x2, 5.0),
+            ];
+            let arena = Arena::new(20.0, 20.0, fighters, 0);
+            nearest_enemy(&arena, &arena.fighters[0]).unwrap().id
+        };
+        assert_eq!(nearest(12.0, 15.0), FighterId(1));
+        assert_eq!(nearest(15.0, 12.0), FighterId(2));
+        assert_eq!(nearest(12.0, 8.0), FighterId(1));
     }
 
     #[test]

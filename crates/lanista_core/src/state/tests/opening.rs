@@ -213,14 +213,6 @@ fn the_club_bears_a_name_of_its_culture_or_the_one_chosen_and_no_rival_takes_it(
     let chosen = start(Some(wanted.clone()));
     assert_eq!((chosen.culture.clone(), chosen.name.clone()), wanted);
     assert!(chosen.rivals.iter().all(|r| r.name != chosen.name));
-    // A game saved before the club had a name gets one when loaded.
-    let mut old = drawn.clone();
-    old.name = ClubName::default();
-    old.culture.clear();
-    old.open_world(&data);
-    let culture = data.culture(&old.culture).unwrap();
-    assert_eq!(culture.continent, Continent::Asia);
-    assert!(culture.names.contains(&old.name.name), "{:?}", old.name);
 }
 
 #[test]

@@ -48,6 +48,7 @@
         loadouts: [
             (
                 key: "sword-shield",
+                speed_percent: 105,
                 weapon: "sword",
                 off_hand: Shield,
                 spell: Some((
@@ -62,13 +63,14 @@
             ),
             (
                 key: "two-swords",
+                speed_percent: 115,
                 weapon: "sword",
                 off_hand: Weapon,
                 spell: Some((
                     name: "Lacération",
                     range: Melee,
                     reach: 1.0,
-                    power: 45,
+                    power: 65,
                     cooldown: 120,
                     cost: (endurance: 20),
                     damage_kind: Cutting,
@@ -118,16 +120,16 @@
                     range: Ranged,
                     reach: 7.0,
                     power: 50,
-                    cooldown: 45,
+                    cooldown: 50,
                     cost: (endurance: 5, elements: 1),
                     damage_kind: Neutral,
                     thrown: {
                         Sand: (
-                            power: 50,
+                            power: 75,
                             damage_kind: Neutral,
                             accuracy_drop: Some((percent: 15, ticks: 90)),
                         ),
-                        Stone: (power: 110, damage_kind: Blunt),
+                        Stone: (power: 95, damage_kind: Blunt),
                         Obsidian: (power: 90, damage_kind: Cutting, bleed_percent: 40),
                         Kelp: (
                             power: 40,
@@ -141,6 +143,7 @@
             ),
             (
                 key: "two-daggers",
+                shot_cooldown_percent: 85,
                 weapon: "rune-dagger",
                 off_hand: Weapon,
                 mines_per_cast: 2,
@@ -149,16 +152,16 @@
                     range: Ranged,
                     reach: 7.0,
                     power: 50,
-                    cooldown: 45,
+                    cooldown: 50,
                     cost: (endurance: 5, elements: 1),
                     damage_kind: Neutral,
                     thrown: {
                         Sand: (
-                            power: 50,
+                            power: 75,
                             damage_kind: Neutral,
                             accuracy_drop: Some((percent: 15, ticks: 90)),
                         ),
-                        Stone: (power: 110, damage_kind: Blunt),
+                        Stone: (power: 95, damage_kind: Blunt),
                         Obsidian: (power: 90, damage_kind: Cutting, bleed_percent: 40),
                         Kelp: (
                             power: 40,
@@ -206,7 +209,7 @@
                 weapon: "bow",
                 off_hand: BothHands,
                 speed_percent: 85,
-                shot_power_percent: 130,
+                shot_power_percent: 135,
                 shot_cooldown_percent: 140,
             ),
             (
@@ -214,7 +217,7 @@
                 weapon: "bow",
                 off_hand: BothHands,
                 speed_percent: 115,
-                shot_power_percent: 75,
+                shot_power_percent: 83,
                 shot_cooldown_percent: 70,
             ),
         ],

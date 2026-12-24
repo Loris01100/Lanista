@@ -4,51 +4,29 @@ expression: "arena_duel(ArenaKind::Sand, 42)"
 ---
 [   48] fighter 1 casts Récolte: 4 elements gathered
 [   54] fighter 1 casts Mine: a mine is laid
-[   60] fighter 1 casts Jette on fighter 0: 10 damage to the left leg
+[   60] fighter 1 casts Jette on fighter 0: 15 damage to the left leg
 [   60] fighter 0 loses 15 % accuracy
-[  108] fighter 1 casts Jette on fighter 0: 10 damage to the left arm
-[  108] fighter 0 loses 15 % accuracy
-[  114] fighter 1 casts Récolte: 4 elements gathered
-[  156] fighter 1 casts Jette on fighter 0: 10 damage to the head
-[  156] fighter 0 loses 15 % accuracy
-[  180] fighter 1 casts Récolte: 1 elements gathered
-[  204] fighter 1 casts Jette on fighter 0: 10 damage to the left leg
-[  204] fighter 0 loses 15 % accuracy
-[  246] fighter 1 casts Récolte: 1 elements gathered
-[  252] fighter 0 casts Guillotine on fighter 1: missed
-[  252] fighter 1 casts Jette on fighter 0: 10 damage to the body
-[  252] fighter 0 loses 15 % accuracy
-[  258] fighter 0 casts Bouclier tranchant on fighter 1: 25 damage to the right leg
+[  114] fighter 1 casts Jette on fighter 0: 15 damage to the left arm
+[  114] fighter 0 loses 15 % accuracy
+[  120] fighter 1 casts Récolte: 4 elements gathered
+[  168] fighter 1 casts Jette on fighter 0: 15 damage to the head
+[  168] fighter 0 loses 15 % accuracy
+[  186] fighter 1 casts Récolte: 1 elements gathered
+[  222] fighter 1 casts Jette on fighter 0: 15 damage to the left leg
+[  222] fighter 0 loses 15 % accuracy
+[  252] fighter 1 casts Récolte: 1 elements gathered
+[  258] fighter 0 casts Guillotine on fighter 1: missed
+[  258] fighter 1 casts Coup de dague on fighter 0: 6 damage to the body
+[  264] fighter 0 casts Bouclier tranchant on fighter 1: missed
+[  276] fighter 1 casts Jette on fighter 0: 15 damage to the body
+[  276] fighter 0 loses 15 % accuracy
+[  282] fighter 0 casts Slash sanguin on fighter 1: missed
 [  300] fighter 1 casts Mine: a mine is laid
-[  306] fighter 1 casts Jette on fighter 0: missed
-[  312] fighter 1 casts Récolte: 2 elements gathered
-[  330] fighter 0 casts Slash sanguin on fighter 1: 14 damage to the left leg
-[  330] fighter 1's left leg bleeds
-[  354] fighter 1 casts Jette on fighter 0: 10 damage to the head
-[  354] fighter 0 loses 15 % accuracy
-[  360] fighter 1 bleeds 1 from the left leg
-[  378] fighter 1 casts Récolte: 1 elements gathered
-[  384] fighter 0 casts Slash sanguin on fighter 1: missed
-[  390] fighter 1 bleeds 1 from the left leg
-[  402] fighter 1 casts Jette on fighter 0: 10 damage to the head
-[  402] fighter 0 loses 15 % accuracy
-[  420] fighter 1 bleeds 1 from the left leg
-[  450] fighter 1 bleeds 1 from the left leg
-[  450] fighter 1 casts Jette on fighter 0: 10 damage to the body
-[  450] fighter 0 loses 15 % accuracy
-[  456] fighter 0 casts Bouclier tranchant on fighter 1: 25 damage to the head
-[  480] fighter 1 bleeds 1 from the left leg
-[  498] fighter 1 casts Jette on fighter 0: 10 damage to the right arm
-[  498] fighter 0 loses 15 % accuracy
-[  504] fighter 0 casts Slash sanguin on fighter 1: 14 damage to the right leg
-[  504] fighter 1's right leg bleeds
-[  534] fighter 1 bleeds 1 from the right leg
-[  546] fighter 1 casts Mine: a mine is laid
-[  564] fighter 1 bleeds 1 from the right leg
-[  570] fighter 0 casts Slash sanguin on fighter 1: missed
-[  576] fighter 1 casts Jette on fighter 0: 10 damage to the head
-[  576] fighter 0 dies
+[  306] fighter 1 casts Coup de dague on fighter 0: 6 damage to the left leg
+[  318] fighter 1 casts Récolte: 1 elements gathered
+[  330] fighter 1 casts Jette on fighter 0: 13 damage to the head
+[  330] fighter 0 dies
 
-over after 577 ticks, winner: fighter 1
-fighter 0: 0/100 HP, dealt 85, taken 100, 7 spells cast, 3 missed
-fighter 1: 15/100 HP, dealt 100, taken 85, 20 spells cast, 1 missed
+over after 331 ticks, winner: fighter 1
+fighter 0: 0/100 HP, dealt 0, taken 100, 3 spells cast, 3 missed
+fighter 1: 100/100 HP, dealt 100, taken 0, 15 spells cast, 0 missed

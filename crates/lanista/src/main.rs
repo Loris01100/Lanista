@@ -1,6 +1,7 @@
 //! The game: the main menu, then one club managed week after week, its fights
 //! watched on screen.
 
+mod bug_report;
 mod club_screen;
 mod combat_screen;
 mod debug;
@@ -43,6 +44,10 @@ enum Action {
     /// On a fighter's sheet, its week's kind: rest, training, fight or melee, in order.
     Week(usize),
 }
+
+/// The game's version and the commit it was built from (`build.rs`), for a crash report
+/// or a save a player sends.
+pub const BUILD: &str = concat!(env!("CARGO_PKG_VERSION"), " (", env!("LANISTA_COMMIT"), ")");
 
 fn window() -> Conf {
     Conf {
@@ -114,7 +119,7 @@ async fn main() {
     reesch::run(
         assets,
         audio,
-        |ui, _assets| {
+        |ui| {
             theme::apply(ui);
             options::apply(ui, display);
         },

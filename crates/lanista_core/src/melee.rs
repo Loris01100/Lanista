@@ -738,4 +738,152 @@ mod tests {
             }
         }
     }
+
+    #[track_caller]
+    fn assert_near(at: Vec2, x: f64, y: f64) {
+        let gap = libm::hypot(at.x - x, at.y - y);
+        assert!(gap < 1e-9, "{at:?}, expected ({x}, {y})");
+    }
+
+    #[test]
+    fn a_grown_floor_keeps_its_pillars_and_its_door_in_their_place() {
+        let rules = MeleeRules {
+            square_meters_per_fighter: 40.0,
+            ..DesignData::load().unwrap().combat.melee
+        };
+        let mut layout = ArenaLayout {
+            width: 10.0,
+            height: 10.0,
+            speed_percent: 100,
+            pillars: vec![Pillar {
+                x: 3.0,
+                y: 4.0,
+                radius: 1.0,
+            }],
+            door: Vec2::new(5.0, 10.0),
+        };
+        // 400 m² wanted out of 100: twice as wide and as high.
+        let grown = melee_layout(&layout, 10, &rules);
+        assert_near(Vec2::new(grown.width, grown.height), 20.0, 20.0);
+        assert_near(Vec2::new(grown.pillars[0].x, grown.pillars[0].y), 6.0, 8.0);
+        assert!((grown.pillars[0].radius - 1.0).abs() < 1e-9);
+        assert_near(grown.door, 10.0, 20.0);
+        // Nothing to grow.
+        layout.width = 0.0;
+        assert_eq!(melee_layout(&layout, 10, &rules), layout);
+    }
+
+    #[test]
+    fn fighters_start_evenly_around_the_middle_the_first_on_the_left() {
+        let layout = ArenaLayout {
+            width: 20.0,
+            height: 10.0,
+            speed_percent: 100,
+            pillars: Vec::new(),
+            door: Vec2::new(10.0, 0.0),
+        };
+        let positions = start_positions(&layout, 4);
+        assert_eq!(positions.len(), 4);
+        // 80 % of the 10 m side: 4 m around (10, 5).
+        assert_near(positions[0], 6.0, 5.0);
+        assert_near(positions[1], 10.0, 1.0);
+        assert_near(positions[2], 14.0, 5.0);
+        assert_near(positions[3], 10.0, 9.0);
+    }
+
+    #[test]
+    fn a_chance_happens_when_the_draw_is_under_it_drawn_only_if_unsure() {
+        let mut arena = six();
+        let before = arena.rng.clone();
+        assert!(!happens(&mut arena, 0));
+        assert!(happens(&mut arena, 100));
+        assert_eq!(arena.rng, before);
+        let roll = u64::from(before.clone().random_range(0..100_u32));
+        assert!((2..98).contains(&roll));
+        for (percent, expected) in [
+            (roll - 1, false),
+            (roll, false),
+            (roll + 1, true),
+            (roll + 2, true),
+        ] {
+            arena.rng = before.clone();
+            assert_eq!(happens(&mut arena, percent), expected, "{percent}");
+        }
+    }
+
+    /// Two pairs of neighbours, 0 with 1 and 2 with 3, exactly 2 m between their edges.
+    fn two_pairs(rules: PactRules) -> Arena {
+        let fighters = vec![
+            test_fighter(0, 2.0, 5.0),
+            test_fighter(1, 5.0, 5.0),
+            test_fighter(2, 12.0, 5.0),
+            test_fighter(3, 15.0, 5.0),
+        ];
+        Arena::new(20.0, 20.0, fighters, 0).with_pacts(rules)
+    }
+
+    const FIRST: (FighterId, FighterId) = (FighterId(0), FighterId(1));
+    const SECOND: (FighterId, FighterId) = (FighterId(2), FighterId(3));
+
+    #[test]
+    fn each_pair_of_neighbours_standing_makes_its_pact() {
+        let mut arena = two_pairs(SURE);
+        update_pacts(&mut arena);
+        assert_eq!(arena.pacts, [FIRST, SECOND]);
+        for down in 0..2 {
+            let mut arena = two_pairs(SURE);
+            arena.fighters[down].stunned_ticks = 10;
+            update_pacts(&mut arena);
+            assert_eq!(arena.pacts, [SECOND]);
+        }
+    }
+
+    #[test]
+    fn a_pact_ends_without_a_betrayal_when_either_ally_is_out() {
+        for out in 0..2 {
+            let mut arena = two_pairs(SURE);
+            arena.pacts = vec![FIRST, SECOND];
+            arena.fighters[out].surrendered = true;
+            update_pacts(&mut arena);
+            assert_eq!(arena.pacts, [SECOND]);
+            assert_eq!(arena.log, []);
+        }
+    }
+
+    #[test]
+    fn of_two_as_bold_the_first_betrays() {
+        let mut arena = two_pairs(PactRules {
+            betrayal_percent_boldest: 100,
+            ..SURE
+        });
+        arena.pacts = vec![FIRST];
+        for f in &mut arena.fighters {
+            f.condition.personality.boldness = TraitValue::new(100);
+        }
+        update_pacts(&mut arena);
+        let (a, b) = FIRST;
+        let betrayer = Some(a);
+        assert_eq!(arena.log[0].kind, EventKind::PactBroken { a, b, betrayer });
+    }
+
+    #[test]
+    fn a_check_draws_only_among_more_equals_than_it_puts_out() {
+        let check = |dealt: [u32; 6]| {
+            let mut arena = six();
+            arena.tick = 59;
+            for (f, dealt) in arena.fighters.iter_mut().zip(dealt) {
+                f.round_damage = dealt;
+            }
+            let before = arena.rng.clone();
+            eliminate(&mut arena);
+            (eliminated(&arena), arena.rng != before)
+        };
+        // Two equals, both out.
+        assert_eq!(check([0, 0, 1, 2, 3, 4]), (vec![(59, 0), (59, 1)], false));
+        // The last is out, with one of the three before it.
+        let (out, drawn) = check([5, 5, 5, 8, 9, 0]);
+        assert!(drawn);
+        assert_eq!(out.len(), 2);
+        assert!(out[0].1 < 3 && out[1].1 == 5, "{out:?}");
+    }
 }
