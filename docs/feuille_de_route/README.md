@@ -45,7 +45,7 @@ Ce qui ne change pas : la règle d'or. La logique du jeu est séparée de l'affi
 | Steam | crate `steamworks` | Succès, sauvegarde cloud |
 | Tests | `cargo test`, `proptest`, `insta` | Invariants, combats de référence |
 | Mesures de performance | `criterion`, `gungraun` | Vitesse de simulation (`criterion`, à la main) ; instructions comptées sous Valgrind (`gungraun`, banc `instructions`, Linux seulement) |
-| Qualité | `rustfmt`, `clippy`, `cargo-mutants`, `gungraun` | Lancés en CI ; sur les pull requests, en avertissement : `cargo mutants --in-diff` sur les lignes de `lanista_core` qu'elles changent (job `mutants`), et les instructions d'une décision en mêlée (IA utilitaire et apprise), d'un tick de mêlée à 20 et d'une semaine du monde comparées à celles de la base, au-delà de +10 % (job `instructions`) |
+| Qualité | `rustfmt`, `clippy`, `cargo-mutants`, `gungraun` | Lancés en CI ; sur les pull requests, en avertissement : `cargo mutants --in-diff` sur les lignes de `lanista_core` qu'elles changent (job `mutants`, sauf vers `main`), et les instructions d'une décision en mêlée (IA utilitaire et apprise), d'un tick de mêlée à 20 et d'une semaine du monde comparées à celles de la base, au-delà de +10 % (job `instructions`) |
 | Éditeur | VS Code + rust-analyzer + CodeLLDB | CodeLLDB pour le débogueur |
 | Sprites | Aseprite, Kenney.nl, OpenGameArt | Export en spritesheets PNG, formats dans [Formats_graphiques.md](../Formats_graphiques.md) |
 | Versionnage | Git + Git LFS + GitHub | LFS pour les PNG, sons, fichiers Aseprite |
