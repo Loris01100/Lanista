@@ -1326,6 +1326,116 @@ fn a_fighter_cannot_walk_through_a_pillar() {
     );
 }
 
+#[track_caller]
+fn assert_at(f: &Fighter, x: f64, y: f64) {
+    let gap = libm::hypot(f.position.x - x, f.position.y - y);
+    assert!(gap < 1e-9, "{:?}, expected ({x}, {y})", f.position);
+}
+
+#[test]
+fn a_fighter_on_the_run_goes_round_those_still_fighting_only() {
+    let way = |surrendered| {
+        let fighters = vec![fighter(0, 10.0, 15.0), fighter(1, 10.2, 17.0)];
+        let mut arena = Arena::new(20.0, 20.0, fighters, 0).with_layout(&floor_of(), Element::Sand);
+        arena.fighters[0].fleeing = true;
+        arena.fighters[1].surrendered = surrendered;
+        run_for_the_door(&mut arena);
+        arena.fighters[0].action
+    };
+    let straight = Action::Move(Vec2::new(0.0, 5.0));
+    assert_eq!(way(true), straight);
+    assert!(matches!(way(false), Action::Move(d) if d.x < 0.0 && d.y > 0.0));
+}
+
+#[test]
+fn a_run_ends_a_meter_from_a_door_or_on_the_last_tick() {
+    let out = |y, tick| {
+        let mut arena = Arena::new(20.0, 20.0, vec![fighter(0, 10.0, y)], 0)
+            .with_layout(&floor_of(), Element::Sand)
+            .with_max_ticks(10);
+        arena.fighters[0].fleeing = true;
+        arena.tick = tick;
+        escape(&mut arena);
+        arena.fighters[0].surrendered
+    };
+    assert!(out(19.0, 0));
+    assert!(!out(18.0, 0));
+    assert!(!out(10.0, 8));
+    assert!(out(10.0, 9));
+}
+
+#[test]
+fn fear_and_the_ground_change_the_step_of_a_fighter_whatever_its_direction() {
+    let step = |fleeing, direction| {
+        let mut arena = Arena::new(20.0, 20.0, vec![fighter(0, 5.0, 5.0)], 0);
+        (arena.speed_percent, arena.flee_speed_percent) = (50, 150);
+        arena.fighters[0].fleeing = fleeing;
+        arena.fighters[0].action = Action::Move(direction);
+        move_fighters(&mut arena);
+        arena.fighters.remove(0)
+    };
+    // Speed 30: 0.1 m a tick, halved by the ground; half as much again out of fear.
+    let aside = Vec2::new(3.0, 4.0);
+    assert_at(&step(false, aside), 5.03, 5.04);
+    assert_at(&step(true, aside), 5.045, 5.06);
+    assert_at(&step(false, Vec2::new(0.0, 0.0)), 5.0, 5.0);
+}
+
+/// Two fighters whose centers are 0.5 m apart, (0.3, 0.4), once `change`d then pushed
+/// apart.
+fn pushed(change: impl Fn(&mut [Fighter])) -> Vec<Fighter> {
+    let fighters = vec![fighter(0, 5.0, 5.0), fighter(1, 5.3, 5.4)];
+    let mut arena = Arena::new(20.0, 20.0, fighters, 0);
+    change(&mut arena.fighters);
+    separate(&mut arena);
+    arena.fighters
+}
+
+#[test]
+fn overlapping_fighters_are_pushed_apart_along_the_line_between_them() {
+    // 0.5 m too close: half of it each.
+    let both = pushed(|_| ());
+    assert_at(&both[0], 4.85, 4.8);
+    assert_at(&both[1], 5.45, 5.6);
+    // One down does not move, whichever comes first.
+    let second_down = pushed(|f| f[1].stunned_ticks = 10);
+    assert_at(&second_down[0], 4.7, 4.6);
+    assert_at(&second_down[1], 5.3, 5.4);
+    let first_down = pushed(|f| f[0].stunned_ticks = 10);
+    assert_at(&first_down[0], 5.0, 5.0);
+    assert_at(&first_down[1], 5.6, 5.8);
+    // On the same spot: along x.
+    let same = pushed(|f| f[1].position = f[0].position);
+    assert_at(&same[0], 4.5, 5.0);
+    assert_at(&same[1], 5.5, 5.0);
+}
+
+#[test]
+fn a_fighter_out_of_the_fight_or_alone_pushes_nobody() {
+    for out in 0..2 {
+        let left = pushed(|f| f[out].surrendered = true);
+        assert_at(&left[0], 5.0, 5.0);
+        assert_at(&left[1], 5.3, 5.4);
+    }
+    // Not by a rounding either.
+    let mut arena = Arena::new(20.0, 20.0, vec![fighter(0, 0.1, 5.0)], 0);
+    separate(&mut arena);
+    assert_eq!(arena.fighters[0].position, Vec2::new(0.1, 5.0));
+}
+
+#[test]
+fn a_fighter_in_a_pillar_is_pushed_out_to_its_nearest_edge() {
+    let out_of = |x, y| {
+        let mut arena = Arena::new(20.0, 20.0, vec![fighter(0, x, y)], 0);
+        arena.pillars = vec![pillar(10.0, 10.0, 1.0)];
+        keep_inside(&mut arena);
+        arena.fighters.remove(0)
+    };
+    // 1.5 m from the center, along (0.6, 0.8); along x from the center itself.
+    assert_at(&out_of(10.3, 10.4), 10.9, 11.2);
+    assert_at(&out_of(10.0, 10.0), 11.5, 10.0);
+}
+
 #[test]
 fn a_pillar_blocks_a_shot_but_not_one_beside_it() {
     let pillars = [pillar(10.0, 10.0, 1.0)];
