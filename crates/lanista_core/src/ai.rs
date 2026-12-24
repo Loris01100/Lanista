@@ -879,6 +879,99 @@ mod tests {
         );
     }
 
+    /// Where a shooter at `from` goes with `pillars` between it and its target at `to`, its
+    /// straight shot ready and one over pillars cooling down.
+    fn step_aside(from: Vec2, to: Vec2, pillars: &[(f64, f64)]) -> Action {
+        let shooter = |id, at: Vec2| {
+            let mut f = test_fighter(id, at.x, at.y);
+            (f.spells[0].range, f.spells[0].reach) = (Range::Ranged, 8.0);
+            let mut over = f.spells[0].clone();
+            over.over_obstacles = true;
+            f.spells.push(over);
+            f.cooldowns = vec![0, 30];
+            f
+        };
+        let mut arena = Arena::new(20.0, 20.0, vec![shooter(0, from), shooter(1, to)], 0);
+        arena.pillars = pillars
+            .iter()
+            .map(|&(x, y)| Pillar { x, y, radius: 1.0 })
+            .collect();
+        UtilityAi.decide(&arena, FighterId(0))
+    }
+
+    #[test]
+    fn a_shooter_steps_to_the_side_the_pillar_covers_least_whatever_the_line_of_fire() {
+        // Straight down the arena, the pillar a little to the right, then to the left.
+        let (from, to) = (Vec2::new(10.0, 15.0), Vec2::new(10.0, 8.0));
+        let left = Action::Move(Vec2::new(-7.0, 0.0));
+        let right = Action::Move(Vec2::new(7.0, 0.0));
+        assert_eq!(step_aside(from, to, &[(10.2, 11.5)]), left);
+        assert_eq!(step_aside(from, to, &[(9.8, 11.5)]), right);
+        // Slantwise, the pillar above the line, then below it.
+        let (from, to) = (Vec2::new(5.0, 5.0), Vec2::new(11.0, 8.0));
+        let below = Action::Move(Vec2::new(3.0, -6.0));
+        let above = Action::Move(Vec2::new(-3.0, 6.0));
+        assert_eq!(step_aside(from, to, &[(8.0, 6.7)]), below);
+        assert_eq!(step_aside(from, to, &[(8.0, 6.3)]), above);
+        // Right on the line, both sides are as good: always the same one.
+        let (from, to) = (Vec2::new(5.0, 10.0), Vec2::new(12.0, 10.0));
+        let up = Action::Move(Vec2::new(0.0, 7.0));
+        assert_eq!(step_aside(from, to, &[(8.5, 10.0)]), up);
+        // Along the left wall, no room on that side: the other one.
+        let (from, to) = (Vec2::new(1.5, 15.0), Vec2::new(1.5, 8.0));
+        assert_eq!(step_aside(from, to, &[(1.7, 11.5)]), right);
+    }
+
+    #[test]
+    fn a_shooter_steps_aside_from_the_nearest_of_two_pillars() {
+        // The far pillar alone would send it to the other side.
+        let (from, to) = (Vec2::new(15.0, 10.0), Vec2::new(8.0, 10.0));
+        let (near, far) = ((13.0, 10.2), (10.0, 9.8));
+        let down = Action::Move(Vec2::new(0.0, -7.0));
+        let up = Action::Move(Vec2::new(0.0, 7.0));
+        assert_eq!(step_aside(from, to, &[far]), up);
+        assert_eq!(step_aside(from, to, &[far, near]), down);
+        let (from, to) = (Vec2::new(10.0, 15.0), Vec2::new(10.0, 8.0));
+        let (near, far) = ((10.2, 13.0), (9.8, 10.0));
+        let left = Action::Move(Vec2::new(-7.0, 0.0));
+        let right = Action::Move(Vec2::new(7.0, 0.0));
+        assert_eq!(step_aside(from, to, &[far]), right);
+        assert_eq!(step_aside(from, to, &[far, near]), left);
+    }
+
+    #[test]
+    fn a_fighter_steps_aside_only_for_a_shot_in_reach_that_a_pillar_stops() {
+        // A long melee blow cooling down on both sides: the pillar hides nothing from it.
+        let fighter = |id, x| {
+            let mut f = test_fighter(id, x, 10.0);
+            f.spells[0].reach = 8.0;
+            f.cooldowns[0] = 30;
+            f
+        };
+        let mut arena = Arena::new(20.0, 20.0, vec![fighter(0, 5.0), fighter(1, 12.0)], 0);
+        arena.pillars = vec![Pillar {
+            x: 8.5,
+            y: 10.2,
+            radius: 1.0,
+        }];
+        assert_eq!(UtilityAi.decide(&arena, FighterId(0)), Action::Wait);
+        // Nor from a shot too short to reach the target, or a mine.
+        let me = &mut arena.fighters[0];
+        let mut shot = me.spells[0].clone();
+        (shot.range, shot.reach) = (Range::Ranged, 3.0);
+        me.spells.push(shot);
+        me.cooldowns.push(30);
+        assert_eq!(UtilityAi.decide(&arena, FighterId(0)), Action::Wait);
+        let shot = &mut arena.fighters[0].spells[1];
+        (shot.reach, shot.mine) = (8.0, true);
+        assert_eq!(UtilityAi.decide(&arena, FighterId(0)), Action::Wait);
+        arena.fighters[0].spells[1].mine = false;
+        assert_eq!(
+            UtilityAi.decide(&arena, FighterId(0)),
+            Action::Move(Vec2::new(0.0, -7.0))
+        );
+    }
+
     #[test]
     fn a_fearful_fighter_still_takes_a_killing_blow() {
         let mut arena = face_to_face(5.0, 30, fearful());
