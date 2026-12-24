@@ -1449,3 +1449,181 @@ fn known_draws_for_a_seed() {
         ]
     );
 }
+
+#[test]
+fn the_reach_of_the_walls_and_the_twin_door_follow_both_sides_of_the_floor() {
+    let mut arena = Arena::new(20.0, 12.0, Vec::new(), 0);
+    assert_eq!(
+        arena.reachable(),
+        (Vec2::new(0.5, 0.5), Vec2::new(19.5, 11.5))
+    );
+    arena.door = Some(Vec2::new(0.0, 5.0));
+    assert_eq!(
+        arena.doors(),
+        vec![Vec2::new(0.0, 5.0), Vec2::new(20.0, 7.0)]
+    );
+}
+
+#[test]
+fn a_fighter_down_or_on_the_run_decides_nothing() {
+    // The hit of tick 0 stuns it; the next decision is at tick 6.
+    let mut arena = stunning_duel(100);
+    play(&mut arena, &[HIT, HIT_BACK], TICKS_PER_DECISION + 1);
+    assert!(!arena.fighters[1].is_standing());
+    assert_eq!(arena.fighters[1].action, Action::Wait);
+    let mut arena = duel(2.0);
+    arena.fighters[1].fleeing = true;
+    play(&mut arena, &[Action::Wait, HIT_BACK], 1);
+    assert_eq!(arena.fighters[1].action, Action::Wait);
+}
+
+#[test]
+fn a_run_stops_once_the_fight_is_over_or_the_time_is_up() {
+    let mut ais: Vec<Box<dyn CombatAi>> =
+        vec![Box::new(Fixed(Action::Wait)), Box::new(Fixed(Action::Wait))];
+    let mut arena = duel(0.5);
+    arena.fighters[1].surrendered = true;
+    run(&mut arena, &mut ais, 10);
+    assert_eq!(arena.tick, 0);
+    let mut arena = duel(0.5);
+    run(&mut arena, &mut ais, 10);
+    assert_eq!(arena.tick, 10);
+}
+
+#[test]
+fn a_fighter_down_gets_up_or_not_only_at_its_last_tick() {
+    let count = |arena: &Arena, wanted: EventKind| {
+        let same = |e: &&Event| e.kind == wanted;
+        arena.log.iter().filter(same).count()
+    };
+    let fighter = FighterId(1);
+    for (percent, end) in [
+        (100, EventKind::Rise { fighter }),
+        (0, EventKind::KnockedOut { fighter }),
+    ] {
+        let mut arena = stunning_duel(percent);
+        play(&mut arena, &[HIT, Action::Wait], 60);
+        assert_eq!(count(&arena, end), 0);
+        assert!(!arena.fighters[1].knocked_out);
+        play(&mut arena, &[Action::Wait, Action::Wait], 1);
+        assert_eq!(count(&arena, end), 1);
+    }
+}
+
+#[test]
+fn a_fighter_gets_up_when_the_draw_is_under_its_chance() {
+    // Fighter 1 at its last tick down, getting up with `percent`.
+    let down = |percent| {
+        let mut arena = stunning_duel(percent);
+        (arena.fighters[1].stuns, arena.fighters[1].stunned_ticks) = (1, 1);
+        arena
+    };
+    let roll = down(0).rng.random_range(0..100);
+    for (percent, rises) in [(roll, false), (roll + 1, true)] {
+        let mut arena = down(percent);
+        come_round(&mut arena);
+        assert_eq!(arena.fighters[1].is_standing(), rises, "{percent} %");
+    }
+    // For sure: nothing is drawn.
+    let mut arena = down(100);
+    come_round(&mut arena);
+    assert_eq!(arena.rng, down(100).rng);
+}
+
+#[test]
+fn a_hit_stuns_when_the_draw_is_under_its_chance() {
+    // A hit taking a tenth of the max HP: its chance is `hundredths`.
+    let hit = |hundredths| {
+        let mut arena = stunning_duel(100);
+        arena.stun.blunt_hundredths = hundredths;
+        let target = (FighterId(1), 1);
+        strike(
+            &mut arena,
+            target,
+            (10, false, false),
+            DamageKind::Blunt,
+            None,
+        );
+        arena
+    };
+    let roll = duel(0.5).rng.random_range(0..10_000);
+    assert!(roll > 0);
+    assert_eq!(hit(roll).fighters[1].stuns, 0);
+    assert_eq!(hit(roll + 1).fighters[1].stuns, 1);
+    // No chance to: nothing is drawn.
+    assert_eq!(hit(0).rng, duel(0.5).rng);
+}
+
+#[test]
+fn a_hit_that_takes_a_fighter_out_does_not_stun_it_too() {
+    let stuns = |arena: &mut Arena| {
+        arena.stun = StunRules {
+            blunt_hundredths: 10_000,
+            cutting_hundredths: 10_000,
+            ..STUN
+        };
+        play(arena, &[HIT, Action::Wait], 1);
+        assert!(!arena.fighters[1].is_fighting());
+        arena.fighters[1].stuns
+    };
+    let mut dead = duel(0.5);
+    dead.fighters[1].hp = HIT_DAMAGE;
+    assert_eq!(stuns(&mut dead), 0);
+    let mut given_up = duel(0.5);
+    given_up.fighters[1].surrender_hp = 95;
+    assert_eq!(stuns(&mut given_up), 0);
+    assert_eq!(stuns(&mut cutting_duel(SURE, landing(0, 0, 1, 1))), 0);
+}
+
+#[test]
+fn a_trap_is_said_to_let_go_only_once() {
+    let mut arena = trapping();
+    arena.fighters.pop();
+    let wait = Action::Wait;
+    play(&mut arena, &[LAY, wait], 31 + 90);
+    let freed = |e: &&Event| matches!(e.kind, EventKind::Freed { .. });
+    assert_eq!(arena.log.iter().filter(freed).count(), 1);
+}
+
+#[test]
+fn a_wound_taking_no_hp_is_no_blow_and_a_lethal_one_draws_nothing() {
+    let mut arena = duel(0.5);
+    arena.tick = 5;
+    assert_eq!(wound(&mut arena, 1, 0), (0, false));
+    assert_eq!(arena.last_blow, 0);
+    // On the run, where every fatal blow kills.
+    arena.fighters[1].fleeing = true;
+    assert_eq!(wound(&mut arena, 1, 200), (100, false));
+    assert_eq!(arena.last_blow, 5);
+    assert_eq!(arena.rng, duel(0.5).rng);
+}
+
+#[test]
+fn a_fighter_at_its_threshold_gives_up_on_the_spot_or_runs_for_the_door() {
+    let hit = |door| {
+        let mut arena = duel(0.5);
+        arena.door = door;
+        arena.fighters[1].surrender_hp = 95;
+        play(&mut arena, &[HIT, Action::Wait], 1);
+        arena
+    };
+    let fighter = FighterId(1);
+    let last = |arena: &Arena| arena.log.last().map(|e| e.kind);
+    let arena = hit(None);
+    assert_eq!(last(&arena), Some(EventKind::Surrender { fighter }));
+    assert!(arena.fighters[1].surrendered && !arena.fighters[1].fleeing);
+    let door = Some(Vec2::new(10.0, 0.0));
+    let mut arena = hit(door);
+    assert_eq!(last(&arena), Some(EventKind::Flee { fighter }));
+    assert!(arena.fighters[1].fleeing && arena.fighters[1].is_fighting());
+    // Already on the run, it does not give up again; a limb lost, it cannot run.
+    assert_eq!(give_up(&mut arena, 1), None);
+    let mut arena = duel(0.5);
+    arena.door = door;
+    let maimed = &mut arena.fighters[1];
+    (maimed.surrendered, maimed.severed) = (true, Some(Location::Leg(Side::Left)));
+    assert_eq!(
+        give_up(&mut arena, 1),
+        Some(EventKind::Surrender { fighter })
+    );
+}
