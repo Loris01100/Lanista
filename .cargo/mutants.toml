@@ -1,0 +1,18 @@
+# Mutants that change nothing: no test can catch them, so `cargo mutants` skips them.
+# Matched against the names `cargo mutants --list` prints. One is named by its line and
+# column only where its function has others like it, which tests do catch: once the code
+# above it moves, it shows up as missed again, and its position is to be updated here.
+exclude_re = [
+    # The distance to the target, computed, never falls exactly on PRESS_MIN_DISTANCE.
+    'src/ai\.rs:190:37: replace > with >= in score_actions$',
+    # `ahead` only compares pillars and its sign: scaled alike for all, same way out.
+    'combat/formulas\.rs:297:69: replace / with \* in path_direction$',
+    # Right at the clearance, asin(1) is the quarter turn of the other branch.
+    'combat/formulas\.rs:307:28: replace > with >= in path_direction$',
+    # `cross` is never 0 there: its size was just compared to a positive threshold.
+    'combat/formulas\.rs:326:32: replace > with >= in path_direction$',
+    # A mine is only a trap if its layer exists: its index is always in range.
+    'combat/spells\.rs:\d+:\d+: replace < with <= in spring$',
+    # At the first blow, the target always still fights.
+    'combat/spells\.rs:\d+:\d+: replace > with >= in hit$',
+]
