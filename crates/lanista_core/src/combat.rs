@@ -16,9 +16,9 @@ mod rules;
 mod spells;
 
 pub use formulas::{
-    Range, can_cast_on, damage, edge_distance, hit_percent, of_use, path_direction, rise_percent,
-    severed_limb, severs, shot_blocked, spell_blocked, spell_damage, spell_hit_percent,
-    stun_chance,
+    Range, THREAT_MARGIN, can_cast_on, damage, edge_distance, hit_percent, longest_reach, of_use,
+    path_direction, rise_percent, severed_limb, severs, shot_blocked, spell_blocked, spell_damage,
+    spell_hit_percent, stun_chance,
 };
 use movement::{escape, keep_inside, move_fighters, run_for_the_door, separate};
 pub use rules::{
@@ -124,6 +124,9 @@ pub struct Arena {
     /// Ticks the fight lasts at most: a duel's minute (`duel::MAX_TICKS`), unless set
     /// with [`Arena::with_max_ticks`].
     pub max_ticks: u32,
+    /// Tick of the last blow that took HP from a fighter (`wound`), 0 before the first:
+    /// how long the fighters have kept out of each other's way (`ai::STANDOFF_TICKS`).
+    pub last_blow: u32,
 }
 
 impl Arena {
@@ -156,6 +159,7 @@ impl Arena {
             pact_points: Vec::new(),
             elimination: EliminationRules::NEVER,
             max_ticks: crate::duel::MAX_TICKS,
+            last_blow: 0,
         }
     }
 
@@ -486,7 +490,11 @@ fn wound(arena: &mut Arena, t: usize, amount: u32) -> (u32, bool) {
     } else {
         f.take_damage(amount);
     }
-    (hp_before - f.hp, down)
+    let damage = hp_before - f.hp;
+    if damage > 0 {
+        arena.last_blow = arena.tick;
+    }
+    (damage, down)
 }
 
 /// The effects of a hit on the target: struck down on the run (`down`, see `wound`), it

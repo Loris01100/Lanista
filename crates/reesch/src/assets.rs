@@ -5,15 +5,13 @@ use std::collections::BTreeMap;
 
 use macroquad::Error;
 use macroquad::audio::{self, Sound};
-use macroquad::file;
 use macroquad::texture::{self, FilterMode, Texture2D};
 
-/// Textures (spritesheets included), sounds and fonts, keyed by path.
+/// Textures (spritesheets included) and sounds, keyed by path.
 #[derive(Default)]
 pub struct Assets {
     textures: BTreeMap<String, Texture2D>,
     sounds: BTreeMap<String, Sound>,
-    fonts: BTreeMap<String, Vec<u8>>,
 }
 
 impl Assets {
@@ -43,18 +41,6 @@ impl Assets {
         Ok(())
     }
 
-    /// Loads a font file (TTF or OTF) as bytes, for egui, unless already loaded.
-    ///
-    /// # Errors
-    /// If the file is missing.
-    pub async fn load_font(&mut self, path: &str) -> Result<(), Error> {
-        if !self.fonts.contains_key(path) {
-            let bytes = file::load_file(path).await?;
-            self.fonts.insert(path.to_owned(), bytes);
-        }
-        Ok(())
-    }
-
     /// # Panics
     /// If the texture was not loaded: a bug, not a runtime condition.
     #[must_use]
@@ -76,14 +62,6 @@ impl Assets {
     #[track_caller]
     pub fn sound(&self, path: &str) -> &Sound {
         loaded(&self.sounds, path)
-    }
-
-    /// # Panics
-    /// If the font was not loaded.
-    #[must_use]
-    #[track_caller]
-    pub fn font(&self, path: &str) -> &[u8] {
-        loaded(&self.fonts, path)
     }
 }
 

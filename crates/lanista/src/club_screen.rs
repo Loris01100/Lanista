@@ -273,7 +273,8 @@ impl ClubScreen {
         let dominant = |i: usize| fighters.get(i).map_or(Side::Right, |f| f.dominant_hand);
         self.histories = (0..fighters.len().max(journal.fighters.len()))
             .map(|i| {
-                let weeks = journal.fighters.get(i).into_iter().flatten();
+                // Newest first, as the sheet shows them.
+                let weeks = journal.fighters.get(i).into_iter().flatten().rev();
                 weeks
                     .map(|w| (w.week, week_lines(w, dominant(i), data)))
                     .collect()
@@ -301,7 +302,7 @@ impl ClubScreen {
             let (Some(report), Some(fighter)) = (report, fighters.get(i)) else {
                 continue;
             };
-            let entry = journal.fighters.get(i).and_then(|weeks| weeks.first());
+            let entry = journal.fighters.get(i).and_then(|weeks| weeks.last());
             let Some(entry) = entry.filter(|e| e.week == played.week) else {
                 continue;
             };

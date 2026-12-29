@@ -159,4 +159,28 @@ mod tests {
             loadout_duel(&data, [(class, loadout), (ClassId(0), 0)], floor, 5)
         );
     }
+
+    /// A class's loadouts each play their own fight: against any class, with the same
+    /// seed, the fight changes with the loadout far more often than not.
+    #[test]
+    fn two_loadouts_of_a_class_do_not_play_the_same_fight() {
+        let data = DesignData::load().unwrap();
+        let floor = Floor::new(ArenaKind::Sand, Element::Stone);
+        let classes = || (0..data.classes.len()).map(|c| ClassId(u32::try_from(c).unwrap()));
+        for class in classes() {
+            for opponent in classes() {
+                let log = |loadout, seed| {
+                    let mut arena =
+                        loadout_duel(&data, [(class, loadout), (opponent, 0)], floor, seed);
+                    play(&mut arena);
+                    arena.log
+                };
+                let same = (0..20).filter(|&seed| log(0, seed) == log(1, seed)).count();
+                assert!(
+                    same < 5,
+                    "class {class:?} against {opponent:?}: {same} fights out of 20 the same"
+                );
+            }
+        }
+    }
 }

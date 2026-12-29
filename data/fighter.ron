@@ -257,7 +257,7 @@
     // a shield; melee attack with a second weapon, for a fighter not ambidextrous.
     equipment: (
         armourless_defense_percent: 30,
-        shield_defense_percent: 115,
+        shield_defense_percent: 120,
         off_hand_attack_percent: 85,
     ),
     // Ease with each loadout of its class, from 0 to 100. A recruit draws how lopsided it

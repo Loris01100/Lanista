@@ -191,7 +191,6 @@ pub struct Ludus {
     /// Each plot of the plan, row by row from the top left; `None` on one free or not owned.
     pub plots: Vec<Option<Site>>,
     /// Whether the club owns each plot: its starting one, then the parcels bought.
-    #[serde(default)]
     pub owned: Vec<bool>,
 }
 

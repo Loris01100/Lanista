@@ -97,9 +97,8 @@ Archer qui combat à distance. Ses deux configurations ont les mêmes sorts : l'
 
 ## Ce qui reste à faire
 
-Les étapes déjà faites (partie du corps touchée, modificateurs par sort, effets dans la durée, attaque automatique, configurations, aisance, armure refusée seule, éléments du sol, mines, les trois classes, retrait du mirmillon et de l'augure) sont décrites dans `docs/feuille_de_route/phase-5-bis.md`. Chaque étape finit par `cargo test`, clippy et, quand le combat change, `calibrate` puis `compare`.
+Les étapes déjà faites (partie du corps touchée, modificateurs par sort, effets dans la durée, attaque automatique, configurations, aisance, armure refusée seule, éléments du sol, mines, les trois classes, retrait du mirmillon et de l'augure, observation et actions de l'IA apprise) sont décrites dans `docs/feuille_de_route/phase-5-bis.md`. Chaque étape finit par `cargo test`, clippy et, quand le combat change, `calibrate` puis `compare`.
 
-- **IA apprise** (`learning.rs`, `learned.rs`, `lanista_py`, `python/`) : l'observation gagne la configuration, l'aisance, les saignements, la réserve d'éléments et les mines proches ; les actions gagnent l'attaque automatique ; réexporter les substituts (`export.py`).
 - **Modèle statistique** (`stat_model.rs`) : il gagne la configuration et l'aisance ; relancer `calibrate` et `compare`.
 - **Documents** : reporter dans la feuille de route (phase 9) et le plan de conception ce qui a été fait.
 

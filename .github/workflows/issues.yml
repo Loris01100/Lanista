@@ -1,0 +1,60 @@
+name: Issues
+
+on:
+  # GitHub only closes an issue when the pull request citing it reaches main; close it on the merge into develop instead.
+  pull_request:
+    types: [closed]
+    branches: [develop]
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  close-on-develop:
+    if: github.event_name == 'pull_request' && github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - run: |
+          numbers=$(printf '%s\n' "$BODY" \
+            | grep -ioE '\b(close[sd]?|fix(e[sd])?|resolve[sd]?)[[:space:]:]+#[0-9]+' \
+            | grep -oE '[0-9]+$' | sort -un)
+          for number in $numbers; do
+            gh issue close "$number" --repo "$REPO" --comment "Fermée par #$PR, fusionnée dans develop."
+          done
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+
+  # The issue forms ask for a size; a form cannot set a label from an answer, so this does.
+  size-label:
+    if: github.event_name == 'issues'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - run: |
+          size=$(printf '%s\n' "$BODY" | tr -d '\r' | awk '/^### Taille/ { found = 1; next } found && NF { print $1; exit }')
+          case "$size" in
+            court) others=moyen,long ;;
+            moyen) others=court,long ;;
+            long) others=court,moyen ;;
+            *) size= ;;
+          esac
+          if [ -n "$size" ]; then
+            gh issue edit "$NUMBER" --repo "$REPO" --add-label "$size" --remove-label "$others"
+          elif [ "$ACTION" = opened ] && ! printf '%s' "$LABELS" | grep -qE '"(court|moyen|long)"'; then
+            gh issue comment "$NUMBER" --repo "$REPO" --body "Il manque un label de taille : court, moyen ou long."
+          fi
+        env:
+          BODY: ${{ github.event.issue.body }}
+          LABELS: ${{ toJSON(github.event.issue.labels.*.name) }}
+          ACTION: ${{ github.event.action }}
+          NUMBER: ${{ github.event.issue.number }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}

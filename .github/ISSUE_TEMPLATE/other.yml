@@ -1,0 +1,20 @@
+name: Autre
+description: Documentation, outillage, dépendances, équilibrage…
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+    validations:
+      required: true
+  - type: dropdown
+    id: size
+    attributes:
+      label: Taille
+      description: Le label court, moyen ou long est posé d'après ce choix.
+      options:
+        - court (moins d'une demi-journée)
+        - moyen (une à deux journées)
+        - long (plusieurs jours)
+    validations:
+      required: true

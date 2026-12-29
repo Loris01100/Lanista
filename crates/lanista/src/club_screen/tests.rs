@@ -821,9 +821,9 @@ fn a_declared_rivalry_is_told_and_alerted() {
 #[test]
 fn three_seasons_where_a_club_becomes_a_rival_one_closes_and_one_is_founded() {
     let data = Rc::new(DesignData::load().unwrap());
-    // Seed 5: since the first fighter is a starter, seeds 1 to 4 make no rival within
-    // three seasons.
-    let mut screen = screen(5);
+    // Seed 11: since shooters step aside from pillars and the fearful stop backing away
+    // in a standoff, seeds 1 to 10 make no rival, or close no club, within three seasons.
+    let mut screen = screen(11);
     let mut rivalry = None;
     let (mut closed, mut founded) = (false, false);
     for _ in 0..3 * u64::from(data.calendar.season_weeks()) {
@@ -888,7 +888,7 @@ fn three_seasons_where_a_club_becomes_a_rival_one_closes_and_one_is_founded() {
             .any(|l| l.contains(" a battu ") || l.contains(" a tué ")),
         "{lines:?}"
     );
-    assert!(closed && founded);
+    assert!(closed && founded, "closed {closed} founded {founded}");
     // Every relation away from neutral tells why.
     for (&club, relation) in &screen.state.relations {
         assert!(relation.score == 0 || !screen.relation_lines(club).is_empty());

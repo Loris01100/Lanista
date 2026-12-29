@@ -573,6 +573,7 @@ menu-new-game-started = New game, { $club }, { $wealth } club { $continent }, se
 confirm-new-game = Start a new game with { $club }, { $wealth } club { $continent }? The current game will be lost if it is not saved.
 confirm-load = Load slot { $slot } ({ $game })? The current game will be lost if it is not saved.
 confirm-overwrite = Overwrite slot { $slot } ({ $game })?
+confirm-older-autosaves = The autosave cannot be read; playing this game will gradually erase the earlier ones, including this one: { $game }.
 menu-language = Language:
 
 pending-market = Market: { $what }
@@ -982,6 +983,11 @@ options-graphics = Graphics
 options-audio = Audio
 options-language = Language
 close = Close
+bug-report = Report a bug
+bug-report-hint = Gathers the crash report, the last three autosaves and your settings in an archive to attach to the report.
+bug-report-written = Archive created: { $path }
+bug-report-issues = Report the bug on GitHub, with the archive attached
+bug-report-failed = Could not create the archive: { $error }
 
 fighter-number = fighter { $number }
 result-time-up = Time is up: nobody wins the fight.
@@ -1090,6 +1096,8 @@ elimination-standing = { $fighter }: { $damage } damage, { $danger ->
 ## Main menu
 
 title-continue = Continue
+title-autosave-unreadable = The last autosave is unreadable or missing.
+title-continue-older = Resume the previous one
 title-load = Load a game
 title-new-game = New game
 title-quit = Quit

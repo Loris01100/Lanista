@@ -1,11 +1,13 @@
 //! The options, laid over the screen from the main menu, a button of the club's top
-//! bar or the fight's pause menu: graphics, audio and language in tabs, kept for the next launches.
+//! bar or the fight's pause menu: graphics, audio and language in tabs, kept for the next
+//! launches, and « Signaler un bug ».
 
-use std::cell::Cell;
-use std::path::Path;
+use std::cell::{Cell, RefCell};
+use std::path::{Path, PathBuf};
 
 use reesch::{Audio, egui};
 
+use crate::bug_report;
 use crate::lang::{self, tr};
 use crate::saves::{self, Display};
 
@@ -30,6 +32,8 @@ thread_local! {
     static DISPLAY: Cell<Display> = Cell::new(Display::default());
     /// The tab shown, the same when the options open again.
     static TAB: Cell<Tab> = Cell::new(Tab::default());
+    /// The last bug report's archive, or why it could not be written.
+    static REPORT: RefCell<Option<Result<PathBuf, String>>> = const { RefCell::new(None) };
 }
 
 /// Puts the window in full screen or not and sizes the interface and its text as
@@ -78,6 +82,10 @@ pub fn window(
             Tab::Language => language = language_tab(ui),
         }
         ui.separator();
+        if let Some(folder) = folder {
+            report_bug(ui, folder);
+            ui.separator();
+        }
         close = ui.button(tr!("close")).clicked();
     });
     if close || modal.should_close() {
@@ -97,6 +105,31 @@ pub fn window(
         failed = Some(e);
     }
     failed.map(|e| tr!("save-failed", error = e.to_string()))
+}
+
+/// « Signaler un bug »: the archive of `bug_report` written in `folder` and shown in the
+/// file manager, then its path and the link to the issues.
+fn report_bug(ui: &mut egui::Ui, folder: &Path) {
+    REPORT.with_borrow_mut(|report| {
+        if ui.button(tr!("bug-report")).clicked() {
+            let seconds = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs());
+            let written = bug_report::write(folder, seconds);
+            if let Ok(path) = &written {
+                bug_report::reveal(path);
+            }
+            *report = Some(written.map_err(|e| e.to_string()));
+        }
+        match report {
+            None => ui.label(tr!("bug-report-hint")),
+            Some(Ok(path)) => {
+                ui.label(tr!("bug-report-written", path = path.display().to_string()));
+                ui.hyperlink_to(tr!("bug-report-issues"), bug_report::ISSUES)
+            }
+            Some(Err(e)) => ui.label(tr!("bug-report-failed", error = e.clone())),
+        };
+    });
 }
 
 /// Full screen, the interface's and the text's sizes and the cutscenes, changed in `display`.

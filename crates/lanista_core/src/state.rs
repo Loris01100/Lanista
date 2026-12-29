@@ -20,7 +20,7 @@ use crate::fighter::fame::{Fame, FightResult};
 use crate::fighter::percent_of;
 use crate::fighter::traits::Trait;
 use crate::journal::Journal;
-use crate::ludus::{Ludus, LudusMove};
+use crate::ludus::Ludus;
 use crate::market::{Move, SaleOffer, Target, value};
 use crate::names::ClubName;
 use crate::relations::{Club, Reason, Relation, Standing, StandingRules, TieRules};
@@ -53,12 +53,8 @@ const REST: WeekPlan = WeekPlan {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GameState {
     /// The player's club's name, chosen or drawn at the start; no rival club takes it.
-    /// Empty in a save from before the club had one, until it is loaded
-    /// (`GameState::open_world`).
-    #[serde(default)]
     pub name: ClubName,
     /// The key of the culture its name is of, in `data/names.ron`.
-    #[serde(default)]
     pub culture: String,
     /// Number of the next week to play, from 1.
     pub week: u64,
@@ -96,25 +92,19 @@ pub struct GameState {
     /// The staff candidates on the market, for the club and the rival clubs alike;
     /// one hired leaves it.
     pub staff_market: Vec<Candidate>,
-    /// Its plots and their buildings; given its starting plots when the world opens,
-    /// in a save from before it had one too.
-    #[serde(default)]
+    /// Its plots and their buildings.
     pub ludus: Ludus,
     /// What happened in the world, oldest first, over the last `WorldRules::news_weeks`.
     pub news: Vec<News>,
     /// Each rival club's relation with the player's club, by its index; a club
     /// missing has a relation of 0.
     pub relations: BTreeMap<usize, Relation>,
-    /// The club's weeks, as its screen tells them again; empty in a save from before
-    /// it was kept.
-    #[serde(default)]
+    /// The club's weeks, as its screen tells them again.
     pub journal: Journal,
     /// The last `CareerFighter::id` given.
-    #[serde(default)]
     pub last_fighter_id: u64,
     /// The free agents offered as the club's first fighter, one of each class, by
     /// index (`found`); empty once one is picked, or in a game started with its own.
-    #[serde(default)]
     pub starters: Vec<usize>,
     /// The only source of chance after the start: same seed and decisions, same game.
     pub rng: ChaCha8Rng,
@@ -420,6 +410,21 @@ impl GameState {
         }
     }
 
+    /// The suggested decisions, and every free agent asked to sign on its own terms
+    /// until the club is full: a club that stays in activity over the seasons, for the
+    /// benches, the tools and the tests that play long games on their own.
+    #[must_use]
+    pub fn recruiting_decisions(&self, data: &DesignData) -> Decisions {
+        Decisions {
+            // The club full, or a fighter gone, `may_move` drops the move at its turn.
+            moves: (0..self.free_agents.len())
+                .map(|a| Move::Sign(a, Self::asked_terms(&self.free_agents[a], data)))
+                .filter(|&m| self.may_move(m, data))
+                .collect(),
+            ..self.suggested_decisions(data)
+        }
+    }
+
     /// [`GameState::ordered_plan`] under the club's fighter `i`'s own orders.
     #[must_use]
     pub fn suggested_plan(&self, i: usize, data: &DesignData) -> WeekPlan {
@@ -708,27 +713,40 @@ impl GameState {
         self.staff.training_cost(data.economy.training_cost)
     }
 
-    /// Which of the club's fighters `next_week` would cut the week of (`plans`, in club
-    /// order) for want of money: no care, or rest instead. Paid one after the other as
-    /// the week does, the salaries first, then the `ludus` moves and the buildings'
-    /// upkeep, each fighter's upkeep and wage after its week; no fight's earnings are
-    /// counted, so the forecast errs on the safe side.
+    /// Which of the club's fighters `next_week` would cut the week of (the plans of
+    /// `decisions`, in club order) for want of money: no care, or rest instead. Paid one
+    /// after the other as the week does, the salaries first, after the changes of staff,
+    /// then the ludus's moves and the buildings' upkeep, each fighter's upkeep and wage
+    /// after its week. The market moves are not counted, nor any fight's earnings, so
+    /// that a fight errs on the safe side.
     #[must_use]
-    pub fn unpaid(&self, plans: &[WeekPlan], ludus: &[LudusMove], data: &DesignData) -> Vec<bool> {
-        let costs = (self.training_cost(data), self.staff_effects(data).medicine);
-        let care = self.care_rules(data);
-        let mut left = self.money - self.staff.salaries().map(i64::from).sum::<i64>();
+    pub fn unpaid(&self, decisions: &Decisions, data: &DesignData) -> Vec<bool> {
+        let shares = i64::from(self.salary_shares(data));
+        let (mut staff, mut market) = (self.staff.clone(), self.staff_market.clone());
+        staff::make_moves(
+            &mut staff,
+            &mut market,
+            &decisions.staff,
+            self.money / shares,
+        );
+        let salaries: i64 = staff.salaries().map(i64::from).sum();
+        let mut left = self.money - salaries * shares;
         let mut site = self.ludus.clone();
-        for &m in ludus {
+        for &m in &decisions.ludus {
             left -= site.make(m, left, &data.ludus).map_or(0, i64::from);
         }
         left -= i64::from(site.week(&data.ludus).0);
+        let costs = (
+            staff.training_cost(data.economy.training_cost),
+            staff.with_ludus(&site, &data.ludus).medicine,
+        );
+        let care = costs.1.care_rules(&data.fighter.care);
         let upkeep = site
             .effects(&data.ludus)
             .fighter_upkeep(data.economy.upkeep);
         self.fighters
             .iter()
-            .zip(plans)
+            .zip(&decisions.plans)
             .map(|(f, &plan)| {
                 if f.status != Status::Active {
                     return false;

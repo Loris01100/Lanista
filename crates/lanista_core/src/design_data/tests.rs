@@ -1,0 +1,309 @@
+use super::*;
+use crate::colosseum::Continent;
+
+const CLASSES: &str = include_str!("../../../../data/classes.ron");
+const COMBAT: &str = include_str!("../../../../data/combat.ron");
+const FIGHTER: &str = include_str!("../../../../data/fighter.ron");
+const CALENDAR: &str = include_str!("../../../../data/calendar.ron");
+const ECONOMY: &str = include_str!("../../../../data/economy.ron");
+const WORLD: &str = include_str!("../../../../data/world.ron");
+const NAMES: &str = include_str!("../../../../data/names.ron");
+const STAT_MODEL: &str = include_str!("../../../../data/stat_model.ron");
+const LUDUS: &str = include_str!("../../../../data/ludus.ron");
+const LEARNING: &str = include_str!("../../../../data/learning.ron");
+
+#[test]
+fn shipped_data_loads() {
+    let data = DesignData::from_ron(
+        CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
+    )
+    .unwrap();
+    assert_eq!(data.classes.len(), 3);
+    for class in &data.classes {
+        assert_eq!(class.loadouts.len(), 2, "{}", class.key);
+        for (i, loadout) in class.loadouts.iter().enumerate() {
+            assert_eq!(class.spells_in(i).len(), 3, "{}", class.key);
+            if let Some(spell) = &loadout.spell {
+                assert_eq!(
+                    class.spells_in(i)[1],
+                    loadout.shot(spell.clone()),
+                    "{}",
+                    loadout.key
+                );
+            }
+            let weapon = data.combat.weapons.get(&loadout.weapon).cloned();
+            assert_eq!(
+                loadout.auto_attack,
+                weapon.map(|w| loadout.shot(w)),
+                "{}",
+                loadout.key
+            );
+        }
+        assert_eq!(class.loadout(9), class.loadouts.first());
+    }
+    // The double dague lays two mines a cast, the dague and bouclier one.
+    let mines = |loadout| data.classes[1].spells_in(loadout)[2].blows;
+    assert_eq!((mines(0), mines(1)), (1, 2));
+    // ... and throws faster: its off hand throws too.
+    let throw = |loadout| data.classes[1].spells_in(loadout)[1].cooldown;
+    assert!(throw(1) < throw(0));
+    // The hunter's heavy bow shoots harder and slower than the light one, its trap
+    // alike in both, and slows it down.
+    let hunter = &data.classes[2];
+    assert_eq!(hunter.key, "chasseur");
+    let (heavy, light) = (hunter.spells_in(0), hunter.spells_in(1));
+    for (h, l) in heavy.iter().zip(&light) {
+        if h.mine {
+            assert_eq!(h, l);
+        } else {
+            assert!(h.power > l.power && h.cooldown > l.cooldown, "{}", h.name);
+        }
+    }
+    let attacks = hunter
+        .loadouts
+        .iter()
+        .map(|l| l.auto_attack.clone().unwrap());
+    let [heavy_attack, light_attack]: [SpellData; 2] =
+        attacks.collect::<Vec<_>>().try_into().unwrap();
+    assert!(heavy_attack.power > light_attack.power);
+    assert!(hunter.loadouts[0].speed_percent < hunter.loadouts[1].speed_percent);
+    assert_eq!(data.calendar.season_weeks(), 30);
+    // Five continents, each with its major colosseum and one or two minor ones, one
+    // of them free to enter: the safety net; Arles first, where one starts.
+    let world = &data.world;
+    for continent in Continent::ALL {
+        let here: Vec<_> = world.colosseums_of(continent).collect();
+        assert!((2..=3).contains(&here.len()), "{continent:?}");
+        let first = world.colosseum(world.first_colosseum(continent)).unwrap();
+        assert_eq!((first.continent, first.purses.entry_fee), (continent, 0));
+    }
+    assert_eq!(world.colosseums[0].key, "arles");
+    assert_eq!(world.first_colosseum(Continent::Europe).0, 0);
+}
+
+#[test]
+fn finds_a_class_by_id() {
+    let data = DesignData::from_ron(
+        CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
+    )
+    .unwrap();
+    assert_eq!(data.class(ClassId(2)), data.classes.get(2));
+    assert_eq!(data.class(ClassId(3)), None);
+}
+
+#[test]
+fn rejects_unknown_fields() {
+    let typo = r#"[(name: "X", max_mana: 0, max_endurance: 0, mana_per_second: 0, endurance_per_second: 0, spels: [])]"#;
+    assert!(matches!(
+        DesignData::from_ron(
+            typo, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING
+        ),
+        Err(LoadError::Ron {
+            file: CLASSES_FILE,
+            ..
+        })
+    ));
+}
+
+#[test]
+fn rejects_values_the_game_would_panic_on() {
+    let field = |classes: &str, fighter: &str| match DesignData::from_ron(
+        classes, COMBAT, fighter, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
+    ) {
+        Err(LoadError::Invalid { field, .. }) => field,
+        other => panic!("expected an invalid field, got {other:?}"),
+    };
+    assert_eq!(field("[]", FIGHTER), "classes");
+    let unarmed = CLASSES.replacen("weapon: \"sword\"", "weapon: \"fork\"", 1);
+    assert_eq!(field(&unarmed, FIGHTER), "weapon");
+    let nowhere = CLASSES.replacen("area: 2.0", "area: -1.0", 1);
+    assert_eq!(field(&nowhere, FIGHTER), "area");
+    let unlaid = CLASSES.replacen(
+        "mine: true,
+                trap:",
+        "trap:",
+        1,
+    );
+    assert_eq!(field(&unlaid, FIGHTER), "trap");
+    let rooted = CLASSES.replacen("speed_percent: 85", "speed_percent: 0", 1);
+    assert_eq!(field(&rooted, FIGHTER), "speed_percent");
+    let upside_down = FIGHTER.replacen("start_age: (20, 30)", "start_age: (30, 20)", 1);
+    assert_eq!(field(CLASSES, &upside_down), "career.start_age");
+    let stronger = FIGHTER.replacen(
+        "off_hand_attack_percent: 85",
+        "off_hand_attack_percent: 185",
+        1,
+    );
+    assert_eq!(
+        field(CLASSES, &stronger),
+        "equipment.off_hand_attack_percent"
+    );
+    let bald = FIGHTER.replacen(r#"hair: ["short", "long"]"#, "hair: []", 1);
+    assert_eq!(field(CLASSES, &bald), "appearance.hair");
+    let still = FIGHTER.replacen("(-1.0, 0.0, 0.0), ", "", 1);
+    assert_eq!(field(CLASSES, &still), "appearance.head_frames");
+    let unknown = FIGHTER.replacen(
+        r#"loadout: Some("heavy-bow")"#,
+        r#"loadout: Some("sling")"#,
+        1,
+    );
+    assert_eq!(field(CLASSES, &unknown), "appearance.classes");
+    let foreign_look = FIGHTER.replacen(r#""gladiateur": ["#, r#""spartiate": ["#, 1);
+    assert_eq!(field(CLASSES, &foreign_look), "appearance.classes");
+    let not_a_chance = FIGHTER.replacen("worsening_chance: 0.5", "worsening_chance: 1.5", 1);
+    assert_eq!(field(CLASSES, &not_a_chance), "illness.worsening_chance");
+    let no_week =
+        "(competition_weeks: 0, great_event_weeks: 0, off_season_weeks: 0, first_year: 680)";
+    assert!(matches!(
+        DesignData::from_ron(
+            CLASSES, COMBAT, FIGHTER, no_week, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING
+        ),
+        Err(LoadError::Invalid {
+            field: "season",
+            ..
+        })
+    ));
+    let upside_down = COMBAT.replacen("min_percent: 25", "min_percent: 99", 1);
+    assert!(matches!(
+        DesignData::from_ron(
+            CLASSES,
+            &upside_down,
+            FIGHTER,
+            CALENDAR,
+            ECONOMY,
+            WORLD,
+            NAMES,
+            STAT_MODEL,
+            LUDUS,
+            LEARNING
+        ),
+        Err(LoadError::Invalid {
+            field: "accuracy",
+            ..
+        })
+    ));
+    let combat_field = |combat: &str| match DesignData::from_ron(
+        CLASSES, combat, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
+    ) {
+        Err(LoadError::Invalid { field, .. }) => field,
+        other => panic!("expected an invalid field, got {other:?}"),
+    };
+    let faithful = COMBAT.replacen("break_fighting: 3", "break_fighting: 1", 1);
+    assert_eq!(combat_field(&faithful), "melee.pacts.break_fighting");
+    let alone = COMBAT.replacen("max_fighters: 20", "max_fighters: 1", 1);
+    assert_eq!(combat_field(&alone), "melee.max_fighters");
+    let stuck = COMBAT.replacen("speed_percent: 70", "speed_percent: 0", 1);
+    assert_eq!(combat_field(&stuck), "arenas");
+    let tiny = COMBAT.replacen("height: 6.0,", "height: 3.0,", 1);
+    assert_eq!(combat_field(&tiny), "arenas");
+    let against_the_wall = COMBAT.replacen("(x: 10.0, y: 4.0,", "(x: 10.0, y: 1.5,", 1);
+    assert_eq!(combat_field(&against_the_wall), "arenas");
+    let no_way_out = COMBAT.replacen("door: (x: 4.0, y: 0.0)", "door: (x: 4.0, y: 3.0)", 1);
+    assert_eq!(combat_field(&no_way_out), "arenas");
+}
+
+#[test]
+fn rejects_a_world_the_game_could_not_play() {
+    let not_free = WORLD.replacen("entry_fee: 0", "entry_fee: 5", 1);
+    assert!(matches!(
+        DesignData::from_ron(
+            CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, &not_free, NAMES, STAT_MODEL, LUDUS,
+            LEARNING
+        ),
+        Err(LoadError::Invalid {
+            field: "colosseums",
+            ..
+        })
+    ));
+    let world_field = |world: &str, names: &str| match DesignData::from_ron(
+        CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, world, names, STAT_MODEL, LUDUS, LEARNING,
+    ) {
+        Err(LoadError::Invalid { field, .. }) => field,
+        other => panic!("expected an invalid field, got {other:?}"),
+    };
+    let unknown = WORLD.replacen(r#"(2, "oceanie")"#, r#"(2, "atlantide")"#, 1);
+    assert_eq!(world_field(&unknown, NAMES), "clubs.cultures");
+    let nameless = NAMES.replacen(r#"clubs: ["whare", "pa"]"#, "clubs: []", 1);
+    assert_eq!(world_field(WORLD, &nameless), "cultures");
+    let empty = WORLD.replacen("count: 40", "count: 0", 1);
+    assert_eq!(world_field(&empty, NAMES), "clubs.count");
+    let crowded = WORLD.replacen("max: 100", "max: 39", 1);
+    assert_eq!(world_field(&crowded, NAMES), "clubs.max");
+    let barren = WORLD.replacen(", Oceania: Kelp", "", 1);
+    assert_eq!(world_field(&barren, NAMES), "elements");
+    let doomed = WORLD.replacen("ruined_seasons: 2", "ruined_seasons: 0", 1);
+    assert_eq!(world_field(&doomed, NAMES), "clubs.ruined_seasons");
+    let muddled = WORLD.replacen("tense: (from: -59", "tense: (from: 30", 1);
+    assert_eq!(world_field(&muddled, NAMES), "relations.standings");
+    let free = WORLD.replacen("price_percent: 85", "price_percent: 0", 1);
+    assert_eq!(world_field(&free, NAMES), "relations.standings");
+    // Oceania's clubs with no culture of their own, or no free colosseum.
+    let uprooted = NAMES.replacen("continent: Oceania", "continent: Europe", 1);
+    assert_eq!(world_field(WORLD, &uprooted), "clubs.cultures");
+    let dear = ["nan_madol", "rapa_nui"]
+        .iter()
+        .fold(WORLD.to_owned(), |world, key| {
+            let free = format!(
+                r#"key: "{key}",
+            continent: Oceania,
+            arena: Sand,
+            prestige: 1,
+            residents: 8,
+            purses: (entry_fee: 0"#
+            );
+            world.replacen(&free, &free.replace("entry_fee: 0", "entry_fee: 5"), 1)
+        });
+    assert_ne!(dear, WORLD);
+    assert_eq!(world_field(&dear, NAMES), "colosseums");
+    let nowhere = WORLD.replacen("(1, Oceania)", "(0, Oceania)", 1);
+    assert!(
+        DesignData::from_ron(
+            CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, &nowhere, &uprooted, STAT_MODEL, LUDUS,
+            LEARNING,
+        )
+        .is_ok()
+    );
+}
+
+#[test]
+fn shipped_form_rules_triple_risk_at_form_0() {
+    let data = DesignData::from_ron(
+        CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
+    )
+    .unwrap();
+    assert!((data.fighter.form.risk_factor - 2.0).abs() < f64::EPSILON);
+}
+
+#[test]
+fn rejects_a_ludus_the_game_could_not_play() {
+    let field = |ludus: &str| match DesignData::from_ron(
+        CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, ludus, LEARNING,
+    ) {
+        Err(LoadError::Invalid { field, .. }) => field,
+        other => panic!("expected an invalid field, got {other:?}"),
+    };
+    assert_eq!(field(&LUDUS.replacen("start: 4", "start: 12", 1)), "start");
+    let generous = LUDUS.replacen("[100, 60, 30]", "[100, 160, 30]", 1);
+    assert_eq!(field(&generous), "copy_percents");
+    let orphan = LUDUS.replacen(r#"family: "soins""#, r#"family: "forge""#, 1);
+    assert_eq!(field(&orphan), "buildings");
+}
+
+#[test]
+fn rejects_reward_weights_negative_or_not_a_number() {
+    let invalid = |learning: &str| {
+        matches!(
+            DesignData::from_ron(
+                CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS,
+                learning,
+            ),
+            Err(LoadError::Invalid {
+                file: LEARNING_FILE,
+                ..
+            })
+        )
+    };
+    assert!(invalid(&LEARNING.replacen("win: 1.0", "win: -1.0", 1)));
+    assert!(invalid(&LEARNING.replacen("damage: 1.0", "damage: NaN", 1)));
+    assert!(!invalid(LEARNING));
+}

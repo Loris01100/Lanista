@@ -85,7 +85,7 @@ Repères : **[S]** une session, **[M]** quelques sessions, **[L]** gros chantier
 
 ## 6. Suppressions possibles
 
-56. `GameState::start`, gardé pour les tests à côté de `found` : migrer les tests et le supprimer.
+56. Fait : le constructeur gardé pour les tests à côté de `GameState::found` est supprimé.
 57. `assets/placeholder/` (des WAV), dès que de vrais sons existent (✗PC).
 58. Les sections faites ou obsolètes de [Propositions.md](Propositions.md).
 59. Un AGENTS.md plus court, qui renvoie le détail aux docs, comme le prévoit déjà l'accueil des contributeurs.

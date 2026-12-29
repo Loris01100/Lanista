@@ -63,10 +63,8 @@ pub struct WeekSummary {
     pub wealth: Option<Wealth>,
     /// The ranking before the fights of each colosseum the club's fighters fought in,
     /// in the order of their first fight there: set against the ranking after the week.
-    #[serde(default)]
     pub rankings_before: Vec<(ColosseumId, Vec<Rating>)>,
     /// The ludus's plots whose construction ended this week.
-    #[serde(default)]
     pub built: Vec<usize>,
 }
 

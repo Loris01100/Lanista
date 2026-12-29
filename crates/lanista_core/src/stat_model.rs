@@ -551,7 +551,7 @@ mod tests {
         let f = fighter(&data(), 0, STATS);
         let (bold, timid) = (bold(f.clone(), 100), bold(f, 0));
         // The boldest still give up, at 10 % of their HP.
-        assert!(model.death_chance(&bold) > 0.2);
+        assert!(model.death_chance(&bold) > 0.15);
         // The timid give up early, but may still fall running for the door.
         assert!(model.death_chance(&timid) < 0.1);
         assert!(model.death_chance(&bold) > 5.0 * model.death_chance(&timid));

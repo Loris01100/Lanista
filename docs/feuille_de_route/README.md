@@ -4,14 +4,13 @@ Version du 11 octobre 2026. Ce document remplace la partie technique du plan de 
 
 ## En cours / prochaine étape
 
-À jour au 8 décembre 2026.
+À jour au 11 décembre 2026.
 
-- **Terminées** : phases 0 à 6 bis. Tags `phase-0` à `phase-6` ; les phases « bis » n'ont pas de tag, un tag ne marque que le jalon d'une phase numérotée.
+- **Terminées** : phases 0 à 6 bis, et [7 bis](phase-7-bis.md), le ludus (étapes 1 à 5 faites, jalon `three_seasons_where_the_player_builds_a_renowned_school_and_loses_it_while_rivals_build` vert). Tags `phase-0` à `phase-6` ; les phases « bis » n'ont pas de tag, un tag ne marque que le jalon d'une phase numérotée.
 - **En cours** :
-  - [phase 7 bis](phase-7-bis.md), le ludus : étapes 1 (plan et bâtiments en données) et 3 (l'écran) faites ;
   - [phase 7](phase-7.md), l'IA apprenante : environnement, entraînement et inférence faits, les modèles de `assets/ai/` ne sont que des remplaçants en attendant le vrai entraînement ;
   - [phase 5 bis](phase-5-bis.md) s'enrichit encore au fil des besoins.
-- **Prochaine étape** : l'étape 2 de la phase 7 bis, les effets des bâtiments.
+- **Prochaine étape** : le vrai entraînement de la phase 7, jusqu'à son jalon (le modèle appris bat nettement l'IA scriptée, mesuré par le binaire `learned`), puis la [phase 8](phase-8.md), les grands événements.
 
 ## Changement de cap
 
@@ -36,20 +35,31 @@ Ce qui ne change pas : la règle d'or. La logique du jeu est séparée de l'affi
 | Interface | egui (intégration macroquad) | Tableaux, listes, fiches, pop-ups ; thème à travailler |
 | Hasard reproductible | `rand` + `rand_chacha` | Une graine par combat |
 | Maths déterministes | `libm` | Mêmes résultats de `sin`, `sqrt`, etc. sur toutes les plateformes |
-| Sérialisation | `serde`, `serde_json`, `ron` | JSON pour les sauvegardes, RON pour les données de design |
-| Compression des sauvegardes | `flate2` | GZip, seulement si besoin |
-| Historique volumineux | `rusqlite` | Seulement si le JSON devient trop lourd |
+| Sérialisation | `serde`, `serde_json`, `ron` | JSON compact (sans indentation) pour les sauvegardes, RON pour les données de design |
+| Compression des sauvegardes | `flate2` | GZip, écarté pour l'instant (voir ci-dessous) |
+| Historique volumineux | `rusqlite` | Écarté pour l'instant (voir ci-dessous) |
 | Parallélisme des simulations | `rayon` | Simulation de masse, calibration |
 | Inférence ML | `tract` (100 % Rust) | Derrière le trait commun d'IA ; préféré à `ort` en phase 0 : aucune bibliothèque native à livrer |
 | Pont Python | `pyo3` + `maturin` | Le moteur de combat devient un module Python |
 | Entraînement | Python, Gymnasium, Stable-Baselines3 (PPO) | Environnement virtuel `venv` |
 | Steam | crate `steamworks` | Succès, sauvegarde cloud |
 | Tests | `cargo test`, `proptest`, `insta` | Invariants, combats de référence |
-| Mesures de performance | `criterion` | Vitesse de simulation |
-| Qualité | `rustfmt`, `clippy` | Lancés en CI |
+| Mesures de performance | `criterion`, `gungraun` | Vitesse de simulation (`criterion`, à la main) ; instructions comptées sous Valgrind (`gungraun`, banc `instructions`, Linux seulement) |
+| Qualité | `rustfmt`, `clippy`, `cargo-mutants`, `gungraun` | Lancés en CI ; sur les pull requests, en avertissement : `cargo mutants --in-diff` sur les lignes de `lanista_core` qu'elles changent (job `mutants`, sauf vers `main`), et les instructions d'une décision en mêlée (IA utilitaire et apprise), d'un tick de mêlée à 20 et d'une semaine du monde comparées à celles de la base, au-delà de +10 % (job `instructions`) |
 | Éditeur | VS Code + rust-analyzer + CodeLLDB | CodeLLDB pour le débogueur |
 | Sprites | Aseprite, Kenney.nl, OpenGameArt | Export en spritesheets PNG, formats dans [Formats_graphiques.md](../Formats_graphiques.md) |
 | Versionnage | Git + Git LFS + GitHub | LFS pour les PNG, sons, fichiers Aseprite |
+
+Taille des sauvegardes, mesurée avec l'outil `save_size` (graine 7, décisions suggérées, places libres du club pourvues par des agents libres : `GameState::recruiting_decisions`, version optimisée) :
+
+| Saisons | Sauvegarde | Écriture | Lecture | État en mémoire | Combattants partis (part du poids) |
+|---|---|---|---|---|---|
+| 1 | 0,7 Mo | 1 ms | 16 ms | 0,5 Mo | 15 % |
+| 10 | 2,5 Mo | 4 ms | 55 ms | 2,7 Mo | 49 % |
+| 25 | 5,9 Mo | 8 ms | 109 ms | 7,3 Mo | 63 % |
+| 50 | 12,7 Mo | 26 ms | 357 ms | 18,4 Mo | 70 % |
+
+La sauvegarde grossit d'environ 0,2 Mo par saison au début, 0,3 Mo vers la cinquantième, car les combattants partis et le journal du club s'accumulent. L'état en mémoire est mesuré par un allocateur qui compte les octets d'un clone de l'état (sans la capacité inutilisée des `Vec`). Une semaine, au début d'une saison, prend environ 26 ms dans une partie neuve, 20 ms après dix saisons et 52 ms après cinquante (banc `world`, phase 6). Les combattants des clubs de l'ordinateur font environ 60 % du poids, le journal du club 20 %, et les combattants qui ne sont plus actifs (morts, retraités, vendus, libérés) la moitié à dix saisons : c'est l'histoire du monde, qui croît sans fin. L'indentation multipliait la taille par 2,6 : la sauvegarde s'écrit désormais sans. GZip la diviserait encore par 8 environ (mesuré quand le club du joueur restait vide), et un historique à part dans SQLite allégerait le JSON des combattants partis : le seuil fixé était qu'une partie de cinquante saisons dépasse une dizaine de Mo, ou que l'écriture devienne sensible. Mesuré avec un club en activité (issue #117) : le seuil est passé vers la quarantième saison, et la cinquantième pèse 12,7 Mo, écrite en 26 ms et relue en un tiers de seconde. L'écriture reste insensible, mais compresser la sauvegarde, ou archiver les combattants partis, est à décider. Le test `ten_seasons_save_small_and_reload` borne la sauvegarde de dix saisons à 3,2 Mo pour qu'une régression se voie, et `fifty_seasons_save_under_fifteen_megabytes_and_reload` (ignoré, vingt secondes : `cargo test -p lanista_core fifty_seasons -- --ignored`) celle de cinquante saisons à 15 Mo.
 
 Toutes les versions de crates sont figées par le `Cargo.lock`, versionné dans le dépôt puisque le projet produit un exécutable.
 
@@ -251,7 +261,7 @@ Chaque phase a son fichier : ce qu'elle contient, comment elle est faite, son ja
 | Récompenses mal conçues | Comportements absurdes | Récompenses simples, revoir des combats régulièrement |
 | Performances en mêlée à 20 avec multi-vue | Ralentissements | IA à basse fréquence, mesures `criterion`, nombre de vignettes limité |
 | Écart entre modèle statistique et vrais combats | Résultats incohérents | Outil `compare`, recalibrage après chaque changement d'équilibrage |
-| Monde de 40 clubs et jusqu'à 15 colisées | Saisons lentes, sauvegarde lourde, équilibre perdu | Combats entre clubs de l'ordinateur par le modèle statistique, mesure d'une saison, recalibrage par étapes |
+| Monde de 40 clubs et jusqu'à 15 colisées | Saisons lentes, sauvegarde lourde, équilibre perdu | Combats entre clubs de l'ordinateur par le modèle statistique, mesure d'une saison, sauvegarde mesurée par `save_size` et bornée par un test, recalibrage par étapes |
 | Graphismes et sons sans auteur désigné | Jeu publié avec des formes et des sons provisoires, ou phase 9 bloquée | Décider tôt qui les produit (points ouverts), formats fixés dans [Formats_graphiques.md](../Formats_graphiques.md) pour remplacer les fichiers sans toucher au code |
 | Temps de compilation | Itérations lentes | Workspace découpé, profil dev optimisé pour les dépendances, données en RON hors du code |
 
@@ -265,4 +275,4 @@ Chaque phase a son fichier : ce qu'elle contient, comment elle est faite, son ja
 - [ ] Production des graphismes et des sons (sprites, arènes, effets, interface, musique), à décider avant la phase 9 : dessinés soi-même dans Aseprite, repris de bibliothèques libres (Kenney.nl en CC0, OpenGameArt en vérifiant la licence de chaque fichier), ou commandés à un artiste et un compositeur (budget, droits cédés par contrat). Le choix dépend aussi de la licence retenue pour les graphismes et les sons (point suivant). Inventaire de ce qui est provisoire : [phase 9](phase-9.md).
 - [ ] Extraction du moteur dans son propre dépôt : à reconsidérer après la publication, pas avant.
 - [x] Licence : le jeu sera gratuit, sans microtransactions, et son code open-source sur GitHub. Tranché le 8 décembre 2026 : le code sous MIT ou Apache-2.0 au choix (`LICENSE-MIT`, `LICENSE-APACHE`, `license` dans `[workspace.package]`, que `deny.toml` vérifie maintenant pour les crates du workspace), tout `assets/` (graphismes, sons, textes, modèles) tous droits réservés (`assets/LICENSE`), sauf les fichiers repris d'ailleurs, qui gardent leur licence (les polices, sous OFL ; crédits prévus en [phase 9](phase-9.md)).
-- [ ] Ouverture aux contributeurs : la langue des documents de conception (en français pour l'instant), un CONTRIBUTING (règles de déterminisme, outils) et des modèles d'issues.
+- [x] Ouverture aux contributeurs : tranché le 14 décembre 2026. [`CONTRIBUTING.md`](../../CONTRIBUTING.md), en anglais comme le README racine, donne les prérequis, les commandes de vérification, l'architecture, les règles de déterminisme, le format des commits, les branches et les licences. Les documents de conception (`docs/`) restent en français et font foi ; le code et les pull requests sont en anglais ; les formulaires d'issues restent en français mais acceptent une issue écrite en anglais.

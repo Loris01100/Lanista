@@ -208,7 +208,6 @@ pub struct Contract {
     /// Paid each week.
     pub wage: u32,
     /// Paid for each duel it wins.
-    #[serde(default)]
     pub win_bonus: u32,
     /// The season at whose off-season start the fighter leaves, a free agent, unless
     /// renewed during it.

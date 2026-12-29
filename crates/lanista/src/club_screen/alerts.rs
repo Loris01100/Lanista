@@ -52,8 +52,7 @@ impl ClubScreen {
     /// Which of the club's fighters the money will not pay the week of, as decided
     /// (`GameState::unpaid`).
     pub(super) fn unpaid(&self) -> Vec<bool> {
-        self.state
-            .unpaid(&self.decisions.plans, &self.decisions.ludus, &self.data)
+        self.state.unpaid(&self.decisions, &self.data)
     }
 
     /// What needs the player's attention before the week, each with the view where

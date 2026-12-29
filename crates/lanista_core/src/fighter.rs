@@ -235,6 +235,9 @@ pub struct Fighter {
     pub shield_percent: u32,
     /// Its loadout, an index of its class's `loadouts`; only drawn, like `off_hand`.
     pub loadout: usize,
+    /// How at ease it is with its loadout, from 0 to 100 (`EaseRules`); its effects are in
+    /// `stats`, only its AI reads it. 100 for a fighter built by hand.
+    pub ease: u32,
     /// How it is drawn; no effect on the fight.
     pub appearance: Appearance,
     /// The learned AI that plays it; the utility AI without one (see `duel::ais`).
@@ -352,6 +355,7 @@ impl Fighter {
                 .loadout(loadout)
                 .map_or(OffHand::Free, |l| l.off_hand),
             shield_percent: 100,
+            ease: 100,
             loadout,
             appearance: Appearance::default(),
             model: None,

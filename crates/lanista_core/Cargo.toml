@@ -24,12 +24,20 @@ criterion = "0.8.2"
 insta = "1.49.0"
 proptest = "1.12.0"
 
+# Valgrind runs on Linux only: elsewhere, the instructions bench is an empty program.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gungraun = "0.20.1"
+
 [[bench]]
 name = "melee"
 harness = false
 
 [[bench]]
 name = "world"
+harness = false
+
+[[bench]]
+name = "instructions"
 harness = false
 
 # No doctests: rustdoc would only compile an empty run.

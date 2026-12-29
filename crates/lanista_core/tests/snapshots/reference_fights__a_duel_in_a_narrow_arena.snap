@@ -4,15 +4,22 @@ expression: "arena_duel(ArenaKind::Narrow, 42)"
 ---
 [    0] fighter 1 casts Mine: a mine is laid
 [    6] fighter 1 casts Récolte: 4 elements gathered
-[   12] fighter 1 casts Jette on fighter 0: 21 damage to the left leg
-[   42] fighter 0 casts Guillotine on fighter 1: 48 damage to the right arm
-[   48] fighter 0 casts Bouclier tranchant on fighter 1: 25 damage to the head
-[   54] fighter 0 casts Slash sanguin on fighter 1: 14 damage to the body
-[   60] fighter 1 casts Jette on fighter 0: missed
+[   12] fighter 1 casts Jette on fighter 0: 19 damage to the left leg
+[   42] fighter 1 casts Coup de dague on fighter 0: 6 damage to the head
+[   42] fighter 0 casts Guillotine on fighter 1: 48 damage to the left leg
+[   48] fighter 0 casts Bouclier tranchant on fighter 1: 25 damage to the body
+[   54] fighter 0 casts Slash sanguin on fighter 1: missed
+[   66] fighter 1 casts Jette on fighter 0: 19 damage to the body
 [   72] fighter 1 casts Récolte: 4 elements gathered
-[   90] fighter 0 casts Slash sanguin on fighter 1: 13 damage to the body
-[   90] fighter 1 dies
+[   78] fighter 1 casts Coup de dague on fighter 0: 6 damage to the left leg
+[   90] fighter 0 casts Slash sanguin on fighter 1: 14 damage to the head
+[   90] fighter 1's head bleeds
+[  114] fighter 1 casts Coup de dague on fighter 0: 6 damage to the left arm
+[  120] fighter 1 bleeds 1 from the head
+[  120] fighter 1 casts Jette on fighter 0: 19 damage to the head
+[  126] fighter 0 casts Slash sanguin on fighter 1: 12 damage to the body
+[  126] fighter 1 dies
 
-over after 91 ticks, winner: fighter 0
-fighter 0: 79/100 HP, dealt 100, taken 21, 4 spells cast, 0 missed
-fighter 1: 0/100 HP, dealt 21, taken 100, 5 spells cast, 1 missed
+over after 127 ticks, winner: fighter 0
+fighter 0: 25/100 HP, dealt 100, taken 75, 5 spells cast, 1 missed
+fighter 1: 0/100 HP, dealt 75, taken 100, 9 spells cast, 0 missed
