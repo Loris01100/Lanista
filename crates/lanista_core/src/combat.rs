@@ -507,12 +507,13 @@ fn wound(arena: &mut Arena, t: usize, amount: u32) -> (u32, bool) {
 /// is out, given up, and nothing else follows; else a cut on its head may sever it,
 /// killing, or on a limb, taking it out of the fight alive (`severs`, for sure if
 /// `sure`); it dies at 0 HP, gives up at its surrender threshold, or else may be
-/// stunned with `stun_chance`, or paralysed with `paralyse_chance`, drawn only above 0.
+/// stunned with `stun_chance`, at `stun_percent` of it, or paralysed with
+/// `paralyse_chance`, drawn only above 0.
 fn strike(
     arena: &mut Arena,
     (target, t): (FighterId, usize),
     (damage, sure, down): (u32, bool, bool),
-    kind: DamageKind,
+    (kind, stun_percent): (DamageKind, u32),
     cut: Option<Location>,
 ) {
     if down {
@@ -539,7 +540,7 @@ fn strike(
         (0, 0)
     } else {
         (
-            stun_chance(damage, kind, defender, &arena.stun),
+            stun_chance(damage, (kind, stun_percent), defender, &arena.stun),
             paralyse_chance(damage, kind, defender, &arena.pierce),
         )
     };

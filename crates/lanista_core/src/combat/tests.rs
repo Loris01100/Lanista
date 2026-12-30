@@ -338,7 +338,7 @@ fn heavy_blunt_hits_stun_most_and_head_injuries_more_still() {
 
     // 100 HP: 10 damage is a tenth of them.
     let mut target = fighter(1, 0.0, 0.0);
-    let chance = |damage, kind, target: &Fighter| stun_chance(damage, kind, target, &STUN);
+    let chance = |damage, kind, target: &Fighter| stun_chance(damage, (kind, 100), target, &STUN);
     assert_eq!(chance(10, DamageKind::Blunt, &target), 500);
     assert_eq!(chance(20, DamageKind::Blunt, &target), 1000);
     // A third of the blunt chance.
@@ -354,6 +354,30 @@ fn heavy_blunt_hits_stun_most_and_head_injuries_more_still() {
     assert_eq!(chance(20, DamageKind::Blunt, &target), 2000);
     target.stats.hp = 0;
     assert_eq!(chance(20, DamageKind::Blunt, &target), 0);
+}
+
+#[test]
+fn a_spell_multiplies_the_chance_to_stun_of_its_damage_kind() {
+    use crate::fighter::injury::{Injury, Severity};
+
+    let mut target = fighter(1, 0.0, 0.0);
+    let chance = |kind, percent, target: &Fighter| stun_chance(10, (kind, percent), target, &STUN);
+    assert_eq!(chance(DamageKind::Blunt, 0, &target), 0);
+    assert_eq!(chance(DamageKind::Blunt, 150, &target), 750);
+    // Rounded down once, at the end: 167 × 1.5.
+    assert_eq!(chance(DamageKind::Cutting, 150, &target), 250);
+    for kind in [DamageKind::Piercing, DamageKind::Neutral] {
+        assert_eq!(chance(kind, 300, &target), 0);
+    }
+    // At most sure.
+    assert_eq!(chance(DamageKind::Blunt, 2_000, &target), 10_000);
+    assert_eq!(chance(DamageKind::Blunt, u32::MAX, &target), 10_000);
+    target.condition.injuries = vec![Injury {
+        location: Location::Head,
+        severity: Severity::Permanent,
+        weeks_left: 0,
+    }];
+    assert_eq!(chance(DamageKind::Blunt, 300, &target), 2_250);
 }
 
 #[test]
@@ -1176,7 +1200,10 @@ fn only_piercing_hits_paralyse_the_heavier_the_more() {
     for kind in [DamageKind::Blunt, DamageKind::Cutting, DamageKind::Neutral] {
         assert_eq!(chance(20, kind, &target), 0);
     }
-    assert_eq!(stun_chance(20, DamageKind::Piercing, &target, &STUN), 0);
+    assert_eq!(
+        stun_chance(20, (DamageKind::Piercing, 100), &target, &STUN),
+        0
+    );
     target.effects.push(Lasting {
         effect: Effect::Paralysed,
         ticks_left: 1,
@@ -1791,7 +1818,7 @@ fn a_hit_stuns_when_the_draw_is_under_its_chance() {
             &mut arena,
             target,
             (10, false, false),
-            DamageKind::Blunt,
+            (DamageKind::Blunt, 100),
             None,
         );
         arena
@@ -2265,6 +2292,39 @@ fn a_spell_strikes_all_its_blows_while_its_target_still_fights() {
     };
     assert_eq!(blows(100), (3, 100 - 3 * HIT_DAMAGE));
     assert_eq!(blows(2 * HIT_DAMAGE), (2, 0));
+}
+
+#[test]
+fn a_target_stunned_by_a_blow_is_spared_the_rest_of_the_cast() {
+    // Three blows, each stunning for sure at `stun_percent` 100, never at 0.
+    let struck = |stun_percent| {
+        let mut arena = stunning_duel(100);
+        let spell = &mut arena.fighters[0].spells[0];
+        (spell.blows, spell.stun_percent) = (3, stun_percent);
+        play(&mut arena, &[HIT, Action::Wait], 1);
+        (arena.fighters[1].stuns, arena.fighters[1].hp)
+    };
+    assert_eq!(struck(100), (1, 100 - HIT_DAMAGE));
+    assert_eq!(struck(0), (0, 100 - 3 * HIT_DAMAGE));
+}
+
+#[test]
+fn a_mine_stuns_with_the_chance_of_its_spell() {
+    let stuns = |stun_percent| {
+        let mut arena = stunning_duel(100);
+        let spell = &mut arena.fighters[0].spells[0];
+        (spell.mine, spell.stun_percent) = (true, stun_percent);
+        arena.mine_rules = MINES;
+        play(&mut arena, &[HIT, Action::Wait], 200);
+        assert!(
+            arena
+                .log
+                .iter()
+                .any(|e| matches!(e.kind, EventKind::Blast { .. }))
+        );
+        arena.fighters[1].stuns
+    };
+    assert_eq!((stuns(100) > 0, stuns(0)), (true, 0));
 }
 
 #[test]

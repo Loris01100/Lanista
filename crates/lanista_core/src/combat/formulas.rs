@@ -83,9 +83,15 @@ fn per_tenth(hundredths: u32, damage: u32, max_hp: u32) -> u64 {
 
 /// Chance, in hundredths of a percent (10 000 for sure), that a hit taking `damage` HP
 /// with a `kind` weapon stuns `target`: the kind's hundredths per tenth of the target's
-/// max HP the hit takes, raised by `head_injury_percent` of it per head injury.
+/// max HP the hit takes, raised by `head_injury_percent` of it per head injury, then
+/// `percent` of that (the spell's `SpellData::stun_percent`).
 #[must_use]
-pub fn stun_chance(damage: u32, kind: DamageKind, target: &Fighter, rules: &StunRules) -> u32 {
+pub fn stun_chance(
+    damage: u32,
+    (kind, percent): (DamageKind, u32),
+    target: &Fighter,
+    rules: &StunRules,
+) -> u32 {
     let hundredths = match kind {
         DamageKind::Blunt => rules.blunt_hundredths,
         DamageKind::Cutting => rules.cutting_hundredths,
@@ -101,10 +107,11 @@ pub fn stun_chance(damage: u32, kind: DamageKind, target: &Fighter, rules: &Stun
     let raise = heads
         .saturating_mul(u64::from(rules.head_injury_percent))
         .saturating_add(100);
-    // hundredths × damage / (max HP / 10) × raise / 100.
+    // hundredths × damage / (max HP / 10) × raise / 100 × percent / 100.
     let chance = (u64::from(hundredths) * u64::from(damage) * 10)
         .saturating_mul(raise)
-        .checked_div(u64::from(target.stats.hp).saturating_mul(100))
+        .saturating_mul(u64::from(percent))
+        .checked_div(u64::from(target.stats.hp).saturating_mul(10_000))
         .unwrap_or(0);
     u32::try_from(chance.min(10_000)).unwrap_or(10_000)
 }

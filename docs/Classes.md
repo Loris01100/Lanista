@@ -32,6 +32,10 @@ Certains coups ont un pourcentage de chance de faire saigner la partie du corps 
 
 Un saignement peut tuer, ou pousser à l'abandon. Il laisse au plus une blessure moyenne après le combat.
 
+### Étourdissement
+
+Plus un coup est fort, plus il risque d'étourdir, surtout s'il est contondant (voir « Armes et étourdissement » du plan de conception). Un sort peut multiplier cette chance, pour une classe qui étourdit sans frapper fort, ou la réduire. Un étourdi est à terre et ne peut plus être touché : s'il tombe au milieu d'un enchaînement de plusieurs coups, il ne reçoit pas la suite.
+
 ### Dégâts perforants et paralysie
 
 Un coup perforant ignore une part de la défense de sa cible, bouclier compris. Il n'étourdit pas et ne tranche rien, mais peut paralyser, d'autant plus souvent qu'il est fort : la cible ne peut ni agir ni bouger un court instant, tout en restant frappable. Un coup ne la libère pas, et elle ne peut pas être paralysée de nouveau tant qu'elle l'est. Seul le trident du rétiaire perce.

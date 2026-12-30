@@ -31,7 +31,9 @@
 // area: meters around the target's center where every other fighter standing is hit
 // too (but the caster and its ally), each on its own hit roll; 0 if left out.
 // blows: a cast's blows, landing all or none on one hit roll, each with the spell's
-// damage on its own part; 1 if left out.
+// damage on its own part, until one takes the target out or stuns it; 1 if left out.
+// stun_percent: % of its damage_kind's chance to stun each hit has (stun in
+// data/combat.ron), at most a sure stun; only on a Blunt or Cutting spell. 100 if left out.
 // damage_kind: Blunt stuns three times as often as Cutting, which may sever a limb or
 // the head instead (data/combat.ron); Piercing ignores
 // a part of the defense and may paralyse (data/combat.ron); Neutral (spells without an element yet) does none of it.

@@ -555,6 +555,7 @@ pub(crate) fn test_fighter(id: u32, x: f64, y: f64) -> Fighter {
             },
             damage_kind: DamageKind::Blunt,
             accuracy_percent: 100,
+            stun_percent: 100,
             sure_cut_hits: None,
             bleed_percent: 0,
             accuracy_drop: None,

@@ -83,6 +83,11 @@ pub struct SpellData {
     /// a clumsy blow; 100 if left out.
     #[serde(default = "full_accuracy")]
     pub accuracy_percent: u32,
+    /// Percentage of its damage kind's chance to stun each of its hits has
+    /// (`combat::stun_chance`), its mine's blast included: above 100 for a blow meant to
+    /// stun, 0 for one that never does; 100 if left out.
+    #[serde(default = "full")]
+    pub stun_percent: u32,
     /// From its how-manyth hit on the same target a cutting hit of this spell severs the
     /// part it lands on for sure, if it can be (`combat::severs`); never if left out.
     #[serde(default)]
@@ -129,7 +134,7 @@ pub struct SpellData {
     #[serde(default)]
     pub mine: bool,
     /// Blows of one cast, all landing or none on a single hit roll, each with its own
-    /// part, effects and the same damage; for a mine spell, the mines it lays, set by
+    /// part, effects and the same damage, until one takes the target out or stuns it; for a mine spell, the mines it lays, set by
     /// its loadout (`LoadoutData::mines_per_cast`). 1 if left out.
     #[serde(default = "one")]
     pub blows: u32,
@@ -154,6 +159,15 @@ pub struct SpellData {
 }
 
 impl SpellData {
+    /// Whether a hit of it may stun, with its own damage kind or a thrown element's.
+    #[must_use]
+    pub fn may_stun(&self) -> bool {
+        let stuns = |kind| matches!(kind, DamageKind::Blunt | DamageKind::Cutting);
+        self.power > 0
+            && self.trap.is_none()
+            && (stuns(self.damage_kind) || self.thrown.values().any(|t| stuns(t.damage_kind)))
+    }
+
     /// Whether it does nothing but hold its target, without hurting it (a net).
     #[must_use]
     pub fn only_holds(&self) -> bool {

@@ -457,8 +457,9 @@ fn melee_problem(rules: &MeleeRules) -> Option<(&'static str, &'static str)> {
 }
 
 /// The field and the problem of a class that would break fights: a loadout of no speed,
-/// a spell's area not a number or below 0, a trap on a spell that lays no mine, or a
-/// pull that would also hit, gather or lay a mine.
+/// a spell's area not a number or below 0, a trap on a spell that lays no mine, a
+/// pull that would also hit, gather or lay a mine, or a stun chance changed on a spell
+/// that never stuns.
 fn class_problem(class: &ClassData) -> Option<(&'static str, &'static str)> {
     let spells = class
         .spells
@@ -476,6 +477,9 @@ fn class_problem(class: &ClassData) -> Option<(&'static str, &'static str)> {
         }
         if spell.pulls && (spell.power > 0 || spell.mine || spell.gathers > 0) {
             return Some(("pulls", "on a spell with a power, a mine or a gathering"));
+        }
+        if spell.stun_percent != 100 && !spell.may_stun() {
+            return Some(("stun_percent", "on a spell that never stuns"));
         }
     }
     None

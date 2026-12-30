@@ -454,6 +454,7 @@ wiki-gathers = gathers { $n } elem.
 wiki-bleed = bleeding { $percent }%
 wiki-sure-hit = never misses
 wiki-accuracy = accuracy { $percent }%
+wiki-stun = stun { $percent }%
 wiki-over-obstacles = goes over pillars
 wiki-area = { $metres } m area
 wiki-trap = hidden trap: holds { $seconds } s, +{ $percent }% damage taken
@@ -501,7 +502,7 @@ wiki-calc-defense-formula = A defence D lets only 100 / (100 + D) of the damage 
 wiki-calc-defense-shield = A shield brings MD and RD to { $percent }%.
 wiki-calc-hit-formula = Chance to hit = { $even }% × 2 × ACC / (ACC + target's SPD), between { $min }% and { $max }%, then multiplied by the ability's accuracy. With ACC equal to the opponent's SPD, you hit { $even }% of the time.
 wiki-calc-hit-location = The blow lands on the head, body, an arm or a leg, with a { $head }%, { $body }%, { $arm }% and { $leg }% chance.
-wiki-calc-stun-chance = A blow that does not end the fight stuns with a { $blunt }% chance if blunt, { $cutting }% if cutting, per tenth of max HP it takes; a piercing or neutral blow, never. Each head injury raises this chance by { $head }%.
+wiki-calc-stun-chance = A blow that does not end the fight stuns with a { $blunt }% chance if blunt, { $cutting }% if cutting, per tenth of max HP it takes; a piercing or neutral blow, never. Each head injury raises this chance by { $head }%. Some abilities stun more or less than others: their entry then gives the share of this chance they have (“stun 200%”: twice as often).
 wiki-calc-stun-rise = The stunned fighter stays down { $seconds } s, then gets up with a { $timid }% chance if they are the most timid, up to { $bold }% if the boldest, { $lost } points less per stun after the first. Otherwise they are knocked out and lose, alive.
 wiki-calc-cut = A cutting blow that lands may sever the part it hits. A limb, if the target is still fighting, with a { $limb }% chance per tenth of max HP it takes: they leave alive, maimed for life. The head, { $head }% per tenth, or { $fatal }% on the blow that brings it to 0 HP: they die. The body, never.
 wiki-calc-pierce = A piercing blow ignores { $ignored }% of the target's defence. If it does not end the fight, it paralyses them with a { $chance }% chance per tenth of max HP it takes: for { $seconds } s, they can neither act nor move, but stay open to blows. It neither stuns nor severs.
