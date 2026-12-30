@@ -19,7 +19,7 @@ use rand::{Rng, RngExt};
 use serde::{Deserialize, Serialize};
 
 use crate::ai::Action;
-use crate::combat::Vec2;
+use crate::combat::{DamageKind, PierceRules, Vec2};
 use crate::design_data::{ClassData, Cost, SpellData};
 use crate::fighter::appearance::Appearance;
 use crate::fighter::equipment::{OffHand, Refused};
@@ -256,6 +256,9 @@ pub enum Effect {
     Trapped { damage_percent: u32 },
     /// Loses `hp_percent` of its max HP each second, dealt by `source`; one at most.
     Poisoned { source: FighterId, hp_percent: u32 },
+    /// By a piercing hit (`combat::PierceRules`): neither acts nor moves, but is hit,
+    /// which does not free it.
+    Paralysed,
 }
 
 /// An effect and the ticks it lasts still.
@@ -400,16 +403,20 @@ impl Fighter {
             .iter()
             .map(|l| match l.effect {
                 Effect::Blinded { percent } => percent,
-                Effect::Bleeding { .. } | Effect::Trapped { .. } | Effect::Poisoned { .. } => 0,
+                Effect::Bleeding { .. }
+                | Effect::Trapped { .. }
+                | Effect::Poisoned { .. }
+                | Effect::Paralysed => 0,
             })
             .sum();
         percent_of(self.stats.accuracy, 100 - lost.min(100))
     }
 
     /// Its stats as `spell` hits them: without its shield's bonus to its defenses, for
-    /// a spell that ignores it (`SpellData::ignores_shield`).
+    /// a spell that ignores it (`SpellData::ignores_shield`), and less the part of them
+    /// a piercing one goes through (`PierceRules::defense_ignored_percent`).
     #[must_use]
-    pub fn stats_against(&self, spell: &SpellData) -> Stats {
+    pub fn stats_against(&self, spell: &SpellData, pierce: &PierceRules) -> Stats {
         let mut stats = self.stats;
         if spell.ignores_shield && self.shield_percent > 0 {
             let unshielded = |v: u32| {
@@ -419,10 +426,16 @@ impl Fighter {
             stats.melee_defense = unshielded(stats.melee_defense);
             stats.ranged_defense = unshielded(stats.ranged_defense);
         }
+        if spell.damage_kind == DamageKind::Piercing {
+            let left = 100 - pierce.defense_ignored_percent.min(100);
+            stats.melee_defense = percent_of(stats.melee_defense, left);
+            stats.ranged_defense = percent_of(stats.ranged_defense, left);
+        }
         stats
     }
 
-    /// Fighting and not down: can be hit, and acts unless caught in a trap.
+    /// Fighting and not down: can be hit, and acts unless caught in a trap
+    /// or paralysed.
     #[must_use]
     pub fn is_standing(&self) -> bool {
         self.is_fighting() && self.stunned_ticks == 0
@@ -433,14 +446,23 @@ impl Fighter {
     pub fn trapped(&self) -> Option<u32> {
         self.effects.iter().find_map(|l| match l.effect {
             Effect::Trapped { damage_percent } => Some(damage_percent),
-            Effect::Bleeding { .. } | Effect::Blinded { .. } | Effect::Poisoned { .. } => None,
+            Effect::Bleeding { .. }
+            | Effect::Blinded { .. }
+            | Effect::Poisoned { .. }
+            | Effect::Paralysed => None,
         })
     }
 
-    /// Standing and not caught in a trap: decides, moves and casts.
+    /// Whether a piercing hit paralysed it for now (`Effect::Paralysed`).
+    #[must_use]
+    pub fn paralysed(&self) -> bool {
+        self.effects.iter().any(|l| l.effect == Effect::Paralysed)
+    }
+
+    /// Standing, neither caught in a trap nor paralysed: decides, moves and casts.
     #[must_use]
     pub fn is_free(&self) -> bool {
-        self.is_standing() && self.trapped().is_none()
+        self.is_standing() && self.trapped().is_none() && !self.paralysed()
     }
 
     /// Takes `damage` hit points off, stopping at 0: a blow that reaches 0 kills.

@@ -389,6 +389,13 @@ impl DesignData {
                 problem: "above 100",
             });
         }
+        if self.combat.pierce.defense_ignored_percent > 100 {
+            return Err(LoadError::Invalid {
+                file: COMBAT_FILE,
+                field: "pierce.defense_ignored_percent",
+                problem: "above 100",
+            });
+        }
         if let Some((field, problem)) = melee_problem(&self.combat.melee) {
             return Err(LoadError::Invalid {
                 file: COMBAT_FILE,

@@ -41,6 +41,7 @@ pub(super) enum Calc {
     Hit,
     Stun,
     Cut,
+    Pierce,
     Bleed,
     Form,
     Injury,
@@ -48,12 +49,13 @@ pub(super) enum Calc {
 }
 
 impl Calc {
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 10] = [
         Self::Damage,
         Self::Defense,
         Self::Hit,
         Self::Stun,
         Self::Cut,
+        Self::Pierce,
         Self::Bleed,
         Self::Form,
         Self::Injury,
@@ -68,6 +70,7 @@ impl Calc {
             Self::Hit => "hit",
             Self::Stun => "stun",
             Self::Cut => "cut",
+            Self::Pierce => "pierce",
             Self::Bleed => "bleed",
             Self::Form => "form",
             Self::Injury => "injury",
@@ -355,6 +358,7 @@ fn damage_kind_name(kind: DamageKind) -> String {
     match kind {
         DamageKind::Blunt => tr!("wiki-blunt"),
         DamageKind::Cutting => tr!("wiki-cutting"),
+        DamageKind::Piercing => tr!("wiki-piercing"),
         DamageKind::Neutral => tr!("wiki-neutral"),
     }
 }
@@ -434,6 +438,12 @@ fn calc_lines(calc: Calc, data: &DesignData) -> Vec<String> {
             limb = hundredths(combat.cut.limb_hundredths),
             head = hundredths(combat.cut.head_hundredths),
             fatal = combat.cut.fatal_head_percent
+        )],
+        Calc::Pierce => vec![tr!(
+            "wiki-calc-pierce",
+            ignored = combat.pierce.defense_ignored_percent,
+            chance = hundredths(combat.pierce.paralyse_hundredths),
+            seconds = tenths(combat.pierce.ticks)
         )],
         Calc::Bleed => vec![tr!(
             "wiki-calc-bleed",

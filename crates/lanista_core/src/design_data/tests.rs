@@ -200,6 +200,12 @@ fn rejects_values_the_game_would_panic_on() {
     assert_eq!(combat_field(&against_the_wall), "arenas");
     let no_way_out = COMBAT.replacen("door: (x: 4.0, y: 0.0)", "door: (x: 4.0, y: 3.0)", 1);
     assert_eq!(combat_field(&no_way_out), "arenas");
+    let through = COMBAT.replacen(
+        "defense_ignored_percent: 50",
+        "defense_ignored_percent: 101",
+        1,
+    );
+    assert_eq!(combat_field(&through), "pierce.defense_ignored_percent");
 }
 
 #[test]

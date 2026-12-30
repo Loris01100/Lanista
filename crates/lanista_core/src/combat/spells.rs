@@ -198,7 +198,12 @@ fn spring(arena: &mut Arena, mine: Mine, t: usize, trap: TrapData) {
         return;
     };
     let (owner, target) = (&arena.fighters[o], &arena.fighters[t]);
-    let amount = spell_damage(&owner.stats, &target.stats, &owner.spells[mine.spell]);
+    let data = &owner.spells[mine.spell];
+    let amount = spell_damage(
+        &owner.stats,
+        &target.stats_against(data, &arena.pierce),
+        data,
+    );
     let part = arena.hits.map(|w| roll_location(&mut arena.rng, &w));
     let (damage, down) = wound(arena, t, amount);
     let id = arena.fighters[t].id;
@@ -291,7 +296,9 @@ fn blast(arena: &mut Arena, mine: Mine) {
             continue;
         }
         let owner = &arena.fighters[o];
-        let amount = spell_damage(&owner.stats, &target.stats, &owner.spells[mine.spell]);
+        let data = &owner.spells[mine.spell];
+        let defender = target.stats_against(data, &arena.pierce);
+        let amount = spell_damage(&owner.stats, &defender, data);
         let amount = on_trapped(target, amount);
         let part = arena.hits.map(|w| roll_location(&mut arena.rng, &w));
         let (damage, down) = wound(arena, t, amount);
@@ -387,7 +394,11 @@ fn hit(arena: &mut Arena, i: usize, spell: usize, (target, t): (FighterId, usize
     let amount = if missed {
         0
     } else {
-        spell_damage(&caster.stats, &defender.stats_against(data), data)
+        spell_damage(
+            &caster.stats,
+            &defender.stats_against(data, &arena.pierce),
+            data,
+        )
     };
     let kind = data.damage_kind;
     let sure_cut_hits = data.sure_cut_hits.filter(|_| !missed);

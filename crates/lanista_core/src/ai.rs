@@ -1,7 +1,6 @@
 use crate::combat::{
-    AccuracyRules, Arena, Mine, Pillar, RADIUS, Range, THREAT_MARGIN, Vec2, can_cast_on,
-    edge_distance, longest_reach, of_use, path_direction, shot_blocked, spell_damage,
-    spell_hit_percent,
+    Arena, Mine, Pillar, RADIUS, Range, THREAT_MARGIN, Vec2, can_cast_on, edge_distance,
+    longest_reach, of_use, path_direction, shot_blocked, spell_damage, spell_hit_percent,
 };
 use crate::design_data::SpellData;
 use crate::fighter::form::Form;
@@ -134,9 +133,9 @@ pub fn score_actions(arena: &Arena, me: FighterId) -> Vec<(Action, f64)> {
             continue;
         }
         let (on, value) = if data.gathers > 0 {
-            (me.id, gather_value(me, target, &arena.accuracy))
+            (me.id, gather_value(me, target, arena))
         } else {
-            (target.id, cast_value(me, target, data, &arena.accuracy))
+            (target.id, cast_value(me, target, data, arena))
         };
         scored.push((Action::Cast { spell, target: on }, value));
     }
@@ -149,7 +148,7 @@ pub fn score_actions(arena: &Arena, me: FighterId) -> Vec<(Action, f64)> {
             .any(|s| !usable(s) && !s.mine && distance <= s.reach);
     let endangered = in_danger(arena, me) || in_final(arena);
     if !endangered {
-        scored[0].1 = show_wait_value(me, target, distance, &arena.accuracy);
+        scored[0].1 = show_wait_value(me, target, distance, arena);
     }
 
     let standoff = arena.tick.saturating_sub(arena.last_blow) >= STANDOFF_TICKS;
@@ -253,29 +252,33 @@ fn share(part: u32, whole: u32) -> f64 {
 
 /// Share of the target's current HP a spell is expected to take: what it takes on a hit,
 /// above 1 for overkill, times the chance to hit.
-fn cast_value(me: &Fighter, target: &Fighter, spell: &SpellData, rules: &AccuracyRules) -> f64 {
-    let hit = f64::from(spell_hit_percent(me, &target.stats, spell, rules)) / 100.0;
+fn cast_value(me: &Fighter, target: &Fighter, spell: &SpellData, arena: &Arena) -> f64 {
+    let hit = f64::from(spell_hit_percent(me, &target.stats, spell, &arena.accuracy)) / 100.0;
     let blows = if spell.mine { 1 } else { spell.blows };
     share(
-        spell_damage(&me.stats, &target.stats_against(spell), spell) * blows,
+        spell_damage(
+            &me.stats,
+            &target.stats_against(spell, &arena.pierce),
+            spell,
+        ) * blows,
         target.hp,
     ) * hit
 }
 
 /// What gathering elements is worth: `GATHER_VALUE` of the best spell that spends some,
 /// on the target, whatever its reach or cooldown.
-fn gather_value(me: &Fighter, target: &Fighter, rules: &AccuracyRules) -> f64 {
+fn gather_value(me: &Fighter, target: &Fighter, arena: &Arena) -> f64 {
     me.spells
         .iter()
         .filter(|data| data.cost.elements > 0)
-        .map(|data| cast_value(me, target, data, rules))
+        .map(|data| cast_value(me, target, data, arena))
         .fold(0.0, f64::max)
         * GATHER_VALUE
 }
 
 /// What waiting is worth to a showman: a share of its strongest spell's value when
 /// that spell reaches the target, is affordable and will be ready soon; 0 otherwise.
-fn show_wait_value(me: &Fighter, target: &Fighter, distance: f64, rules: &AccuracyRules) -> f64 {
+fn show_wait_value(me: &Fighter, target: &Fighter, distance: f64, arena: &Arena) -> f64 {
     let flair = offset(me.condition.personality.ego.value(), Personality::NEUTRAL);
     if flair <= 0.0 {
         return 0.0;
@@ -291,7 +294,7 @@ fn show_wait_value(me: &Fighter, target: &Fighter, distance: f64, rules: &Accura
     };
     let cooldown = f64::from(me.cooldowns[spell]);
     if cooldown > 0.0 && cooldown <= flair * SHOW_WAIT_TICKS && me.can_afford(spell) {
-        cast_value(me, target, data, rules) * SHOW_WAIT_VALUE
+        cast_value(me, target, data, arena) * SHOW_WAIT_VALUE
     } else {
         0.0
     }
@@ -1256,11 +1259,13 @@ mod tests {
 
     #[test]
     fn a_cast_scores_the_hp_share_of_all_its_blows_times_the_chance_to_hit() {
-        let mut arena = face_to_face(5.0, 100, Condition::default()).with_accuracy(AccuracyRules {
-            even_percent: 50,
-            min_percent: 0,
-            max_percent: 100,
-        });
+        let mut arena = face_to_face(5.0, 100, Condition::default()).with_accuracy(
+            crate::combat::AccuracyRules {
+                even_percent: 50,
+                min_percent: 0,
+                max_percent: 100,
+            },
+        );
         arena.fighters[0].spells[0].blows = 3;
         // Three blows of 10 out of 100 HP, one chance in two.
         assert_close(score_of(&arena, hit()), 0.15);

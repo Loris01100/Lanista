@@ -3,7 +3,7 @@
 use rand::RngExt;
 use serde::Deserialize;
 
-use super::rules::{AccuracyRules, CutRules, DamageKind, Pillar, StunRules};
+use super::rules::{AccuracyRules, CutRules, DamageKind, PierceRules, Pillar, StunRules};
 use super::{Arena, RADIUS, Vec2};
 use crate::ai::Action;
 use crate::design_data::SpellData;
@@ -88,7 +88,7 @@ pub fn stun_chance(damage: u32, kind: DamageKind, target: &Fighter, rules: &Stun
     let hundredths = match kind {
         DamageKind::Blunt => rules.blunt_hundredths,
         DamageKind::Cutting => rules.cutting_hundredths,
-        DamageKind::Neutral => 0,
+        DamageKind::Piercing | DamageKind::Neutral => 0,
     };
     let heads = target
         .condition
@@ -106,6 +106,23 @@ pub fn stun_chance(damage: u32, kind: DamageKind, target: &Fighter, rules: &Stun
         .checked_div(u64::from(target.stats.hp).saturating_mul(100))
         .unwrap_or(0);
     u32::try_from(chance.min(10_000)).unwrap_or(10_000)
+}
+
+/// Chance, in hundredths of a percent (10 000 for sure), that a hit taking `damage` HP
+/// with a `kind` weapon paralyses `target`: `paralyse_hundredths` per tenth of its max HP
+/// for a piercing one, unless it already is; 0 for any other.
+#[must_use]
+pub fn paralyse_chance(
+    damage: u32,
+    kind: DamageKind,
+    target: &Fighter,
+    rules: &PierceRules,
+) -> u32 {
+    if kind != DamageKind::Piercing || target.paralysed() {
+        return 0;
+    }
+    let chance = per_tenth(rules.paralyse_hundredths, damage, target.stats.hp);
+    u32::try_from(chance).unwrap_or(10_000)
 }
 
 /// Whether a cutting hit on `part` taking `damage` HP severs it from `target`, as the

@@ -737,6 +737,7 @@ impl FightView {
             Effect::Poisoned { hp_percent, .. } => {
                 tr!("feed-poisoned", who = who, percent = hp_percent)
             }
+            Effect::Paralysed => tr!("feed-paralysed", who = who),
         }
     }
 
@@ -1051,6 +1052,7 @@ fn popup(kind: EventKind) -> Option<(FighterId, String, Tone, f32)> {
                 Effect::Blinded { .. } => "popup-blinded",
                 Effect::Trapped { .. } => "popup-trapped",
                 Effect::Poisoned { .. } => "popup-poisoned",
+                Effect::Paralysed => "popup-paralysed",
             };
             (fighter, tr!(key), Tone::Wound, IMPACT_DELAY)
         }

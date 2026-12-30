@@ -507,6 +507,10 @@ fn effect_line(kind: EventKind) -> String {
             "fighter {} is poisoned, losing {hp_percent} % of its HP each second",
             fighter.0
         ),
+        EventKind::Afflicted {
+            fighter,
+            effect: Effect::Paralysed,
+        } => format!("fighter {} is paralysed", fighter.0),
         EventKind::Poisoned {
             fighter, damage, ..
         } => format!("fighter {} loses {damage} to poison", fighter.0),
