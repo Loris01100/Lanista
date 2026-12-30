@@ -263,5 +263,16 @@ mod tests {
             assert!(drawn(own, loadout) && !drawn(other, loadout));
             assert!(drawn("headband", loadout));
         }
+        // So does each of the pugilist's, with its own cestus.
+        let (_, layers) = rules.look("pugiliste");
+        for (loadout, own) in [("leaded-cestus", "_leaded"), ("leather-cestus", "_leather")] {
+            let arms: Vec<&str> = layers
+                .iter()
+                .filter(|l| l.drawn_with(OffHand::BothHands, loadout))
+                .map(|l| l.name.as_str())
+                .filter(|name| name.starts_with("arm_"))
+                .collect();
+            assert_eq!(arms, [format!("arm_back{own}"), format!("arm_front{own}")]);
+        }
     }
 }

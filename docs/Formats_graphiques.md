@@ -28,11 +28,11 @@ Une spritesheet de **4 colonnes × 4 lignes, 128 × 128 px** : une ligne par ani
 | 1 | `move` | Déplacement | 0,1 s | oui |
 | 2 | `attack` | Attaque ou sort | 0,06 s | non, l'impact est la 3ᵉ image |
 | 3 | `death` | Mort | 0,15 s | non, la dernière image est le corps au sol |
-| 4 | `throw` | Lancer d'une mine, d'un piège ou d'un filet, facultatif | 0,06 s | non, l'impact est la 3ᵉ image |
+| 4 | `throw` | Lancer d'une mine, d'un piège ou d'un filet, ou ruée ; facultatif | 0,06 s | non, l'impact est la 3ᵉ image |
 
 Les durées sont celles du jeu ; les mettre aussi dans Aseprite pour que l'aperçu soit fidèle.
 
-La 5ᵉ ligne n'existe que dans les dessins d'une apparence qui lance (`throws` dans `art/scripts/fighter_looks.lua`) : ses feuilles font alors **128 × 160 px**, sur 20 images. Le jeu la montre quand le combattant pose une mine ou un piège (événement `Lay`, `Look::throwing`) ou lance un filet (un sort qui ne fait que retenir). Une apparence sans elle montre l'attaque à la place, et le jeu le voit à la hauteur de ses dessins (`fighter_sprite::shown_frame`).
+La 5ᵉ ligne n'existe que dans les dessins d'une apparence qui lance ou se rue (`throws` dans `art/scripts/fighter_looks.lua`) : ses feuilles font alors **128 × 160 px**, sur 20 images. Le jeu la montre quand le combattant pose une mine ou un piège (événement `Lay`), lance un filet (un sort qui ne fait que retenir) ou se rue sur sa cible (`rushes` dans `data/classes.ron`) : `Look::special`. Une apparence sans elle montre l'attaque à la place, et le jeu le voit à la hauteur de ses dessins (`fighter_sprite::shown_frame`).
 
 ### Calques
 
@@ -119,9 +119,22 @@ Rétiaire (`retiaire`) : un pêcheur, tête nue sous un bandeau à la couleur du
 | `trident_*` | 13 | non | |
 | `arm_front_*` | 14 | peau | épaulière, brassard |
 
+Pugiliste (`pugiliste`) : un lutteur au crâne rasé, sauf une mèche nouée derrière par un ruban à la couleur du club, torse nu, pagne court à la couleur du club noué sur la hanche, pieds nus, avant-bras bandés de lin jusqu'aux cestes : plaques d'acier sur les phalanges (`leaded-cestus`) ou cuir uni (`leather-cestus`). Chaque équipement a son attaque, donc ses calques de bras : uppercut du bras avant avec les cestes plombés, direct du bras arrière puis du bras avant avec ceux de cuir. Sa 5ᵉ ligne est la ruée, la même pour les deux : ramassé, il bondit penché en avant, le poing tendu. Il n'a pas de calque de cheveux. Dans le tableau, `*` vaut `leaded` ou `leather`.
+
+| Calque | Ordre de dessin | Teinté | Détail non teinté |
+| --- | --- | --- | --- |
+| `leg_back` | 1 | peau | |
+| `arm_back_*` | 2 | peau | bandages, ceste |
+| `body` (torse nu) | 3 | peau | |
+| `leg_front` | 4 | peau | |
+| `loincloth` (pagne) | 5 | tunique | |
+| `head` (visage, cou et crâne rasé) | 6 | peau | œil, bouche, cicatrice |
+| `ribbon` (ruban) | 7 | tunique | mèche de cheveux |
+| `arm_front_*` | 8 | peau | bandages, ceste |
+
 - Une seule teinte par fichier : la tête et les cheveux sont donc deux calques, et ce qui, sur un calque, n'a pas sa teinte (une jambe nue sous la tunique, un col…) va dans un autre calque ou dans le fichier de détail.
-- Chaque calque de corps, de membre et d'arme est une feuille complète de 128 × 128 px (128 × 160 avec le lancer) sur la même grille, transparente hors de sa partie.
-- Les calques de tête (`part: Head` : tête, cheveux, crête) sont chacun **une seule image de 32 × 32 px** par variante, placée comme dans l'image de repos. Le jeu les décale et les tourne image par image autour du cou pour suivre le corps : le point de rotation (`head_pivot`) et, pour chacune des 20 images (les 4 dernières, celles du lancer, ne servent qu'aux apparences qui l'ont), le décalage en pixels et l'angle en degrés dans le sens horaire (`head_frames`) sont dans `appearance`, dans `data/fighter.ron`. Une nouvelle carrure dont le cou bouge autrement demande d'y reporter ses valeurs.
+- Chaque calque de corps, de membre et d'arme est une feuille complète de 128 × 128 px (128 × 160 avec la 5ᵉ ligne) sur la même grille, transparente hors de sa partie.
+- Les calques de tête (`part: Head` : tête, cheveux, crête) sont chacun **une seule image de 32 × 32 px** par variante, placée comme dans l'image de repos. Le jeu les décale et les tourne image par image autour du cou pour suivre le corps : le point de rotation (`head_pivot`) et, pour chacune des 20 images (les 4 dernières, celles de la 5ᵉ ligne, ne servent qu'aux apparences qui l'ont), le décalage en pixels et l'angle en degrés dans le sens horaire (`head_frames`) sont dans `appearance`, dans `data/fighter.ron`. Une nouvelle carrure dont le cou bouge autrement demande d'y reporter ses valeurs.
 - « Avant » et « arrière » sont vus du combattant tourné vers la droite. Le côté anatomique (gauche ou droit, main dominante) est géré par le jeu. L'arme principale est dans la main avant, le bouclier ou la seconde arme dans la main arrière.
 - Le jeu dessine une classe avec l'apparence commune tant que tous les calques de la sienne ne sont pas dans `assets/fighters/`.
 - Les scripts Aseprite lisent les calques de chaque apparence dans `art/scripts/fighter_looks.lua`, à tenir identique à `data/fighter.ron`.
@@ -143,7 +156,7 @@ assets/fighters/<calque>/<variante>_detail.png   non teinté, facultatif
 
 La variante d'un calque est la clé de la classe pour une apparence de classe (`gladiateur`), la carrure pour l'apparence commune (`build` dans `data/fighter.ron`, `average` pour l'instant), et la forme pour les cheveux (`hair`). Exemples : `assets/fighters/head/average.png`, `assets/fighters/head/average_detail.png` (les yeux), `assets/fighters/hair/long.png`, `assets/fighters/shield/gladiateur.png`.
 
-Les calques de l'apparence commune sont **provisoires** : des formes simples en gris clair (carrure `average`, cheveux `short` et `long`), générées par un script en attendant les vrais dessins, qui les remplacent sous les mêmes noms. Ceux du gladiateur, du maître du terrain, du chasseur et du rétiaire sont dessinés par `art/scripts/draw_gladiator.lua`, `art/scripts/draw_maitre_terrain.lua`, `art/scripts/draw_chasseur.lua` et `art/scripts/draw_retiaire.lua` (voir « Aseprite »), des bases à reprendre à la main.
+Les calques de l'apparence commune sont **provisoires** : des formes simples en gris clair (carrure `average`, cheveux `short` et `long`), générées par un script en attendant les vrais dessins, qui les remplacent sous les mêmes noms. Ceux du gladiateur, du maître du terrain, du chasseur, du rétiaire et du pugiliste sont dessinés par `art/scripts/draw_gladiator.lua`, `art/scripts/draw_maitre_terrain.lua`, `art/scripts/draw_chasseur.lua`, `art/scripts/draw_retiaire.lua` et `art/scripts/draw_pugiliste.lua` (voir « Aseprite »), des bases à reprendre à la main.
 
 ### Personnages uniques
 
@@ -203,6 +216,8 @@ Pour le gladiateur, `draw_gladiator.lua` dessine une première version sur le `g
 `draw_chasseur.lua` fait de même pour le chasseur sur `chasseur.aseprite` (gabarit avec l'apparence `chasseur`, qui crée les 20 images) : les deux arcs, chacun sur son calque, la corde tendue jusqu'à la main arrière et la flèche encochée pendant l'attaque, le piège dans la main puis en vol pendant le lancer. Sans l'interface : `Aseprite.exe -b art/fighters/chasseur.aseprite --script-param save=yes --script art/scripts/draw_chasseur.lua`, puis `export_fighter.lua`.
 
 `draw_retiaire.lua` fait de même pour le rétiaire sur `retiaire.aseprite` (gabarit avec l'apparence `retiaire`, 20 images), sans toucher aux cheveux, communs à toutes les apparences. Sans l'interface : `Aseprite.exe -b art/fighters/retiaire.aseprite --script-param save=yes --script art/scripts/draw_retiaire.lua`, puis `export_fighter.lua`.
+
+`draw_pugiliste.lua` fait de même pour le pugiliste sur `pugiliste.aseprite` (gabarit avec l'apparence `pugiliste`, 20 images). Sans l'interface : `Aseprite.exe -b art/fighters/pugiliste.aseprite --script-param save=yes --script art/scripts/draw_pugiliste.lua`, puis `export_fighter.lua`.
 
 ### Exporter
 

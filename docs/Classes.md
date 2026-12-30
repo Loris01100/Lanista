@@ -130,7 +130,7 @@ Combattant à moyenne distance, entre le corps à corps et l'arc : il retient sa
 
 ## Pugiliste
 
-Combattant de pur contact, et le seul dont tous les coups sont contondants : il fait peu de dégâts mais étourdit souvent, et gagne par K.-O. plutôt qu'en tuant. Ses cestes occupent les deux mains : ni bouclier, ni malus de double arme. Un peu moins de la moitié de ses victoires viennent d'un K.-O., contre environ une sur dix au plus pour les autres classes. Il a l'apparence commune en attendant la sienne (issue #163).
+Combattant de pur contact, et le seul dont tous les coups sont contondants : il fait peu de dégâts mais étourdit souvent, et gagne par K.-O. plutôt qu'en tuant. Ses cestes occupent les deux mains : ni bouclier, ni malus de double arme. Un peu moins de la moitié de ses victoires viennent d'un K.-O., contre environ une sur dix au plus pour les autres classes.
 
 | Configuration | Équipement | Façon de combattre |
 | --- | --- | --- |
