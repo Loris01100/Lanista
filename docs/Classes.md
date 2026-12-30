@@ -46,7 +46,7 @@ Certains sorts ramènent vers le lanceur une cible déjà retenue, quoi que ce s
 
 ### Se ruer sur une cible
 
-Certains sorts portent le lanceur en ligne droite au contact d'une cible éloignée, puis la frappent. Contrairement à *Ramener*, la cible n'a pas besoin d'être retenue, et le coup peut rater. Un pilier ou un autre combattant sur le chemin arrête le lanceur : le coup ne part que si la cible est alors assez proche, et le sort est dépensé dans tous les cas. Une mine ou un piège armé l'arrête aussi et se déclenche sous lui. Le sort ne se lance ni sur une cible déjà au contact, ni par un combattant retenu ou paralysé. Aucune classe n'en a encore : il est prévu pour le pugiliste.
+Certains sorts portent le lanceur en ligne droite au contact d'une cible éloignée, puis la frappent. Contrairement à *Ramener*, la cible n'a pas besoin d'être retenue, et le coup peut rater. Un pilier ou un autre combattant sur le chemin arrête le lanceur : le coup ne part que si la cible est alors assez proche, et le sort est dépensé dans tous les cas. Une mine ou un piège armé l'arrête aussi et se déclenche sous lui. Le sort ne se lance ni sur une cible déjà au contact, ni par un combattant retenu ou paralysé. Seul le pugiliste en a un, *Ruée*.
 
 ## Gladiateur
 
@@ -127,6 +127,23 @@ Combattant à moyenne distance, entre le corps à corps et l'arc : il retient sa
 | 2 | Coup de dague (trident et dague) | Coup tranchant, rapide, au contact seulement ; bien plus fort sur une cible retenue, ramenée ou non. |
 | 3 | Ramener | Tire vers soi une cible retenue (voir « Ramener une cible »). |
 | Attaque de base | Pique | Piqûre de trident faible et lente, perforante, à peine plus longue qu'un coup d'épée. |
+
+## Pugiliste
+
+Combattant de pur contact, et le seul dont tous les coups sont contondants : il fait peu de dégâts mais étourdit souvent, et gagne par K.-O. plutôt qu'en tuant. Ses cestes occupent les deux mains : ni bouclier, ni malus de double arme. Ses valeurs sont provisoires, en attendant son équilibrage (issue #162), et il a l'apparence commune en attendant la sienne (issue #163).
+
+| Configuration | Équipement | Façon de combattre |
+| --- | --- | --- |
+| Cestes plombés | des cestes lestés de plomb | plus lent : peu de coups, chacun peut coucher l'adversaire |
+| Cestes de cuir | des cestes légers | plus rapide : harcèle, avec beaucoup de petites chances d'étourdir |
+
+| Emplacement | Sort | Description |
+| --- | --- | --- |
+| 1 | Direct | Coup rapide et peu coûteux, qui étourdit un peu plus que ses dégâts ne le voudraient. |
+| 2 | Uppercut (cestes plombés) | Coup fort et peu précis, qui étourdit très souvent. |
+| 2 | Enchaînement (cestes de cuir) | Trois petits coups qui touchent ou ratent ensemble, chacun pouvant étourdir ; la suite s'arrête si la cible tombe. |
+| 3 | Ruée | Porte au contact d'une cible éloignée et la frappe (voir « Se ruer sur une cible »), sans étourdir plus qu'un autre coup. |
+| Attaque de base | Coup de ceste | Coup faible et lent, presque gratuit. |
 
 ## Ce qui reste à faire
 

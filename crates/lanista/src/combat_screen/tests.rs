@@ -173,11 +173,11 @@ fn only_the_dead_bleed_from_their_death_on() {
     assert!(screen.fight().looks[1 - dead].dead_for.is_none());
 }
 
-/// In the standard duel of seed 205, fighter 0 is knocked out: it lies down, alive,
+/// In the standard duel of seed 1087, fighter 0 is knocked out: it lies down, alive,
 /// without blood.
 #[test]
 fn a_fighter_knocked_out_lies_down_without_bleeding() {
-    let mut screen = screen(205);
+    let mut screen = screen(1087);
     while screen.running() {
         screen.advance(1.0 / 60.0);
     }
@@ -259,14 +259,14 @@ fn a_fighter_that_lost_a_limb_lies_down_alive() {
     );
 }
 
-/// In the standard duel of seed 205, fighter 1 knocks fighter 0 out: a defeat for the
+/// In the standard duel of seed 1087, fighter 1 knocks fighter 0 out: a defeat for the
 /// club of fighter 0, its opponent told as such; a victory for the club of fighter 1.
 #[test]
 fn the_result_tells_the_club_whether_it_won() {
     let data = Rc::new(DesignData::load().unwrap());
     let watch = |club: u32| {
         let duel = Watched {
-            arena: random_duel(&data, 205),
+            arena: random_duel(&data, 1087),
             cast: Cast {
                 names: vec!["Datis".into(), "Chasseur".into()],
                 club: vec![FighterId(club)],
@@ -480,15 +480,15 @@ fn the_anatomy_counts_every_hit_point_lost() {
     assert!(bled, "no fight bled");
 }
 
-/// In the standard duel of seed 205, fighter 1's Tir précis takes 29 HP off fighter
-/// 0's left leg at tick 24 and stuns it: its damage and its stun rise over fighter 0
+/// In the standard duel of seed 1087, fighter 1's Tir précis takes 29 HP off fighter
+/// 0's body at tick 36 and stuns it: its damage and its stun rise over fighter 0
 /// once the blow lands, then fade away; the feed tells the blow, the stun and the
 /// knock-out.
 #[test]
 fn a_hit_shows_its_damage_over_its_target_and_in_the_feed() {
     use crate::fight_view::POPUP_SECONDS;
 
-    let mut screen = screen(205);
+    let mut screen = screen(1087);
     while screen.fight().arena.log.is_empty() {
         screen.advance(1.0 / 60.0);
     }
@@ -519,7 +519,7 @@ fn a_hit_shows_its_damage_over_its_target_and_in_the_feed() {
     assert_eq!(
         lines,
         [
-            "combattant 1 : Tir précis sur combattant 0, -29 PV (jambe gauche)",
+            "combattant 1 : Tir précis sur combattant 0, -29 PV (corps)",
             "combattant 0 est étourdi."
         ]
     );
@@ -591,10 +591,10 @@ fn a_held_fight_steps_one_decision_at_a_time() {
     assert_same_fight(&screen, 42);
 }
 
-/// The knock-out of seed 205 slows the fight down for a real second.
+/// The knock-out of seed 1087 slows the fight down for a real second.
 #[test]
 fn a_knock_out_slows_the_fight_down_for_a_second() {
-    let mut screen = screen(205);
+    let mut screen = screen(1087);
     screen.entrance = None;
     while screen.slow_motion == 0.0 {
         assert!(screen.running(), "no slow motion");

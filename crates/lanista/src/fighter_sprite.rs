@@ -366,7 +366,9 @@ mod tests {
         let rules = &data.fighter.appearance;
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         for class in &data.classes {
-            assert!(rules.classes.contains_key(&class.key), "{}", class.key);
+            // The pugilist has the common look until its own is drawn (issue #163).
+            let own = rules.classes.contains_key(&class.key);
+            assert!(own || class.key == "pugiliste", "{}", class.key);
             for (layer, variant) in files(rules, rules.look(&class.key)) {
                 let path = layer_path(layer, variant);
                 assert!(root.join(&path).is_file(), "missing {path}");
