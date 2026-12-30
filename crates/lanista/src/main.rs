@@ -91,6 +91,10 @@ async fn main() {
     for path in &optional {
         let _ = assets.load_texture(path).await;
     }
+    assets
+        .load_texture(fight_view::NET)
+        .await
+        .expect("load the net");
     for sound in [HIT_SOUND, DEATH_SOUND, MUSIC] {
         assets.load_sound(sound).await.expect("load a sound");
     }

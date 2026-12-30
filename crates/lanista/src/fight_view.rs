@@ -21,6 +21,8 @@ use crate::texts::part_name;
 // ponytail: placeholder sounds; per-spell and per-class sounds in `data/` later.
 pub const HIT_SOUND: &str = "placeholder/hit.wav";
 pub const DEATH_SOUND: &str = "placeholder/death.wav";
+/// A net, two images side by side: open in flight, then over the fighter it holds.
+pub const NET: &str = "effects/net.png";
 const SAND: Color = Color::new(0.76, 0.66, 0.48, 1.0);
 /// The floor of an arena that slows fighters down: deeper, darker sand.
 const DEEP_SAND: Color = Color::new(0.66, 0.54, 0.36, 1.0);
@@ -86,6 +88,10 @@ const POPUP_GAP: f32 = 0.4;
 /// Seconds a fighter pulled takes to slide to where it already is in the fight, at fight
 /// speed: the pull itself takes one tick, too short to be seen.
 const PULL_SECONDS: f32 = 0.25;
+/// Seconds before a net thrown leaves the hand, after the throw's impact image, and the
+/// seconds it then flies, at fight speed: in the fight, it holds its target at once.
+const NET_LEAVES: f32 = 0.18;
+const NET_FLIGHT: f32 = 0.15;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pose {
@@ -105,12 +111,34 @@ pub struct Look {
     pub dead_for: Option<f32>,
     /// The cast being shown missed: no hit sound at its impact.
     missed: bool,
-    /// The cast being shown throws a mine or a trap: the throw's images if its look
+    /// The cast being shown throws a mine, a trap or a net: the throw's images if its look
     /// has them, and no hit sound.
     pub throwing: bool,
     /// Pulled (`EventKind::Pull`): where it was from where it is, in meters, and the
     /// seconds since, until it is drawn in place again (`PULL_SECONDS`).
     pulled: Option<(Vec2, f32)>,
+    /// The net thrown at it, flying or holding it.
+    net: Option<Net>,
+}
+
+/// A net thrown at a fighter, by a spell that only holds.
+#[derive(Debug, Clone, Copy)]
+struct Net {
+    thrower: FighterId,
+    /// Seconds since it was thrown.
+    age: f32,
+    caught: bool,
+}
+
+impl Net {
+    /// How far it is on its way to its target, from 0 to 1; `None` still in the hand.
+    fn flown(self) -> Option<f32> {
+        (self.age >= NET_LEAVES).then(|| ((self.age - NET_LEAVES) / NET_FLIGHT).min(1.0))
+    }
+
+    fn landed(self) -> bool {
+        self.age >= NET_LEAVES + NET_FLIGHT
+    }
 }
 
 impl Look {
@@ -296,6 +324,7 @@ impl FightView {
                 missed: false,
                 throwing: false,
                 pulled: None,
+                net: None,
             })
             .collect();
         Self {
@@ -379,15 +408,21 @@ impl FightView {
                 .map(|(from, age)| (from, age + dt))
                 .filter(|&(_, age)| age < PULL_SECONDS);
         }
+        self.follow_nets(dt);
         // A cast resolves within one tick: the log, not `action`, shows it.
         for event in &self.arena.log[self.seen_events..] {
-            if let EventKind::Cast { caster, missed, .. } = event.kind
+            if let EventKind::Cast {
+                caster,
+                missed,
+                spell,
+                ..
+            } = event.kind
                 && let Some(look) = index(caster.0).and_then(|i| self.looks.get_mut(i))
             {
                 look.pose = Pose::Cast;
                 look.player = AnimationPlayer::default();
-                look.missed = missed;
-                look.throwing = false;
+                look.throwing = only_holds(&self.arena, caster, spell);
+                look.missed = missed || look.throwing;
             }
             if let EventKind::Lay { fighter, .. } = event.kind
                 && let Some(look) = index(fighter.0).and_then(|i| self.looks.get_mut(i))
@@ -459,6 +494,47 @@ impl FightView {
             }
         }
         sounds
+    }
+
+    /// Ages the nets thrown, those of the new events included, and takes away the ones
+    /// that landed beside their target or no longer hold it.
+    fn follow_nets(&mut self, dt: f32) {
+        for net in self.looks.iter_mut().filter_map(|l| l.net.as_mut()) {
+            net.age += dt;
+        }
+        for event in &self.arena.log[self.seen_events..] {
+            match event.kind {
+                EventKind::Cast {
+                    caster,
+                    target,
+                    spell,
+                    missed,
+                    ..
+                } if only_holds(&self.arena, caster, spell) => {
+                    if let Some(look) = index(target.0).and_then(|i| self.looks.get_mut(i))
+                        && !(missed && look.net.is_some_and(|n| n.caught))
+                    {
+                        look.net = Some(Net {
+                            thrower: caster,
+                            age: 0.0,
+                            caught: !missed,
+                        });
+                    }
+                }
+                // Out of the net, or in a trap instead.
+                EventKind::Blast { target, .. } => {
+                    if let Some(look) = index(target.0).and_then(|i| self.looks.get_mut(i)) {
+                        look.net = None;
+                    }
+                }
+                _ => {}
+            }
+        }
+        for (fighter, look) in self.arena.fighters.iter().zip(&mut self.looks) {
+            look.net = look
+                .net
+                .filter(|n| !n.landed() || (n.caught && fighter.trapped().is_some()));
+        }
     }
 
     /// Shows the fighters `share` of their walk in from the nearest door, walking,
@@ -917,19 +993,7 @@ impl FightView {
             let half = to_f32(RADIUS) * 2.0;
             draw_rectangle(x - half, y - half * 0.5, half * 2.0, half, DOOR);
         }
-        for mine in &self.arena.mines {
-            let (x, y) = (to_f32(mine.position.x), to_f32(mine.position.y));
-            let radius = to_f32(self.arena.mine_rules.radius);
-            let (body, armed) = if self.arena.trap_of(mine).is_some() {
-                (TRAP, TRAP_ARMED)
-            } else {
-                (MINE, MINE_ARMED)
-            };
-            draw_circle(x, y, radius, body);
-            if self.arena.tick >= mine.armed_at {
-                draw_circle(x, y, radius * 0.4, armed);
-            }
-        }
+        self.draw_mines();
         // Blood under everyone.
         for (fighter, look) in self.arena.fighters.iter().zip(&self.looks) {
             if let Some(dead_for) = look.dead_for {
@@ -999,6 +1063,41 @@ impl FightView {
                     .map_or("", |l| l.key.as_str()),
             };
             draw_fighter(assets, rules, &dress, &placement);
+            // It lies down without it: the net is drawn over a fighter standing.
+            if look.net.is_some_and(Net::landed) && fighter.is_standing() {
+                draw_net(assets, at[i], 1, flip_x);
+            }
+        }
+        self.draw_flying_nets(assets, &at);
+    }
+
+    /// The mines and traps on the floor, their heart shown once armed.
+    fn draw_mines(&self) {
+        for mine in &self.arena.mines {
+            let (x, y) = (to_f32(mine.position.x), to_f32(mine.position.y));
+            let radius = to_f32(self.arena.mine_rules.radius);
+            let (body, armed) = if self.arena.trap_of(mine).is_some() {
+                (TRAP, TRAP_ARMED)
+            } else {
+                (MINE, MINE_ARMED)
+            };
+            draw_circle(x, y, radius, body);
+            if self.arena.tick >= mine.armed_at {
+                draw_circle(x, y, radius * 0.4, armed);
+            }
+        }
+    }
+
+    /// The nets on their way from their thrower to their target, over everyone.
+    fn draw_flying_nets(&self, assets: &Assets, at: &[Vec2]) {
+        for (look, to) in self.looks.iter().zip(at) {
+            if let Some(net) = look.net
+                && !net.landed()
+                && let Some(flown) = net.flown()
+                && let Some(from) = index(net.thrower.0).and_then(|i| at.get(i))
+            {
+                draw_net(assets, from.lerp(*to, flown), 0, to.x < from.x);
+            }
         }
     }
 
@@ -1159,6 +1258,24 @@ pub(crate) fn to_f32(meters: f64) -> f32 {
     meters as f32
 }
 
+/// Draws image `frame` of the net (`NET`) centered on `at`.
+fn draw_net(assets: &Assets, at: Vec2, frame: u16, flip_x: bool) {
+    if let Some(texture) = assets.try_texture(NET) {
+        draw_texture_ex(
+            texture,
+            at.x - SPRITE_SIZE / 2.0,
+            at.y - SPRITE_SIZE / 2.0,
+            WHITE,
+            DrawTextureParams {
+                dest_size: Some(vec2(SPRITE_SIZE, SPRITE_SIZE)),
+                source: Some(SHEET.frame_rect(frame)),
+                flip_x,
+                ..Default::default()
+            },
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1264,6 +1381,78 @@ mod tests {
         assert!(popup(cast(0, false)).is_none());
         assert!(popup(cast(0, true)).is_some());
         assert!(popup(cast(1, false)).is_some());
+    }
+
+    #[test]
+    fn a_net_flies_then_covers_its_target_until_it_is_free() {
+        use lanista_core::fighter::Lasting;
+        use lanista_core::log::Event;
+
+        let data = DesignData::load().unwrap();
+        let mut view = FightView::new(random_duel(&data, 3), Cast::default());
+        let (caster, target) = (view.arena.fighters[0].id, view.arena.fighters[1].id);
+        view.arena.fighters[0].spells[0] = data.classes[3].spells[0].clone();
+        let throw = |view: &mut FightView, missed| {
+            let kind = EventKind::Cast {
+                caster,
+                target,
+                spell: 0,
+                damage: 0,
+                missed,
+                part: None,
+            };
+            view.arena.log.push(Event { tick: 0, kind });
+            view.animate(0.0)
+        };
+        let hold = |view: &mut FightView| {
+            view.arena.fighters[1].effects = vec![Lasting {
+                effect: Effect::Trapped { damage_percent: 30 },
+                ticks_left: 1000,
+            }];
+        };
+        // Held by something else: no net.
+        hold(&mut view);
+        view.animate(0.0);
+        assert!(view.looks[1].net.is_none());
+        // Thrown, without a hit sound: in the hand, in flight, then on the target.
+        assert!(!throw(&mut view, false).contains(&HIT_SOUND));
+        assert!(view.looks[0].throwing);
+        assert_eq!(view.looks[1].net.unwrap().flown(), None);
+        assert!(
+            !view
+                .animate(NET_LEAVES + NET_FLIGHT / 2.0)
+                .contains(&HIT_SOUND)
+        );
+        let net = view.looks[1].net.unwrap();
+        assert!((net.flown().unwrap() - 0.5).abs() < 1e-4 && !net.landed());
+        view.animate(NET_FLIGHT);
+        assert!(view.looks[1].net.unwrap().landed());
+        // A second net that misses leaves the first one in place.
+        throw(&mut view, true);
+        assert!(view.looks[1].net.unwrap().caught);
+        view.arena.fighters[1].effects.clear();
+        view.animate(0.0);
+        assert!(view.looks[1].net.is_none(), "free");
+        // One that misses flies, then is gone, even over a fighter a trap holds.
+        throw(&mut view, true);
+        assert!(view.looks[1].net.is_some());
+        hold(&mut view);
+        view.animate(1.0);
+        assert!(view.looks[1].net.is_none());
+        // Caught in a trap in place of the net: no net any more.
+        throw(&mut view, false);
+        view.arena.log.push(Event {
+            tick: 0,
+            kind: EventKind::Blast {
+                owner: caster,
+                spell: 0,
+                target,
+                damage: 1,
+                part: None,
+            },
+        });
+        view.animate(0.0);
+        assert!(view.looks[1].net.is_none());
     }
 
     #[test]

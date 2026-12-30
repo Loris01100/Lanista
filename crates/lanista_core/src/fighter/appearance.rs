@@ -245,5 +245,23 @@ mod tests {
         let light = names("light-bow");
         assert!(light.contains(&"bow_light") && !light.contains(&"bow_heavy"));
         assert!(heavy.contains(&"quiver") && light.contains(&"quiver"));
+        // Each loadout of the retiarius has its own arms, for its own attack.
+        let (_, layers) = rules.look("retiaire");
+        let drawn = |name: &str, loadout| {
+            layers
+                .iter()
+                .any(|l| l.name == name && l.drawn_with(OffHand::Free, loadout))
+        };
+        for (loadout, own, other) in [
+            ("trident-net", "net", "dagger"),
+            ("trident-dagger", "dagger", "net"),
+        ] {
+            for limb in ["arm_back", "reach", "trident", "arm_front"] {
+                assert!(drawn(&format!("{limb}_{own}"), loadout), "{limb} {loadout}");
+                assert!(!drawn(&format!("{limb}_{other}"), loadout));
+            }
+            assert!(drawn(own, loadout) && !drawn(other, loadout));
+            assert!(drawn("headband", loadout));
+        }
     }
 }

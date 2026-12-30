@@ -105,7 +105,7 @@ Archer qui combat à distance. Ses deux configurations ont les mêmes sorts : l'
 
 ## Rétiaire
 
-Combattant à moyenne distance, entre le corps à corps et l'arc : il retient sa cible au filet, puis la frappe sans lui laisser rendre les coups. Le trident porte plus loin que l'épée. Il a l'apparence commune en attendant la sienne (issue #151).
+Combattant à moyenne distance, entre le corps à corps et l'arc : il retient sa cible au filet, puis la frappe sans lui laisser rendre les coups. Le trident porte plus loin que l'épée. Il a l'allure d'un pêcheur : bandeau et pagne à la couleur du club, épaulière de cuir, ceinture de corde, pieds nus.
 
 | Configuration | Équipement | Façon de combattre |
 | --- | --- | --- |
