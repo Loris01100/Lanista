@@ -130,7 +130,7 @@ Combattant à moyenne distance, entre le corps à corps et l'arc : il retient sa
 
 ## Pugiliste
 
-Combattant de pur contact, et le seul dont tous les coups sont contondants : il fait peu de dégâts mais étourdit souvent, et gagne par K.-O. plutôt qu'en tuant. Ses cestes occupent les deux mains : ni bouclier, ni malus de double arme. Ses valeurs sont provisoires, en attendant son équilibrage (issue #162), et il a l'apparence commune en attendant la sienne (issue #163).
+Combattant de pur contact, et le seul dont tous les coups sont contondants : il fait peu de dégâts mais étourdit souvent, et gagne par K.-O. plutôt qu'en tuant. Ses cestes occupent les deux mains : ni bouclier, ni malus de double arme. Un peu moins de la moitié de ses victoires viennent d'un K.-O., contre environ une sur dix au plus pour les autres classes. Il a l'apparence commune en attendant la sienne (issue #163).
 
 | Configuration | Équipement | Façon de combattre |
 | --- | --- | --- |
@@ -139,8 +139,8 @@ Combattant de pur contact, et le seul dont tous les coups sont contondants : il 
 
 | Emplacement | Sort | Description |
 | --- | --- | --- |
-| 1 | Direct | Coup rapide et peu coûteux, qui étourdit un peu plus que ses dégâts ne le voudraient. |
-| 2 | Uppercut (cestes plombés) | Coup fort et peu précis, qui étourdit très souvent. |
+| 1 | Direct | Coup rapide et peu coûteux, qui étourdit plus que ses dégâts ne le voudraient. |
+| 2 | Uppercut (cestes plombés) | Coup très fort mais moins précis, qui étourdit très souvent. |
 | 2 | Enchaînement (cestes de cuir) | Trois petits coups qui touchent ou ratent ensemble, chacun pouvant étourdir ; la suite s'arrête si la cible tombe. |
 | 3 | Ruée | Porte au contact d'une cible éloignée et la frappe (voir « Se ruer sur une cible »), sans étourdir plus qu'un autre coup. |
 | Attaque de base | Coup de ceste | Coup faible et lent, presque gratuit. |

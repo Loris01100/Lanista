@@ -339,7 +339,7 @@
         ],
     ),
     // Weak blows, all blunt, that stun far more often than their damage would: it wins by
-    // knock-outs. Provisional values: its balancing is issue #162.
+    // knock-outs, a little under half of its wins (`batch`), and kills less than any other.
     (
         key: "pugiliste",
         max_mana: 0,
@@ -356,12 +356,12 @@
                     name: "Uppercut",
                     range: Melee,
                     reach: 1.0,
-                    power: 140,
-                    cooldown: 150,
-                    cost: (endurance: 25),
+                    power: 200,
+                    cooldown: 120,
+                    cost: (endurance: 20),
                     damage_kind: Blunt,
-                    accuracy_percent: 75,
-                    stun_percent: 300,
+                    accuracy_percent: 80,
+                    stun_percent: 225,
                 )),
             ),
             (
@@ -375,10 +375,10 @@
                     reach: 1.0,
                     power: 35,
                     cooldown: 90,
-                    cost: (endurance: 18),
+                    cost: (endurance: 24),
                     damage_kind: Blunt,
                     blows: 3,
-                    stun_percent: 200,
+                    stun_percent: 175,
                 )),
             ),
         ],
@@ -388,10 +388,10 @@
                 range: Melee,
                 reach: 1.0,
                 power: 60,
-                cooldown: 30,
+                cooldown: 25,
                 cost: (endurance: 7),
                 damage_kind: Blunt,
-                stun_percent: 150,
+                stun_percent: 175,
             ),
             (
                 name: "Ruée",

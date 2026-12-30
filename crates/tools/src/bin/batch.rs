@@ -1,8 +1,10 @@
-//! `batch --seeds 100 --min 40 --max 60 --matchup 70 --twins 1 --no-winner 1`: plays every loadout
+//! `batch --seeds 100 --min 40 --max 60 --matchup 70 --twins 1 --no-winner 1
+//! --boldness 50`: plays every loadout
 //! against every other one, both ways, in each arena kind on each element of the floor,
 //! `--seeds` duels each (seeds 0 to n - 1), all with the standard stats and set up as a
 //! colosseum's duel (`duel::loadout_duel`). Prints each class's and each loadout's win
-//! rate against the other classes, the win rate of each loadout against each other one,
+//! rate against the other classes, how each loadout wins (kill, knock-out, limb cut off,
+//! opponent giving up), the win rate of each loadout against each other one,
 //! and each loadout's by arena kind and by element. Fails if a class's or a loadout's win
 //! rate against the other classes is outside `--min` to `--max` %, if a loadout wins more
 //! than `--matchup` % against another loadout (of its class or not), or if two loadouts of
@@ -10,12 +12,15 @@
 //! other loadout, in every arena kind and on every element. Prints, for each pair of
 //! loadouts, the fights without a winner (at the time limit, or without a survivor) in
 //! each arena kind, and fails if more than `--no-winner` % of all fights have none.
+//! The fighters are neutral and never give up, unless `--boldness` (0 to 100) gives both
+//! one: it then sets when they give up and their chance to get up after a stun.
 
 use std::process::ExitCode;
 
 use lanista_core::combat::{ArenaKind, Element, Floor, TICKS_PER_SECOND};
 use lanista_core::design_data::DesignData;
 use lanista_core::duel::{loadout_duel, play};
+use lanista_core::fighter::personality::TraitValue;
 use lanista_core::fighter::{ClassId, Fighter};
 use rayon::prelude::*;
 use tools::{one_decimal, options};
@@ -37,9 +42,37 @@ struct Job {
     seed: u64,
 }
 
-/// A duel's winner, its index among the two fighters or None (unfinished, or no
-/// survivor), and its duration in ticks.
-type Outcome = (Option<usize>, u32);
+/// Without `--boldness`: neutral fighters, who fight to the death.
+const TO_THE_DEATH: u64 = u64::MAX;
+
+/// How a duel's loser went out of it.
+#[derive(Clone, Copy)]
+enum Defeat {
+    Killed,
+    KnockedOut,
+    LimbCut,
+    GaveUp,
+}
+
+impl Defeat {
+    const NAMES: [&str; 4] = ["killed", "knocked out", "limb cut", "gave up"];
+
+    fn of(loser: &Fighter) -> Self {
+        if !loser.is_alive() {
+            Self::Killed
+        } else if loser.knocked_out {
+            Self::KnockedOut
+        } else if loser.severed.is_some() {
+            Self::LimbCut
+        } else {
+            Self::GaveUp
+        }
+    }
+}
+
+/// A duel's winner, its index among the two fighters, with how it won, or None
+/// (unfinished, or no survivor); and its duration in ticks.
+type Outcome = (Option<(usize, Defeat)>, u32);
 
 /// Wins out of fights.
 #[derive(Clone, Copy, Default)]
@@ -78,8 +111,9 @@ fn main() -> ExitCode {
         ("--matchup", 70),
         ("--twins", 1),
         ("--no-winner", 1),
+        ("--boldness", TO_THE_DEATH),
     ];
-    let [seeds, min, max, matchup, twins, no_winner] =
+    let [seeds, min, max, matchup, twins, no_winner, boldness] =
         match options(std::env::args().skip(1), defaults) {
             Ok([0, ..]) => {
                 eprintln!("--seeds must be at least 1");
@@ -101,7 +135,7 @@ fn main() -> ExitCode {
 
     let entries = entries(&data);
     let jobs = jobs(entries.len(), seeds);
-    let outcomes = play_all(&data, &entries, &jobs);
+    let outcomes = play_all(&data, &entries, &jobs, boldness);
     let tallies = Tallies::count(&data, &entries, &jobs, &outcomes);
     let fights = u64::try_from(jobs.len()).unwrap_or(u64::MAX);
     println!(
@@ -114,6 +148,7 @@ fn main() -> ExitCode {
         + tallies.print_loadouts(&entries, (min, max))
         + tallies.print_matchups(&entries, matchup)
         + tallies.print_twins(&entries, twins);
+    tallies.print_defeats(&entries);
     tallies.print_floors(&entries);
     tallies.print_no_winner(&entries, seeds);
     let too_many = tallies.no_winner * 100 > no_winner * fights;
@@ -173,19 +208,30 @@ fn jobs(n: usize, seeds: u64) -> Vec<Job> {
     jobs
 }
 
-/// Each job's outcome, in the order of `jobs`.
-fn play_all(data: &DesignData, entries: &[Entry], jobs: &[Job]) -> Vec<Outcome> {
+/// Each job's outcome, in the order of `jobs`, between fighters of `boldness`
+/// ([`TO_THE_DEATH`] for neutral ones who never give up).
+fn play_all(data: &DesignData, entries: &[Entry], jobs: &[Job], boldness: u64) -> Vec<Outcome> {
+    let boldness = u32::try_from(boldness).ok().map(TraitValue::new);
     // Each fight is independent: parallel across fights, never inside one.
     jobs.par_iter()
         .map(|job| {
             let sides = job.entries.map(|e| (entries[e].class, entries[e].loadout));
             let floor = Floor::new(ArenaKind::ALL[job.kind], Element::ALL[job.element]);
             let mut arena = loadout_duel(data, sides, floor, job.seed);
+            if let Some(boldness) = boldness {
+                for f in &mut arena.fighters {
+                    let personality = &mut f.condition.personality;
+                    personality.boldness = boldness;
+                    f.surrender_hp =
+                        personality.surrender_hp(f.stats.hp, &data.fighter.personality);
+                }
+            }
             play(&mut arena);
             let winner = arena
                 .is_over()
                 .then(|| arena.fighters.iter().position(Fighter::is_fighting))
-                .flatten();
+                .flatten()
+                .map(|w| (w, Defeat::of(&arena.fighters[1 - w])));
             (winner, arena.tick)
         })
         .collect()
@@ -197,6 +243,8 @@ struct Tallies {
     classes: Vec<Tally>,
     /// Against the other classes only.
     loadouts: Vec<Tally>,
+    /// Wins against the other classes by how the loser went out (`Defeat`).
+    defeats: Vec<[u64; Defeat::NAMES.len()]>,
     against: Vec<Vec<Tally>>,
     by_kind: Vec<[Tally; ArenaKind::ALL.len()]>,
     by_element: Vec<[Tally; Element::ALL.len()]>,
@@ -212,6 +260,7 @@ impl Tallies {
         let mut t = Self {
             classes: vec![Tally::default(); data.classes.len()],
             loadouts: vec![Tally::default(); n],
+            defeats: vec![[0; Defeat::NAMES.len()]; n],
             against: vec![vec![Tally::default(); n]; n],
             by_kind: vec![[Tally::default(); ArenaKind::ALL.len()]; n],
             by_element: vec![[Tally::default(); Element::ALL.len()]; n],
@@ -226,14 +275,17 @@ impl Tallies {
             t.no_winner_by_pair[a.min(b)][a.max(b)][job.kind] += u64::from(winner.is_none());
             for side in 0..2 {
                 let (me, other) = (job.entries[side], job.entries[1 - side]);
-                let won = winner == Some(side);
-                t.against[me][other].add(won);
-                t.by_kind[me][job.kind].add(won);
-                t.by_element[me][job.element].add(won);
+                let won = winner.filter(|&(w, _)| w == side);
+                t.against[me][other].add(won.is_some());
+                t.by_kind[me][job.kind].add(won.is_some());
+                t.by_element[me][job.element].add(won.is_some());
                 if entries[me].class != entries[other].class {
                     let class = usize::try_from(entries[me].class.0).unwrap_or(usize::MAX);
-                    t.classes[class].add(won);
-                    t.loadouts[me].add(won);
+                    t.classes[class].add(won.is_some());
+                    t.loadouts[me].add(won.is_some());
+                    if let Some((_, defeat)) = won {
+                        t.defeats[me][defeat as usize] += 1;
+                    }
                 }
             }
         }
@@ -375,6 +427,24 @@ impl Tallies {
 }
 
 impl Tallies {
+    /// Prints how each entry's opponents of the other classes went out, in % of its wins.
+    fn print_defeats(&self, entries: &[Entry]) {
+        let width = name_width(entries);
+        println!("\nhow each loadout wins against the other classes (% of its wins):");
+        print!("{:width$}", "");
+        for name in Defeat::NAMES {
+            print!(" {name:>11}");
+        }
+        println!();
+        for (entry, counts) in entries.iter().zip(&self.defeats) {
+            print!("{:<width$}", entry.name);
+            for &count in counts {
+                print!(" {:>11}", one_decimal(count * 100, counts.iter().sum()));
+            }
+            println!();
+        }
+    }
+
     /// Prints, for each pair of entries with fights without a winner, how many of their
     /// fights end without one in each arena kind (out of `2 × seeds × elements`).
     fn print_no_winner(&self, entries: &[Entry], seeds: u64) {
