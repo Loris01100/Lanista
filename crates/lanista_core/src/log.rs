@@ -96,6 +96,13 @@ pub enum EventKind {
         fighter: FighterId,
         spell: usize,
     },
+    /// `caster` pulled `target`, held, to itself with its spell `spell`
+    /// (`combat::pulled_to`).
+    Pull {
+        caster: FighterId,
+        target: FighterId,
+        spell: usize,
+    },
     /// `owner`'s mine, laid with its spell `spell`, blasted and took `damage` HP from
     /// `target`, on `part`, drawn only in an arena with rules; `owner` itself may be one.
     /// For a trap, it caught `target`, its `Afflicted` following if it still fights.
@@ -244,7 +251,11 @@ impl Report {
                 | EventKind::PactBroken { .. }
                 | EventKind::Eliminated { .. }
                 | EventKind::Afflicted { .. } => {}
-                EventKind::Gather { fighter, .. } | EventKind::Lay { fighter, .. } => {
+                EventKind::Gather { fighter, .. }
+                | EventKind::Lay { fighter, .. }
+                | EventKind::Pull {
+                    caster: fighter, ..
+                } => {
                     if let Some(f) = index(fighter).and_then(|i| fighters.get_mut(i)) {
                         f.spells_cast += 1;
                     }
@@ -409,7 +420,10 @@ pub fn log_text(arena: &Arena) -> String {
             EventKind::Afflicted { .. } | EventKind::Bled { .. } | EventKind::Poisoned { .. } => {
                 writeln!(text, "[{:>5}] {}", event.tick, effect_line(event.kind))
             }
-            EventKind::Gather { .. } | EventKind::Lay { .. } | EventKind::Blast { .. } => {
+            EventKind::Gather { .. }
+            | EventKind::Lay { .. }
+            | EventKind::Pull { .. }
+            | EventKind::Blast { .. } => {
                 writeln!(
                     text,
                     "[{:>5}] {}",
@@ -438,7 +452,7 @@ fn is_trap(arena: &Arena, fighter: FighterId, spell: usize) -> bool {
         .is_some_and(|s| s.trap.is_some())
 }
 
-/// The log's line for elements gathered, or a mine laid or blasting.
+/// The log's line for elements gathered, a fighter pulled, or a mine laid or blasting.
 fn ground_line(arena: &Arena, kind: EventKind) -> String {
     match kind {
         EventKind::Gather {
@@ -459,6 +473,16 @@ fn ground_line(arena: &Arena, kind: EventKind) -> String {
             } else {
                 "mine"
             }
+        ),
+        EventKind::Pull {
+            caster,
+            target,
+            spell,
+        } => format!(
+            "fighter {} casts {}: fighter {} is pulled in",
+            caster.0,
+            spell_name(arena, caster, spell),
+            target.0
         ),
         EventKind::Blast {
             owner,
@@ -560,6 +584,7 @@ pub fn places(arena: &Arena) -> Vec<u32> {
                     | EventKind::Poisoned { .. }
                     | EventKind::Gather { .. }
                     | EventKind::Lay { .. }
+                    | EventKind::Pull { .. }
                     | EventKind::Blast { .. } => false,
                 })
                 .map_or(u64::MAX, |e| u64::from(e.tick))

@@ -2349,3 +2349,138 @@ fn a_new_poison_takes_the_place_of_the_old_one_alone() {
     };
     assert_eq!((count(true), count(false)), (1, 2));
 }
+
+/// Fighter 0 at (5, 5) with one spell pulling 8 m away, fighter 1 at (11, 5) held for 90
+/// ticks.
+fn pulling() -> Arena {
+    let mut arena = Arena::new(
+        20.0,
+        20.0,
+        vec![fighter(0, 5.0, 5.0), fighter(1, 11.0, 5.0)],
+        0,
+    );
+    let spell = &mut arena.fighters[0].spells[0];
+    (spell.pulls, spell.range, spell.reach, spell.power) = (true, Range::Ranged, 8.0, 0);
+    arena.fighters[1].effects.push(Lasting {
+        effect: Effect::Trapped { damage_percent: 0 },
+        ticks_left: 90,
+    });
+    arena
+}
+
+/// Where fighter 1 stands once fighter 0 of `arena` cast its pull.
+fn pulled_x(mut arena: Arena) -> f64 {
+    arena.fighters[0].action = HIT;
+    cast_spells(&mut arena);
+    let at = arena.fighters[1].position;
+    assert!((at.y - 5.0).abs() < 1e-9, "off the line: {at:?}");
+    at.x
+}
+
+#[test]
+fn a_held_target_is_pulled_into_contact_unhurt_and_still_held() {
+    let mut arena = pulling();
+    let next = arena.rng.clone().next_u64();
+    play(&mut arena, &[HIT, Action::Wait], 1);
+    let target = &arena.fighters[1];
+    assert!((target.position.x - 6.0).abs() < 1e-9, "{target:?}");
+    assert_eq!(target.hp, 100);
+    assert!(target.trapped().is_some());
+    assert_eq!(arena.fighters[0].endurance.current, 40);
+    assert_eq!(arena.fighters[0].cooldowns[0], 30);
+    assert_eq!(arena.fighters[0].action, Action::Wait);
+    assert_eq!(arena.rng.next_u64(), next, "nothing drawn");
+    let text = crate::log::log_text(&arena);
+    assert!(
+        text.contains("fighter 0 casts Coup: fighter 1 is pulled in"),
+        "{text}"
+    );
+    assert_eq!(crate::log::Report::new(&arena).fighters[0].spells_cast, 1);
+}
+
+#[test]
+fn only_a_held_target_in_reach_that_can_come_closer_is_pulled() {
+    let casts = |change: &dyn Fn(&mut Arena)| {
+        let mut arena = pulling();
+        change(&mut arena);
+        let useful = of_use(&arena, &arena.fighters[0], 0, &arena.fighters[1]);
+        arena.fighters[0].action = HIT;
+        cast_spells(&mut arena);
+        assert_eq!(arena.log.len(), usize::from(useful));
+        assert_eq!(arena.fighters[0].cooldowns[0] > 0, useful);
+        useful
+    };
+    assert!(casts(&|_| {}));
+    assert!(!casts(&|a| a.fighters[1].effects.clear()));
+    assert!(!casts(&|a| a.fighters[1].position.x = 14.5));
+    // Half a meter closer at least.
+    assert!(casts(&|a| a.fighters[1].position.x = 6.5));
+    assert!(!casts(&|a| a.fighters[1].position.x = 6.4));
+    // Melee or not, a pillar right in front of the target holds it back.
+    assert!(!casts(&|a| a.pillars = vec![pillar(9.5, 5.0, 1.0)]));
+    assert!(!casts(&|a| {
+        a.fighters[0].spells[0].range = Range::Melee;
+        a.pillars = vec![pillar(9.5, 5.0, 1.0)];
+    }));
+}
+
+#[test]
+fn a_pulled_target_stops_against_a_pillar_or_a_fighter_in_the_way() {
+    // Its edge clears the line of the shot, not the body of the target.
+    let mut arena = pulling();
+    arena.pillars = vec![pillar(8.0, 5.8, 0.5)];
+    // 1 m between centers, 0.8 m aside: 0.6 m before.
+    assert!((pulled_x(arena.clone()) - 8.6).abs() < 1e-9);
+    arena.pillars = vec![pillar(8.0, 6.0, 0.5)];
+    assert!((pulled_x(arena) - 6.0).abs() < 1e-9, "just clear of it");
+    let mut arena = pulling();
+    arena.pillars = vec![pillar(12.5, 5.0, 0.5)];
+    assert!((pulled_x(arena) - 6.0).abs() < 1e-9, "behind it");
+    let mut arena = pulling();
+    arena.fighters.push(fighter(2, 8.0, 5.0));
+    assert!((pulled_x(arena.clone()) - 9.0).abs() < 1e-9);
+    arena.fighters[2].hp = 0;
+    assert!((pulled_x(arena) - 6.0).abs() < 1e-9, "over a dead one");
+}
+
+#[test]
+fn a_target_pulled_over_an_armed_mine_or_trap_stops_there_and_sets_it_off() {
+    let crossing = |armed_at, trap| {
+        let mut arena = pulling();
+        arena.mine_rules = MINES;
+        let mut layer = fighter(2, 18.0, 18.0);
+        (layer.spells[0].mine, layer.spells[0].trap) = (true, trap);
+        arena.fighters.push(layer);
+        arena.mines = vec![Mine {
+            armed_at,
+            ..armed(2, 8.0)
+        }];
+        play(&mut arena, &[HIT, Action::Wait, Action::Wait], 2);
+        arena
+    };
+    let arena = crossing(0, None);
+    assert!((arena.fighters[1].position.x - 8.0).abs() < 1e-9);
+    assert_eq!(arena.mines, Vec::new());
+    assert_eq!(arena.fighters[1].hp, 90);
+    assert_eq!(arena.fighters[1].trapped(), None, "the blast frees it");
+    // A trap holds it in place of what did.
+    let trap = TrapData {
+        ticks: 45,
+        damage_percent: 30,
+    };
+    let arena = crossing(0, Some(trap));
+    let held: Vec<_> = arena.fighters[1].effects.iter().map(|l| l.effect).collect();
+    assert_eq!(held, [Effect::Trapped { damage_percent: 30 }]);
+    // Not armed yet, it is passed over.
+    let arena = crossing(60, None);
+    assert!((arena.fighters[1].position.x - 6.0).abs() < 1e-9);
+    assert_eq!(arena.mines.len(), 1);
+}
+
+#[test]
+fn a_pull_is_no_threat() {
+    let mut f = pulling().fighters[0].clone();
+    assert!(longest_reach(&f) < 1e-9);
+    f.spells.push(fighter(0, 0.0, 0.0).spells[0].clone());
+    assert!((longest_reach(&f) - 1.0).abs() < 1e-9);
+}

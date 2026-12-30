@@ -2,8 +2,8 @@
 
 use lanista_core::ai::{CombatAi, UtilityAi};
 use lanista_core::combat::{
-    AccuracyRules, Arena, ArenaKind, Element, Floor, RADIUS, Range, TICKS_PER_DECISION, Vec2, run,
-    shot_blocked, tick,
+    AccuracyRules, Arena, ArenaKind, Element, Floor, RADIUS, Range, TICKS_PER_DECISION, Vec2,
+    pulled_to, run, shot_blocked, tick,
 };
 use lanista_core::design_data::DesignData;
 use lanista_core::duel::{ARENA_SIZE, MAX_TICKS, STATS};
@@ -137,6 +137,48 @@ proptest! {
 }
 
 proptest! {
+    /// Wherever the fighters stand on every floor, a pulled target ends inside the walls,
+    /// out of the pillars and of the other fighters, no farther from its caster, and
+    /// never into it.
+    #[test]
+    fn a_pulled_target_stays_in_the_arena_and_out_of_everything(
+        kind in kind(),
+        spots in prop::array::uniform4((0.0..1.0f64, 0.0..1.0f64)),
+    ) {
+        let data = DesignData::load().unwrap();
+        let class = data.class(ClassId(0)).unwrap();
+        let fighters = (0..4)
+            .map(|id| Fighter::new(FighterId(id), ClassId(0), class, STATS, Vec2::new(0.0, 0.0)))
+            .collect();
+        let mut arena = Arena::new(1.0, 1.0, fighters, 0)
+            .with_layout(data.combat.arenas.get(kind), Element::Stone);
+        let (low, high) = arena.reachable();
+        for (f, (x, y)) in arena.fighters.iter_mut().zip(spots) {
+            f.position = Vec2::new(low.x + x * (high.x - low.x), low.y + y * (high.y - low.y));
+        }
+        let gap = |a: Vec2, b: Vec2| Vec2::new(a.x - b.x, a.y - b.y).length();
+        let spot = |i: usize| arena.fighters[i].position;
+        // Nobody in a pillar nor in another fighter to begin with.
+        for i in 0..4 {
+            for p in &arena.pillars {
+                prop_assume!(gap(spot(i), Vec2::new(p.x, p.y)) >= p.radius + RADIUS);
+            }
+            for j in 0..i {
+                prop_assume!(gap(spot(i), spot(j)) >= 2.0 * RADIUS);
+            }
+        }
+        let to = pulled_to(&arena, &arena.fighters[0], &arena.fighters[1]);
+        prop_assert!((low.x - 1e-9..=high.x + 1e-9).contains(&to.x));
+        prop_assert!((low.y - 1e-9..=high.y + 1e-9).contains(&to.y));
+        for p in &arena.pillars {
+            prop_assert!(gap(to, Vec2::new(p.x, p.y)) >= p.radius + RADIUS - 1e-9);
+        }
+        for i in [0, 2, 3] {
+            prop_assert!(gap(to, spot(i)) >= 2.0 * RADIUS - 1e-9);
+        }
+        prop_assert!(gap(to, spot(0)) <= gap(spot(1), spot(0)) + 1e-9);
+    }
+
     /// On every floor, fighters stay inside the walls and out of the pillars, and no
     /// ranged spell lands through a pillar.
     #[test]

@@ -109,11 +109,11 @@ impl LoadoutData {
     }
 
     /// `spell` as this loadout fires it: a shot, a ranged spell that hits (neither
-    /// gathering nor laying a mine), with `shot_power_percent` of its power and
+    /// gathering, pulling nor laying a mine), with `shot_power_percent` of its power and
     /// `shot_cooldown_percent` of its cooldown, rounded up; any other spell unchanged.
     #[must_use]
     pub fn shot(&self, spell: SpellData) -> SpellData {
-        if spell.range != Range::Ranged || spell.mine || spell.gathers > 0 {
+        if spell.range != Range::Ranged || spell.mine || spell.pulls || spell.gathers > 0 {
             return spell;
         }
         let scale = |value: u32, percent: u32| {

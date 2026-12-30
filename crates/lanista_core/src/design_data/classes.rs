@@ -106,6 +106,11 @@ pub struct SpellData {
     /// Holds the target it hits as a trap does (`SpellData::trap`); never if left out.
     #[serde(default)]
     pub hold: Option<TrapData>,
+    /// Pulls a target already held (`fighter::Effect::Trapped`, whatever holds it) to
+    /// its caster instead of hitting it (`combat::pulled_to`): no hit roll nor damage,
+    /// and the target stays held; false if left out.
+    #[serde(default)]
+    pub pulls: bool,
     /// Hits as if its target had no shield (`fighter::Fighter::stats_against`); false if
     /// left out.
     #[serde(default)]

@@ -4,7 +4,8 @@ use rand::RngExt;
 use rand_chacha::ChaCha8Rng;
 
 use super::formulas::{
-    can_cast_on, chose_castable, edge_distance, spell_blocked, spell_damage, spell_hit_percent,
+    can_cast_on, chose_castable, edge_distance, of_use, pulled_to, spell_blocked, spell_damage,
+    spell_hit_percent,
 };
 use super::rules::{DamageKind, Mine};
 use super::{Arena, RADIUS, TICKS_PER_SECOND, Vec2, strike, wound};
@@ -53,6 +54,8 @@ pub(super) fn cast_spells(arena: &mut Arena) {
         } else if let Some((spell, target, t)) = ready_cast(arena, i) {
             if arena.fighters[i].spells[spell].mine {
                 lay(arena, i, spell, t);
+            } else if arena.fighters[i].spells[spell].pulls {
+                pull(arena, i, spell, t);
             } else {
                 cast(arena, i, spell, (target, t));
             }
@@ -147,6 +150,27 @@ fn lay(arena: &mut Arena, i: usize, spell: usize, t: usize) {
     });
 }
 
+/// Fighter `i` pulls fighter `t`, held, to itself (`pulled_to`): without a hit roll nor
+/// damage, so nothing frees it.
+fn pull(arena: &mut Arena, i: usize, spell: usize, t: usize) {
+    let to = pulled_to(arena, &arena.fighters[i], &arena.fighters[t]);
+    let caster = &mut arena.fighters[i];
+    caster.spend(spell);
+    caster.action = Action::Wait;
+    let caster = caster.id;
+    let target = &mut arena.fighters[t];
+    target.position = to;
+    let target = target.id;
+    arena.log.push(Event {
+        tick: arena.tick,
+        kind: EventKind::Pull {
+            caster,
+            target,
+            spell,
+        },
+    });
+}
+
 /// Distance between two points, in meters.
 pub(super) fn distance(a: Vec2, b: Vec2) -> f64 {
     Vec2::new(b.x - a.x, b.y - a.y).length()
@@ -189,7 +213,7 @@ pub(super) fn blast_mines(arena: &mut Arena) {
 /// Trap `mine` catches fighter `t`: it bites with its spell's damage, never missed, on
 /// a part drawn by `Arena::hits`, and, if the fighter still fights, holds it for its
 /// `ticks` (`Effect::Trapped`): it stops, and neither acts nor runs for the door until
-/// freed. The damage counts for the trap's layer, unless caught in its own.
+/// freed, in place of what held it before. The damage counts for the trap's layer, unless caught in its own.
 fn spring(arena: &mut Arena, mine: Mine, t: usize, trap: TrapData) {
     let Some(o) = usize::try_from(mine.owner.0)
         .ok()
@@ -235,6 +259,10 @@ fn spring(arena: &mut Arena, mine: Mine, t: usize, trap: TrapData) {
     let effect = Effect::Trapped {
         damage_percent: trap.damage_percent,
     };
+    // Pulled onto it, it may already be held.
+    target
+        .effects
+        .retain(|l| !matches!(l.effect, Effect::Trapped { .. }));
     target.effects.push(Lasting {
         effect,
         ticks_left: trap.ticks,
@@ -332,7 +360,8 @@ fn blast(arena: &mut Arena, mine: Mine) {
 
 /// The spell, target and target index of fighter `i`'s cast, if it may land: the caster
 /// free, the target standing, not allied, the spell ready, affordable and in reach, a
-/// shot's line clear (`spell_blocked`).
+/// shot's line clear (`spell_blocked`), and for a pull, the target held and free to come
+/// closer (`of_use`).
 fn ready_cast(arena: &Arena, i: usize) -> Option<(usize, FighterId, usize)> {
     let caster = &arena.fighters[i];
     let Action::Cast { spell, target } = caster.action else {
@@ -347,6 +376,7 @@ fn ready_cast(arena: &Arena, i: usize) -> Option<(usize, FighterId, usize)> {
         && !arena.allied(caster.id, target)
         && can_cast_on(arena, caster, spell, defender)
         && data.gathers == 0
+        && (!data.pulls || of_use(arena, caster, spell, defender))
         && edge_distance(caster, defender) <= data.reach
         && !spell_blocked(arena, caster, data, defender);
     ready.then_some((spell, target, t))

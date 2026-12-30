@@ -465,6 +465,7 @@ wiki-piercing = perforant
 wiki-neutral = neutre
 wiki-blows = { $n } coups
 wiki-mine = pose une mine
+wiki-pulls = ramène vers soi une cible retenue
 wiki-gathers = ramasse { $n } élém.
 wiki-bleed = saignement { $percent } %
 wiki-sure-hit = ne rate jamais
@@ -1073,6 +1074,7 @@ feed-trapped = { $percent ->
         [0] { $who } est retenu.
        *[other] { $who } est pris au piège : +{ $percent } % de dégâts subis.
     }
+feed-pulled = { $caster } ramène { $target } vers soi.
 feed-freed = { $who } se dégage.
 feed-poisoned = { $who } est empoisonné : -{ $percent } % de PV par seconde.
 feed-paralysed = { $who } est paralysé.
@@ -1090,6 +1092,7 @@ popup-miss = raté
 popup-bleeding = saigne
 popup-blinded = aveuglé
 popup-trapped = piégé
+popup-pulled = ramené
 popup-poisoned = empoisonné
 popup-paralysed = paralysé
 popup-stunned = étourdi

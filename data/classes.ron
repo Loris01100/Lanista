@@ -15,6 +15,9 @@
 // for seconds; a new one takes the place of the old. hold: holds the target as a trap
 // does (ticks, damage_percent), unless already caught. ignores_shield: hits as if the
 // target had no shield.
+// pulls: true pulls a target already held, by whatever holds it, to the caster instead of
+// hitting it (power 0): it stays held, and is stopped by a pillar, another fighter, or an
+// armed mine, which then goes off. False if left out.
 // mine: true lays a mine at the target's feet instead of hitting it; it blasts with the
 // spell's power and damage_kind (mines in data/combat.ron). False if left out; a
 // loadout's mines_per_cast (1 if left out) sets how many mines its mine spells lay.
