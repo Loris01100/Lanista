@@ -245,7 +245,7 @@ fn spring(arena: &mut Arena, mine: Mine, t: usize, trap: TrapData) {
         arena,
         (id, t),
         (damage, false, down),
-        DamageKind::Neutral,
+        (DamageKind::Neutral, 0),
         None,
     );
     if t != o {
@@ -316,8 +316,9 @@ fn blast(arena: &mut Arena, mine: Mine) {
         return;
     };
     let data = &arena.fighters[o].spells[mine.spell];
-    let (kind, bleed_percent, accuracy_drop) =
-        (data.damage_kind, data.bleed_percent, data.accuracy_drop);
+    let kind = data.damage_kind;
+    let stunning = (kind, data.stun_percent);
+    let (bleed_percent, accuracy_drop) = (data.bleed_percent, data.accuracy_drop);
     let lasting = (data.poison, data.hold);
     for t in 0..arena.fighters.len() {
         let target = &arena.fighters[t];
@@ -346,7 +347,7 @@ fn blast(arena: &mut Arena, mine: Mine) {
         });
         free(arena, t, damage);
         let cut = part.filter(|_| kind == DamageKind::Cutting);
-        strike(arena, (id, t), (damage, false, down), kind, cut);
+        strike(arena, (id, t), (damage, false, down), stunning, cut);
         afflict(
             arena,
             (mine.owner, t),
@@ -415,10 +416,10 @@ fn cast(arena: &mut Arena, i: usize, spell: usize, (target, t): (FighterId, usiz
 }
 
 /// Fighter `i`'s `spell` reaches the target: one hit roll for all its blows
-/// (`SpellData::blows`), then, for each blow while the target still fights, where it
-/// lands is drawn, the same damage dealt, more on a target caught in a trap, which the
-/// first blow taking HP frees, logged, and its effects on the target follow (`strike`,
-/// `afflict`).
+/// (`SpellData::blows`), then, for each blow while the target still stands (a blow
+/// stunning it ends the cast), where it lands is drawn, the same damage dealt, more on a
+/// target caught in a trap, which the first blow taking HP frees, logged, and its
+/// effects on the target follow (`strike`, `afflict`).
 fn hit(arena: &mut Arena, i: usize, spell: usize, (target, t): (FighterId, usize)) {
     let (caster, defender) = (&arena.fighters[i], &arena.fighters[t]);
     let data = &caster.spells[spell];
@@ -435,13 +436,14 @@ fn hit(arena: &mut Arena, i: usize, spell: usize, (target, t): (FighterId, usize
         )
     };
     let kind = data.damage_kind;
+    let stunning = (kind, data.stun_percent);
     let sure_cut_hits = data.sure_cut_hits.filter(|_| !missed);
     let (bleed_percent, accuracy_drop) = (data.bleed_percent, data.accuracy_drop);
     let lasting = (data.poison, data.hold);
     let held_bonus = data.held_damage_percent;
     let caster = caster.id;
     for blow in 0..blows {
-        if blow > 0 && !arena.fighters[t].is_fighting() {
+        if blow > 0 && !arena.fighters[t].is_standing() {
             break;
         }
         let part = match arena.hits {
@@ -468,7 +470,7 @@ fn hit(arena: &mut Arena, i: usize, spell: usize, (target, t): (FighterId, usize
         });
         free(arena, t, damage);
         let cut = part.filter(|_| kind == DamageKind::Cutting);
-        strike(arena, (target, t), (damage, sure, down), kind, cut);
+        strike(arena, (target, t), (damage, sure, down), stunning, cut);
         if !missed {
             afflict(
                 arena,

@@ -775,6 +775,9 @@ fn spell_line(ui: &mut egui::Ui, spell: &SpellData) {
     } else if spell.accuracy_percent != 100 {
         figures.push(tr!("wiki-accuracy", percent = spell.accuracy_percent));
     }
+    if spell.stun_percent != 100 {
+        figures.push(tr!("wiki-stun", percent = spell.stun_percent));
+    }
     if spell.over_obstacles {
         figures.push(tr!("wiki-over-obstacles"));
     }

@@ -471,6 +471,7 @@ wiki-gathers = ramasse { $n } élém.
 wiki-bleed = saignement { $percent } %
 wiki-sure-hit = ne rate jamais
 wiki-accuracy = précision { $percent } %
+wiki-stun = étourdissement { $percent } %
 wiki-over-obstacles = passe au-dessus des piliers
 wiki-area = zone de { $metres } m
 wiki-trap = piège caché : retient { $seconds } s, +{ $percent } % de dégâts subis
@@ -518,7 +519,7 @@ wiki-calc-defense-formula = Une défense D ne laisse passer que 100 / (100 + D) 
 wiki-calc-defense-shield = Un bouclier porte la DC et la DL à { $percent } %.
 wiki-calc-hit-formula = Chance de toucher = { $even } % × 2 × PRÉ / (PRÉ + VIT de la cible), entre { $min } % et { $max } %, puis multipliée par la précision de la capacité. À PRÉ égale à la VIT adverse, on touche à { $even } %.
 wiki-calc-hit-location = Le coup tombe sur la tête, le corps, un bras ou une jambe, avec { $head } %, { $body } %, { $arm } % et { $leg } % de chance.
-wiki-calc-stun-chance = Un coup qui ne met pas fin au combat étourdit avec { $blunt } % de chance s'il est contondant, { $cutting } % s'il est tranchant, par dixième des PV max qu'il enlève ; un coup perforant ou neutre, jamais. Chaque blessure à la tête augmente cette chance de { $head } %.
+wiki-calc-stun-chance = Un coup qui ne met pas fin au combat étourdit avec { $blunt } % de chance s'il est contondant, { $cutting } % s'il est tranchant, par dixième des PV max qu'il enlève ; un coup perforant ou neutre, jamais. Chaque blessure à la tête augmente cette chance de { $head } %. Certaines capacités étourdissent plus ou moins que les autres : leur fiche donne alors la part de cette chance qu'elles gardent (« étourdissement 200 % » : deux fois plus souvent).
 wiki-calc-stun-rise = L'étourdi reste à terre { $seconds } s, puis se relève avec { $timid } % de chance s'il est le plus timide, jusqu'à { $bold } % s'il est le plus audacieux, { $lost } points de moins par étourdissement après le premier. Sinon il est mis K.-O. et perd, vivant.
 wiki-calc-cut = Un coup tranchant qui porte peut trancher la partie touchée. Un membre, si la cible combat encore, avec { $limb } % de chance par dixième des PV max qu'il enlève : elle sort vivante, mutilée à vie. La tête, avec { $head } % par dixième, ou { $fatal } % sur le coup qui la met à 0 PV : elle meurt. Le corps, jamais.
 wiki-calc-pierce = Un coup perforant ignore { $ignored } % de la défense de la cible. S'il ne met pas fin au combat, il la paralyse avec { $chance } % de chance par dixième des PV max qu'il enlève : pendant { $seconds } s, elle ne peut ni agir ni bouger, mais reste exposée aux coups. Il n'étourdit pas et ne tranche rien.

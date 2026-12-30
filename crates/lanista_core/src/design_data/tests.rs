@@ -140,6 +140,23 @@ fn rejects_a_pull_that_would_also_hit() {
 }
 
 #[test]
+fn rejects_a_stun_chance_on_a_spell_that_never_stuns() {
+    let piercing = "damage_kind: Piercing,";
+    let harmless = CLASSES.replacen(piercing, "damage_kind: Piercing, stun_percent: 200,", 1);
+    assert_ne!(harmless, CLASSES);
+    let loaded = DesignData::from_ron(
+        &harmless, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
+    );
+    assert!(matches!(
+        loaded,
+        Err(LoadError::Invalid {
+            field: "stun_percent",
+            ..
+        })
+    ));
+}
+
+#[test]
 fn rejects_values_the_game_would_panic_on() {
     let field = |classes: &str, fighter: &str| match DesignData::from_ron(
         classes, COMBAT, fighter, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
