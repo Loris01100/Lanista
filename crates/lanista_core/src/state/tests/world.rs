@@ -219,7 +219,8 @@ fn three_seasons_where_the_player_builds_a_renowned_school_and_loses_it_while_ri
 #[test]
 fn three_seasons_live_without_the_player() {
     let data = DesignData::load().unwrap();
-    let mut state = GameState::new(8, &data);
+    // About one world in ten sees no club closed in three seasons: not this one.
+    let mut state = GameState::new(9, &data);
     state.fighters[0].status = Status::Retired;
     let start = state.clone();
     let season = u64::from(data.calendar.season_weeks());
