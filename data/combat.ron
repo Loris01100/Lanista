@@ -112,13 +112,14 @@
             damage_kind: Cutting,
             accuracy_percent: 80,
         ),
-        // Longer than a sword: a retiarius strikes from out of its reach. Provisional.
+        // A last resort, a little longer than a sword but well short of the retiarius's own
+        // trident blow. Its reach weighs a lot on the dagger loadout (`batch`).
         "trident": (
             name: "Pique",
             range: Melee,
-            reach: 2.5,
-            power: 40,
-            cooldown: 45,
+            reach: 1.3,
+            power: 25,
+            cooldown: 65,
             cost: (endurance: 1),
             damage_kind: Piercing,
         ),

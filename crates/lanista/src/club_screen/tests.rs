@@ -84,7 +84,7 @@ fn the_debug_console_gives_money_skips_weeks_and_forces_a_fight() {
 #[test]
 fn a_fight_week_queues_the_fight_and_sums_it_up() {
     // A world whose fighter lives to a duel and a challenge.
-    const SEED: u64 = 1;
+    const SEED: u64 = 2;
     let mut screen = screen(SEED);
     let first = screen.state.fighters[0].clone();
     // The season opens with Arles' melee, where its fighter would have fought.
@@ -247,7 +247,7 @@ fn the_loadout_chosen_is_kept_from_week_to_week() {
 #[test]
 fn the_week_is_told_in_the_menu_and_on_the_sheet() {
     // A game whose fighter lives through its first weeks.
-    let mut screen = screen(1);
+    let mut screen = screen(2);
     for _ in 0..3 {
         screen.next_week();
     }
@@ -416,7 +416,7 @@ fn a_free_agent_joins_the_club_once_the_last_fighter_is_gone() {
 fn the_market_tells_moves_offers_and_what_is_seen() {
     // A game whose fighter lives through the opening melee, to be sold, and the
     // wanted rival fighter too.
-    let mut screen = screen(1);
+    let mut screen = screen(2);
     let data = Rc::clone(&screen.data);
     let target = RivalId {
         club: 2,
@@ -525,10 +525,11 @@ fn saving_over_a_game_waits_for_confirmation() {
 /// halfway, plays on exactly as if it had never stopped.
 #[test]
 fn a_whole_season_is_played_saved_and_reloaded() {
+    // A game whose fighter lives the whole season: most die before its end.
+    const SEED: u64 = 2;
     let data = Rc::new(DesignData::load().unwrap());
     let folder = std::env::temp_dir().join(format!("lanista-season-{}", std::process::id()));
-    // A game whose fighter lives the whole season: most die before its end.
-    let mut screen = saved_screen(1, &data, &folder);
+    let mut screen = saved_screen(SEED, &data, &folder);
     // Halfway, on a week the club fought, so that there is a fight to watch again.
     let mut half = 0;
     while half < u64::from(data.calendar.season_weeks() / 2) || screen.fights.is_empty() {
@@ -558,7 +559,7 @@ fn a_whole_season_is_played_saved_and_reloaded() {
     let next = screen.state.date(&data);
     assert_eq!((next.season, next.week), (2, 1));
     // The rival fighters who lived the whole season took a year.
-    let start = GameState::new(1, &data);
+    let start = GameState::new(SEED, &data);
     let survivors: Vec<_> = start
         .rivals
         .iter()
@@ -1285,7 +1286,7 @@ fn an_alert_tells_a_construction_is_finished() {
 #[test]
 fn every_view_is_drawn() {
     // A game whose fighter lives through its first weeks.
-    let mut screen = screen(1);
+    let mut screen = screen(2);
     for _ in 0..12 {
         screen.next_week();
     }
