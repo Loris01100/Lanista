@@ -105,12 +105,12 @@ Archer qui combat à distance. Ses deux configurations ont les mêmes sorts : l'
 
 ## Rétiaire
 
-Combattant à moyenne distance, entre le corps à corps et l'arc : il retient sa cible au filet, puis la frappe sans lui laisser rendre les coups. Le trident porte plus loin que l'épée. Ses valeurs sont provisoires, en attendant son équilibrage (issue #150), et il a l'apparence commune en attendant la sienne (issue #151).
+Combattant à moyenne distance, entre le corps à corps et l'arc : il retient sa cible au filet, puis la frappe sans lui laisser rendre les coups. Le trident porte plus loin que l'épée. Il a l'apparence commune en attendant la sienne (issue #151).
 
 | Configuration | Équipement | Façon de combattre |
 | --- | --- | --- |
 | Trident et filet | un trident, la main du filet libre | garde ses distances : filet, quelques pas jusqu'à l'allonge du trident, coup, puis recul |
-| Trident et dague | un trident, une dague | cherche le contact : filet, *Ramener*, coup de dague ; plus rapide, mais avec le malus de la double arme |
+| Trident et dague | un trident, une dague | cherche le contact : filet, *Ramener*, coup de dague ; plus rapide que l'autre, mais avec le malus de la double arme |
 
 | Emplacement | Sort | Description |
 | --- | --- | --- |
@@ -118,7 +118,7 @@ Combattant à moyenne distance, entre le corps à corps et l'arc : il retient sa
 | 2 | Coup de trident (trident et filet) | Coup perforant, à une allonge supérieure à celle de l'épée. |
 | 2 | Coup de dague (trident et dague) | Coup tranchant, rapide, au contact seulement ; bien plus fort sur une cible retenue, ramenée ou non. |
 | 3 | Ramener | Tire vers soi une cible retenue (voir « Ramener une cible »). |
-| Attaque de base | Pique | Coup de trident faible, perforant, à la même allonge que le trident. |
+| Attaque de base | Pique | Piqûre de trident faible et lente, perforante, à peine plus longue qu'un coup d'épée. |
 
 ## Ce qui reste à faire
 

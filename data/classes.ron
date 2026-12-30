@@ -264,7 +264,7 @@
             ),
         ],
     ),
-    // Provisional values: its balancing is issue #150. Its net holds the target, which it
+    // Its net holds the target, which it
     // then pulls in or strikes from out of a sword's reach.
     (
         key: "retiaire",
@@ -275,14 +275,14 @@
         loadouts: [
             (
                 key: "trident-net",
-                speed_percent: 105,
+                speed_percent: 90,
                 weapon: "trident",
                 off_hand: Free,
                 spell: Some((
                     name: "Coup de trident",
                     range: Melee,
                     reach: 2.5,
-                    power: 100,
+                    power: 120,
                     cooldown: 45,
                     cost: (endurance: 10),
                     damage_kind: Piercing,
@@ -290,19 +290,21 @@
             ),
             (
                 key: "trident-dagger",
-                speed_percent: 120,
+                speed_percent: 105,
                 weapon: "trident",
                 off_hand: Weapon,
-                // Quick, at arm's length only, and at its best on a target caught and pulled in.
+                // Quick, at arm's length only, and at its best on a target caught and pulled in:
+                // half the standard HP there. Keep the total bonus there (net included) at 90 % at least: under it,
+                // one more blow is needed to kill and the loadout collapses (`batch`).
                 spell: Some((
                     name: "Coup de dague",
                     range: Melee,
                     reach: 1.0,
                     power: 130,
-                    cooldown: 30,
-                    cost: (endurance: 7),
+                    cooldown: 35,
+                    cost: (endurance: 10),
                     damage_kind: Cutting,
-                    held_damage_percent: 100,
+                    held_damage_percent: 70,
                 )),
             ),
         ],
@@ -310,21 +312,21 @@
             (
                 name: "Filet",
                 range: Ranged,
-                reach: 5.0,
+                reach: 6.0,
                 power: 0,
-                cooldown: 180,
+                cooldown: 210,
                 cost: (endurance: 15),
                 damage_kind: Neutral,
-                accuracy_percent: 90,
-                hold: Some((ticks: 75, damage_percent: 25)),
+                accuracy_percent: 95,
+                hold: Some((ticks: 75, damage_percent: 30)),
             ),
             (
                 name: "Ramener",
                 range: Ranged,
-                reach: 6.0,
+                reach: 5.0,
                 power: 0,
-                cooldown: 180,
-                cost: (endurance: 10),
+                cooldown: 210,
+                cost: (endurance: 20),
                 damage_kind: Neutral,
                 pulls: true,
             ),
