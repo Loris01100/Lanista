@@ -568,6 +568,7 @@ pub(crate) fn test_fighter(id: u32, x: f64, y: f64) -> Fighter {
             trap: None,
             poison: None,
             hold: None,
+            pulls: false,
             ignores_shield: false,
         }],
         loadouts: Vec::new(),

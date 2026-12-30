@@ -4,6 +4,7 @@ use rand::RngExt;
 use serde::Deserialize;
 
 use super::rules::{AccuracyRules, CutRules, DamageKind, PierceRules, Pillar, StunRules};
+use super::spells::distance;
 use super::{Arena, RADIUS, Vec2};
 use crate::ai::Action;
 use crate::design_data::SpellData;
@@ -219,7 +220,8 @@ pub fn spell_blocked(arena: &Arena, caster: &Fighter, spell: &SpellData, target:
 
 /// Whether `caster`'s spell `spell` would do anything now against `target`, cooldown
 /// and cost aside: a gathering spell on a floor with an element, its reserve not full;
-/// any other in reach, a ranged one with a clear shot (`spell_blocked`), a mine that
+/// one that pulls, on a target held it can bring
+/// closer by [`PULL_MIN`]; any other in reach, a ranged one with a clear shot (`spell_blocked`), a mine that
 /// blasts with the target out of its own blast.
 #[must_use]
 pub fn of_use(arena: &Arena, caster: &Fighter, spell: usize, target: &Fighter) -> bool {
@@ -232,9 +234,67 @@ pub fn of_use(arena: &Arena, caster: &Fighter, spell: usize, target: &Fighter) -
     let distance = edge_distance(caster, target);
     distance <= data.reach
         && !spell_blocked(arena, caster, data, target)
+        && (!data.pulls || can_pull(arena, caster, target))
         && !(data.mine
             && data.trap.is_none()
             && distance + 2.0 * RADIUS <= arena.mine_rules.blast_radius)
+}
+
+/// Least distance a pull must bring its target closer to be of use, in meters.
+const PULL_MIN: f64 = RADIUS;
+
+/// Whether `target` is held (`Fighter::trapped`) and pulling it brings it closer to
+/// `caster` by at least [`PULL_MIN`].
+fn can_pull(arena: &Arena, caster: &Fighter, target: &Fighter) -> bool {
+    target.trapped().is_some()
+        && distance(target.position, pulled_to(arena, caster, target)) >= PULL_MIN
+}
+
+/// Where `target` ends up, pulled by `caster` (`SpellData::pulls`): straight to it until
+/// they touch, stopped before by a pillar or another fighter still in the fight, or on
+/// the first armed mine or trap in the way, which goes off under it on the next tick.
+#[must_use]
+pub fn pulled_to(arena: &Arena, caster: &Fighter, target: &Fighter) -> Vec2 {
+    let from = target.position;
+    let line = Vec2::new(caster.position.x - from.x, caster.position.y - from.y);
+    let length = line.length();
+    let room = length - 2.0 * RADIUS;
+    if room <= 0.0 {
+        return from;
+    }
+    let along = Vec2::new(line.x / length, line.y / length);
+    // How far ahead on the way the point nearest to (x, y) is, if the way passes
+    // within `clearance` of it, and how far aside.
+    let crossed = |x: f64, y: f64, clearance: f64| {
+        let offset = Vec2::new(x - from.x, y - from.y);
+        let ahead = offset.x * along.x + offset.y * along.y;
+        let aside = (offset.x * along.y - offset.y * along.x).abs();
+        (ahead > 0.0 && aside < clearance).then_some((ahead, aside))
+    };
+    let others = arena
+        .fighters
+        .iter()
+        .filter(|f| f.is_fighting() && f.id != caster.id && f.id != target.id)
+        .map(|f| Pillar {
+            x: f.position.x,
+            y: f.position.y,
+            radius: RADIUS,
+        });
+    let edges = arena.pillars.iter().copied().chain(others).filter_map(|p| {
+        let clearance = p.radius + RADIUS;
+        crossed(p.x, p.y, clearance)
+            .map(|(ahead, aside)| ahead - libm::sqrt(clearance * clearance - aside * aside))
+    });
+    let mines = arena
+        .mines
+        .iter()
+        .filter(|m| m.armed_at <= arena.tick)
+        .filter_map(|m| {
+            let reach = arena.mine_rules.radius + RADIUS;
+            crossed(m.position.x, m.position.y, reach).map(|(ahead, _)| ahead)
+        });
+    let travel = edges.chain(mines).fold(room, f64::min).max(0.0);
+    Vec2::new(from.x + along.x * travel, from.y + along.y * travel)
 }
 
 /// `Fighter::can_cast` against `target`: the auto attack as soon as none of the other
@@ -258,10 +318,15 @@ pub fn can_cast_on(arena: &Arena, caster: &Fighter, spell: usize, target: &Fight
 /// An enemy threatens a fighter within its longest reach plus this margin, in meters.
 pub const THREAT_MARGIN: f64 = 1.0;
 
-/// The longest reach among `f`'s spells, in meters.
+/// The longest reach among `f`'s spells but those that pull, harmless by themselves, in
+/// meters.
 #[must_use]
 pub fn longest_reach(f: &Fighter) -> f64 {
-    f.spells.iter().map(|s| s.reach).fold(0.0, f64::max)
+    f.spells
+        .iter()
+        .filter(|s| !s.pulls)
+        .map(|s| s.reach)
+        .fold(0.0, f64::max)
 }
 
 /// Whether `caster` outranges `target` (its longest reach beyond `target`'s threat) but

@@ -36,6 +36,10 @@ Un saignement peut tuer, ou pousser à l'abandon. Il laisse au plus une blessure
 
 Un coup perforant ignore une part de la défense de sa cible, bouclier compris. Il n'étourdit pas et ne tranche rien, mais peut paralyser, d'autant plus souvent qu'il est fort : la cible ne peut ni agir ni bouger un court instant, tout en restant frappable. Un coup ne la libère pas, et elle ne peut pas être paralysée de nouveau tant qu'elle l'est. Aucune classe ne perce encore : ce sera le trident du rétiaire.
 
+### Ramener une cible
+
+Certains sorts ramènent vers le lanceur une cible déjà retenue, quoi que ce soit qui la retienne : filet, piège à ours ou varech. Le sort ne rate pas et ne fait aucun dégât : la cible reste retenue, puisque seul un coup qui lui ôte des PV la libère. Elle est tirée en ligne droite jusqu'au contact, et s'arrête avant contre un pilier ou un autre combattant. Si elle passe sur une mine ou un piège armé, elle s'arrête dessus et le déclenche : l'explosion la libère, le piège la retient à son tour. Aucune classe n'a encore un tel sort : ce sera *Ramener*, du rétiaire.
+
 ## Gladiateur
 
 Combattant de corps à corps uniquement, armes tranchantes uniquement.

@@ -448,6 +448,7 @@ wiki-piercing = piercing
 wiki-neutral = neutral
 wiki-blows = { $n } blows
 wiki-mine = lays a mine
+wiki-pulls = pulls a held target in
 wiki-gathers = gathers { $n } elem.
 wiki-bleed = bleeding { $percent }%
 wiki-sure-hit = never misses
@@ -1043,6 +1044,7 @@ feed-trapped = { $percent ->
         [0] { $who } is held.
        *[other] { $who } is trapped: +{ $percent }% damage taken.
     }
+feed-pulled = { $caster } pulls { $target } in.
 feed-freed = { $who } breaks free.
 feed-poisoned = { $who } is poisoned: -{ $percent }% HP per second.
 feed-paralysed = { $who } is paralysed.
@@ -1060,6 +1062,7 @@ popup-miss = miss
 popup-bleeding = bleeds
 popup-blinded = blinded
 popup-trapped = trapped
+popup-pulled = pulled
 popup-poisoned = poisoned
 popup-paralysed = paralysed
 popup-stunned = stunned

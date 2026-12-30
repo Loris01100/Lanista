@@ -410,8 +410,9 @@ impl Senses {
         for slot in 0..self.spell_slots() {
             values.extend(self.spell_of_slot(me, slot).map_or([0.0; 3], |s| {
                 let spell = &me.spells[s];
-                // A gathering spell needs no target: "in reach" when there is something to gather.
-                let in_reach = if spell.gathers > 0 {
+                // "In reach" for a gathering spell, without target, when there is something
+                // to gather; for a pull, when the target is held and can be brought closer.
+                let in_reach = if spell.gathers > 0 || spell.pulls {
                     nearest.is_some_and(|o| of_use(arena, me, s, o))
                 } else {
                     distance.is_some_and(|d| d <= spell.reach)
@@ -868,6 +869,27 @@ mod tests {
         );
         env.step(&[Some(index), Some(0)]);
         assert!(env.arena.fighters[0].elements.current > 0, "it gathered");
+    }
+
+    #[test]
+    fn a_pull_reads_as_in_reach_only_on_a_held_target() {
+        use crate::fighter::{Effect, Lasting};
+
+        let mut env = Environment::new(DesignData::load().unwrap());
+        env.reset(1);
+        env.arena.pillars.clear();
+        env.arena.fighters[0].position = Vec2::new(1.0, 1.0);
+        env.arena.fighters[1].position = Vec2::new(5.0, 1.0);
+        let spell = &mut env.arena.fighters[0].spells[0];
+        (spell.pulls, spell.reach) = (true, 8.0);
+        let at = env.senses.spells_start() + 1;
+        let in_reach = |env: &Environment| env.senses.observation(&env.arena, 0)[at];
+        assert!(in_reach(&env) < 0.5);
+        env.arena.fighters[1].effects.push(Lasting {
+            effect: Effect::Trapped { damage_percent: 0 },
+            ticks_left: 30,
+        });
+        assert!(in_reach(&env) > 0.5);
     }
 
     #[test]

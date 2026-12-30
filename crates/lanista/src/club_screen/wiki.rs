@@ -786,6 +786,9 @@ fn spell_line(ui: &mut egui::Ui, spell: &SpellData) {
         None if spell.mine => figures.push(tr!("wiki-mine")),
         None => {}
     }
+    if spell.pulls {
+        figures.push(tr!("wiki-pulls"));
+    }
     if spell.gathers > 0 {
         figures.push(tr!("wiki-gathers", n = spell.gathers));
     }

@@ -17,7 +17,7 @@ mod spells;
 
 pub use formulas::{
     Range, THREAT_MARGIN, can_cast_on, damage, edge_distance, hit_percent, longest_reach, of_use,
-    paralyse_chance, path_direction, rise_percent, severed_limb, severs, shot_blocked,
+    paralyse_chance, path_direction, pulled_to, rise_percent, severed_limb, severs, shot_blocked,
     spell_blocked, spell_damage, spell_hit_percent, stun_chance,
 };
 use movement::{escape, keep_inside, move_fighters, run_for_the_door, separate};
