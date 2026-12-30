@@ -114,7 +114,7 @@ pub struct Placement {
     pub y: f32,
     /// The spritesheet image to show.
     pub frame: u16,
-    /// Throwing a mine or a trap: an attack image is shown from the throw's row if
+    /// Throwing a mine, a trap or a net: an attack image is shown from the throw's row if
     /// the look has one.
     pub throwing: bool,
     /// Facing left.
@@ -358,6 +358,21 @@ mod tests {
         // A class's own look may wait for its drawings.
         assert!(optional.contains(&"fighters/shield/gladiateur.png".to_owned()));
         assert!(optional.contains(&"fighters/crest/gladiateur_detail.png".to_owned()));
+    }
+
+    #[test]
+    fn every_class_has_all_its_drawings() {
+        let data = DesignData::load().unwrap();
+        let rules = &data.fighter.appearance;
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        for class in &data.classes {
+            assert!(rules.classes.contains_key(&class.key), "{}", class.key);
+            for (layer, variant) in files(rules, rules.look(&class.key)) {
+                let path = layer_path(layer, variant);
+                assert!(root.join(&path).is_file(), "missing {path}");
+            }
+        }
+        assert!(root.join(crate::fight_view::NET).is_file());
     }
 
     #[test]

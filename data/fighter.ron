@@ -233,6 +233,30 @@
                 (name: "bow_light", paint: Plain, part: ArmFront, loadout: Some("light-bow")),
                 (name: "arm_front", paint: Skin, part: ArmFront),
             ],
+            // A headband and a loincloth, a leather guard on the shoulder, a rope belt, bare
+            // feet, a trident, and a net or a dagger. Each loadout has its own attack, so
+            // its own arms; `reach_*` is the back arm when it passes before the body. Its
+            // drawings have the throw, for the net.
+            "retiaire": [
+                (name: "leg_back", paint: Skin, part: LegBack),
+                (name: "arm_back_net", paint: Skin, part: ArmBack, loadout: Some("trident-net")),
+                (name: "arm_back_dagger", paint: Skin, part: ArmBack, loadout: Some("trident-dagger")),
+                (name: "net", paint: Plain, part: ArmBack, loadout: Some("trident-net")),
+                (name: "dagger", paint: Plain, part: ArmBack, loadout: Some("trident-dagger")),
+                (name: "body", paint: Skin, part: Body),
+                (name: "leg_front", paint: Skin, part: LegFront),
+                (name: "loincloth", paint: Tunic, part: Body),
+                (name: "net_belt", paint: Plain, part: Body, loadout: Some("trident-dagger")),
+                (name: "head", paint: Skin, part: Head),
+                (name: "hair", paint: Hair, part: Head),
+                (name: "headband", paint: Tunic, part: Head),
+                (name: "reach_net", paint: Skin, part: ArmBack, loadout: Some("trident-net")),
+                (name: "reach_dagger", paint: Skin, part: ArmBack, loadout: Some("trident-dagger")),
+                (name: "trident_net", paint: Plain, part: ArmFront, loadout: Some("trident-net")),
+                (name: "trident_dagger", paint: Plain, part: ArmFront, loadout: Some("trident-dagger")),
+                (name: "arm_front_net", paint: Skin, part: ArmFront, loadout: Some("trident-net")),
+                (name: "arm_front_dagger", paint: Skin, part: ArmFront, loadout: Some("trident-dagger")),
+            ],
         },
         hair: ["short", "long"],
         skins: [(241, 194, 150), (198, 134, 66), (120, 74, 42)],
