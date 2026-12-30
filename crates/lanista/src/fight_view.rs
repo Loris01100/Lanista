@@ -111,9 +111,9 @@ pub struct Look {
     pub dead_for: Option<f32>,
     /// The cast being shown missed: no hit sound at its impact.
     missed: bool,
-    /// The cast being shown throws a mine, a trap or a net: the throw's images if its look
-    /// has them, and no hit sound.
-    pub throwing: bool,
+    /// The cast being shown throws a mine, a trap or a net, or rushes: the images of the
+    /// fifth row if its look has them.
+    pub special: bool,
     /// Pulled or rushing (`EventKind::Pull`, `EventKind::Rush`): where it was from where it
     /// is, in meters, and the seconds since, until it is drawn in place again
     /// (`SLIDE_SECONDS`).
@@ -140,6 +140,14 @@ impl Net {
     fn landed(self) -> bool {
         self.age >= NET_LEAVES + NET_FLIGHT
     }
+}
+
+/// Whether `fighter`'s spell `spell` rushes at its target (`SpellData::rushes`).
+fn rushes(arena: &Arena, fighter: FighterId, spell: usize) -> bool {
+    arena
+        .fighter(fighter)
+        .and_then(|f| f.spells.get(spell))
+        .is_some_and(|s| s.rushes.is_some())
 }
 
 impl Look {
@@ -323,7 +331,7 @@ impl FightView {
                 player: AnimationPlayer::default(),
                 dead_for: None,
                 missed: false,
-                throwing: false,
+                special: false,
                 slid: None,
                 net: None,
             })
@@ -422,8 +430,9 @@ impl FightView {
             {
                 look.pose = Pose::Cast;
                 look.player = AnimationPlayer::default();
-                look.throwing = only_holds(&self.arena, caster, spell);
-                look.missed = missed || look.throwing;
+                let throws = only_holds(&self.arena, caster, spell);
+                look.special = throws || rushes(&self.arena, caster, spell);
+                look.missed = missed || throws;
             }
             if let EventKind::Lay { fighter, .. } = event.kind
                 && let Some(look) = index(fighter.0).and_then(|i| self.looks.get_mut(i))
@@ -431,7 +440,7 @@ impl FightView {
                 look.pose = Pose::Cast;
                 look.player = AnimationPlayer::default();
                 look.missed = true;
-                look.throwing = true;
+                look.special = true;
             }
             // A rush that strikes has its cast next, with its hit sound.
             let carried = match event.kind {
@@ -445,7 +454,7 @@ impl FightView {
                     look.player = AnimationPlayer::default();
                     // No hit sound.
                     look.missed = true;
-                    look.throwing = false;
+                    look.special = matches!(event.kind, EventKind::Rush { .. });
                 }
                 // ponytail: only a move of the last tick slides; with several ticks a
                 // frame (fast speeds), an earlier one jumps.
@@ -1055,7 +1064,7 @@ impl FightView {
                 x: at[i].x,
                 y: at[i].y,
                 frame: look.player.frame(animation),
-                throwing: look.pose == Pose::Cast && look.throwing,
+                special: look.pose == Pose::Cast && look.special,
                 flip_x,
                 shade: if lying {
                     DEAD_SHADE
@@ -1356,7 +1365,7 @@ mod tests {
         // No hit sound for a throw.
         assert!(!view.animate(0.0).contains(&HIT_SOUND));
         assert_eq!(view.looks[0].pose, Pose::Cast);
-        assert!(view.looks[0].throwing);
+        assert!(view.looks[0].special);
         let cast = EventKind::Cast {
             caster,
             target,
@@ -1370,7 +1379,7 @@ mod tests {
             kind: cast,
         });
         view.animate(0.0);
-        assert!(!view.looks[0].throwing);
+        assert!(!view.looks[0].special);
     }
 
     #[test]
@@ -1430,7 +1439,7 @@ mod tests {
         assert!(view.looks[1].net.is_none());
         // Thrown, without a hit sound: in the hand, in flight, then on the target.
         assert!(!throw(&mut view, false).contains(&HIT_SOUND));
-        assert!(view.looks[0].throwing);
+        assert!(view.looks[0].special);
         assert_eq!(view.looks[1].net.unwrap().flown(), None);
         assert!(
             !view
@@ -1505,6 +1514,8 @@ mod tests {
             let data = DesignData::load().unwrap();
             let mut view = FightView::new(random_duel(&data, 3), Cast::default());
             let (caster, target) = (view.arena.fighters[0].id, view.arena.fighters[1].id);
+            let rush = data.classes[4].spells.iter().find(|s| s.rushes.is_some());
+            view.arena.fighters[0].spells[0] = rush.unwrap().clone();
             let before = view.drawn_positions()[0];
             view.arena.fighters[0].position.x += 3.0;
             let kind = EventKind::Rush {
@@ -1527,6 +1538,7 @@ mod tests {
             }
             view.animate(0.0);
             assert_eq!(view.looks[0].pose, Pose::Cast);
+            assert!(view.looks[0].special, "the rush's own images");
             let gap = |view: &FightView| view.drawn_positions()[0].x - before.x;
             assert!(gap(&view).abs() < 1e-4, "still where it was");
             let sounds = view.animate(SLIDE_SECONDS);

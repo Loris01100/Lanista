@@ -257,6 +257,21 @@
                 (name: "arm_front_net", paint: Skin, part: ArmFront, loadout: Some("trident-net")),
                 (name: "arm_front_dagger", paint: Skin, part: ArmFront, loadout: Some("trident-dagger")),
             ],
+            // Shaven but for a lock tied with a ribbon, a bare torso, a short loincloth, bare
+            // feet, bandaged forearms, and cestus, leaded or of leather. Each loadout has its
+            // own attack, so its own arms. Its drawings have the fifth row, for the rush.
+            "pugiliste": [
+                (name: "leg_back", paint: Skin, part: LegBack),
+                (name: "arm_back_leaded", paint: Skin, part: ArmBack, loadout: Some("leaded-cestus")),
+                (name: "arm_back_leather", paint: Skin, part: ArmBack, loadout: Some("leather-cestus")),
+                (name: "body", paint: Skin, part: Body),
+                (name: "leg_front", paint: Skin, part: LegFront),
+                (name: "loincloth", paint: Tunic, part: Body),
+                (name: "head", paint: Skin, part: Head),
+                (name: "ribbon", paint: Tunic, part: Head),
+                (name: "arm_front_leaded", paint: Skin, part: ArmFront, loadout: Some("leaded-cestus")),
+                (name: "arm_front_leather", paint: Skin, part: ArmFront, loadout: Some("leather-cestus")),
+            ],
         },
         hair: ["short", "long"],
         skins: [(241, 194, 150), (198, 134, 66), (120, 74, 42)],

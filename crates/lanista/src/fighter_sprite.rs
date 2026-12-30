@@ -13,7 +13,7 @@ use macroquad::prelude::*;
 use reesch::{Assets, SpriteSheet};
 
 /// The spritesheet grid of every layer: 4 animations of 4 images of 32 × 32 px, and a
-/// fifth, the throw, in the drawings of a look that has one.
+/// fifth, a throw or a rush, in the drawings of a look that has one.
 pub const SHEET: SpriteSheet = SpriteSheet {
     columns: 4,
     frame_width: 32.0,
@@ -25,10 +25,10 @@ pub const PIXELS_PER_METRE: f32 = 20.0;
 pub const SPRITE_SIZE: f32 = 1.6;
 /// Pixels on a side of a fighter's image.
 const PIXELS: f32 = 32.0;
-/// Images from an attack's to the throw's, a row of the same length further down.
-const THROW_OFFSET: u16 = 2 * 4;
-/// Pixel height of the drawings of a look with the throw: five rows.
-const THROW_HEIGHT: f32 = 5.0 * PIXELS;
+/// Images from an attack's to the fifth row's, two rows of the same length further down.
+const SPECIAL_OFFSET: u16 = 2 * 4;
+/// Pixel height of the drawings of a look with the fifth row.
+const SPECIAL_HEIGHT: f32 = 5.0 * PIXELS;
 
 /// A layer's drawing: `fighters/<layer>/<variant>.png`.
 fn layer_path(layer: &str, variant: &str) -> String {
@@ -114,9 +114,9 @@ pub struct Placement {
     pub y: f32,
     /// The spritesheet image to show.
     pub frame: u16,
-    /// Throwing a mine, a trap or a net: an attack image is shown from the throw's row if
-    /// the look has one.
-    pub throwing: bool,
+    /// Throwing a mine, a trap or a net, or rushing: an attack image is shown from the
+    /// fifth row if the look has one.
+    pub special: bool,
     /// Facing left.
     pub flip_x: bool,
     /// Brightness, from 0 to 1: dimmer once dead.
@@ -233,12 +233,12 @@ pub struct Dress<'a> {
     pub loadout: &'a str,
 }
 
-/// The image shown for `frame`: the throw's instead of an attack's when `throwing`
+/// The image shown for `frame`: the fifth row's instead of an attack's when `special`
 /// with a look that has it.
-fn shown_frame(frame: u16, throwing: bool, has_throw: bool) -> u16 {
+fn shown_frame(frame: u16, special: bool, has_special: bool) -> u16 {
     let attack = 2 * SHEET.columns..3 * SHEET.columns;
-    if throwing && has_throw && attack.contains(&frame) {
-        frame + THROW_OFFSET
+    if special && has_special && attack.contains(&frame) {
+        frame + SPECIAL_OFFSET
     } else {
         frame
     }
@@ -250,12 +250,12 @@ fn shown_frame(frame: u16, throwing: bool, has_throw: bool) -> u16 {
 pub fn draw_fighter(assets: &Assets, rules: &AppearanceRules, who: &Dress, at: &Placement) {
     let look = who.look;
     let (variant, layers) = look_of(assets, rules, who);
-    let has_throw = layers
+    let has_special = layers
         .iter()
         .find(|l| l.part != Part::Head && l.paint != Paint::Hair)
         .and_then(|l| assets.try_texture(&layer_path(&l.name, variant)))
-        .is_some_and(|t| t.height() >= THROW_HEIGHT);
-    let shown = shown_frame(at.frame, at.throwing, has_throw);
+        .is_some_and(|t| t.height() >= SPECIAL_HEIGHT);
+    let shown = shown_frame(at.frame, at.special, has_special);
     let dest = vec2(SPRITE_SIZE, SPRITE_SIZE);
     let (left, top) = (at.x - SPRITE_SIZE / 2.0, at.y - SPRITE_SIZE / 2.0);
     let sheet = |texture: &Texture2D, color: Color| {
@@ -366,9 +366,7 @@ mod tests {
         let rules = &data.fighter.appearance;
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         for class in &data.classes {
-            // The pugilist has the common look until its own is drawn (issue #163).
-            let own = rules.classes.contains_key(&class.key);
-            assert!(own || class.key == "pugiliste", "{}", class.key);
+            assert!(rules.classes.contains_key(&class.key), "{}", class.key);
             for (layer, variant) in files(rules, rules.look(&class.key)) {
                 let path = layer_path(layer, variant);
                 assert!(root.join(&path).is_file(), "missing {path}");
@@ -403,7 +401,7 @@ mod tests {
     }
 
     #[test]
-    fn a_throw_shows_its_own_row_only_in_a_look_that_has_one() {
+    fn a_throw_or_a_rush_shows_its_own_row_only_in_a_look_that_has_one() {
         // The third attack image, the impact.
         assert_eq!(shown_frame(10, true, true), 18);
         assert_eq!(shown_frame(10, true, false), 10);
