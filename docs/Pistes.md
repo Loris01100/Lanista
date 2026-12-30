@@ -52,7 +52,7 @@ Repères : **[S]** une session, **[M]** quelques sessions, **[L]** gros chantier
 ## 3. Combat et spectacle
 
 31. **[M]** *Missio* : la foule décide de la grâce ou de la mort. Garder ces morts rares et les mesurer avec `temperaments`.
-32. **[L]** Nouvelles classes : un rétiaire (dégâts perforants), une classe contondante, un soutien pour le 5 contre 5. À coder ici ; leur entraînement plus tard (✗PC).
+32. **[L]** Nouvelles classes : le rétiaire (dégâts perforants) est fait ; restent une classe contondante, un soutien pour le 5 contre 5. À coder ici ; leur entraînement plus tard (✗PC).
 33. **[M]** Nouvelles arènes : fosses, eau peu profonde, nuit aux torches.
 34. **[L]** *Venatio* : des bêtes (lion, ours) qui combattent avec leur propre utility AI.
 35. **[M]** Une arène qui change pendant le combat : une herse qui s'ouvre, une trappe, des bêtes lâchées à mi-combat.

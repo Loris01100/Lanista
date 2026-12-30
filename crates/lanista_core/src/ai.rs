@@ -1,7 +1,7 @@
 use crate::combat::{
-    Arena, Mine, Pillar, RADIUS, Range, THREAT_MARGIN, Vec2, can_cast_on, edge_distance,
-    longest_reach, of_use, path_direction, pulled_to, shot_blocked, spell_damage,
-    spell_hit_percent,
+    Arena, METERS_PER_SPEED, Mine, Pillar, RADIUS, Range, THREAT_MARGIN, TICKS_PER_SECOND, Vec2,
+    can_cast_on, edge_distance, longest_reach, of_use, path_direction, pulled_to, shot_blocked,
+    spell_damage, spell_hit_percent,
 };
 use crate::design_data::SpellData;
 use crate::fighter::form::Form;
@@ -60,6 +60,9 @@ const GATHER_VALUE: f64 = 0.9;
 /// Share of its best following blow's value a fighter gives to pulling a held target
 /// within reach of it: below the blow, so it strikes whenever it already reaches.
 const PULL_VALUE: f64 = 0.9;
+/// Share of its best following blow's value a fighter gives to holding its target for it
+/// without hurting it: below the blow, so it strikes whenever it already reaches.
+const HOLD_VALUE: f64 = 0.9;
 
 /// Utility AI: gives every possible action a score and plays the best one.
 /// Its condition (personality, morale, form, injuries, illness) changes the scores,
@@ -108,7 +111,8 @@ pub fn fear(condition: &Condition) -> f64 {
 /// value a showman sees in its strongest spell about to be ready; closing in scores
 /// `MOVE_SCORE`; gathering elements scores `GATHER_VALUE` of the best spell they pay for,
 /// while the reserve is not full; pulling a held target scores `PULL_VALUE` of the best
-/// spell that only then reaches it; a fearful, hurt fighter scores backing away from a
+/// spell that only then reaches it, and holding it without hurting it `HOLD_VALUE` of the
+/// best blow ready before it gets free; a fearful, hurt fighter scores backing away from a
 /// threatening enemy while it has room to get out of its reach (`can_back_off`), and
 /// otherwise fights as if unafraid.
 /// A pillar between the two makes ranged spells useless: the fighter walks around it,
@@ -133,8 +137,8 @@ pub fn score_actions(arena: &Arena, me: FighterId) -> Vec<(Action, f64)> {
     let blocked = shot_blocked(&arena.pillars, me.position, target.position);
     let usable =
         |data: &SpellData| !(blocked && data.range == Range::Ranged && !data.over_obstacles);
-    // How far a pull worth casting now reaches: no need to close in on its target.
-    let mut pull_reach = 0.0;
+    // How far a pull or a net worth casting now reaches: no need to close in on its target.
+    let mut setup_reach: f64 = 0.0;
     for (spell, data) in me.spells.iter().enumerate() {
         if !(can_cast_on(arena, me, spell, target) && of_use(arena, me, spell, target)) {
             continue;
@@ -142,15 +146,19 @@ pub fn score_actions(arena: &Arena, me: FighterId) -> Vec<(Action, f64)> {
         let (on, value) = if data.gathers > 0 {
             (me.id, gather_value(me, target, arena))
         } else if data.pulls {
-            let value = pull_value(me, target, arena);
-            if value <= 0.0 {
-                continue;
-            }
-            pull_reach = data.reach;
-            (target.id, value)
+            (target.id, pull_value(me, target, arena))
+        } else if data.only_holds() {
+            (target.id, hold_value(me, target, data, arena))
         } else {
             (target.id, cast_value(me, target, data, arena))
         };
+        if data.sets_up() {
+            // No blow to follow.
+            if value <= 0.0 {
+                continue;
+            }
+            setup_reach = setup_reach.max(data.reach);
+        }
         scored.push((Action::Cast { spell, target: on }, value));
     }
     let can_cast = scored.len() > 1;
@@ -159,7 +167,7 @@ pub fn score_actions(arena: &Arena, me: FighterId) -> Vec<(Action, f64)> {
         && me
             .spells
             .iter()
-            .any(|s| !usable(s) && !s.mine && !s.pulls && distance <= s.reach);
+            .any(|s| !usable(s) && !s.mine && !s.sets_up() && distance <= s.reach);
     let endangered = in_danger(arena, me) || in_final(arena);
     if !endangered {
         scored[0].1 = show_wait_value(me, target, distance, arena);
@@ -175,9 +183,9 @@ pub fn score_actions(arena: &Arena, me: FighterId) -> Vec<(Action, f64)> {
     let usable_reach = me
         .spells
         .iter()
-        .filter(|s| usable(s) && !s.pulls)
+        .filter(|s| usable(s) && !s.sets_up())
         .map(|s| s.reach)
-        .fold(pull_reach, f64::max);
+        .fold(setup_reach, f64::max);
     let away = Vec2::new(
         me.position.x - target.position.x,
         me.position.y - target.position.y,
@@ -265,11 +273,15 @@ fn share(part: u32, whole: u32) -> f64 {
 }
 
 /// Share of the target's current HP a spell is expected to take: what it takes on a hit,
-/// above 1 for overkill, times the chance to hit.
+/// above 1 for overkill, more on a target already held for a blow that is stronger then
+/// (`SpellData::held_damage_percent`), times the chance to hit.
 fn cast_value(me: &Fighter, target: &Fighter, spell: &SpellData, arena: &Arena) -> f64 {
     let hit = f64::from(spell_hit_percent(me, &target.stats, spell, &arena.accuracy)) / 100.0;
     let blows = if spell.mine { 1 } else { spell.blows };
-    share(
+    let held = target
+        .trapped()
+        .map_or(1.0, |_| 1.0 + f64::from(spell.held_damage_percent) / 100.0);
+    held * share(
         spell_damage(
             &me.stats,
             &target.stats_against(spell, &arena.pierce),
@@ -292,7 +304,9 @@ fn gather_value(me: &Fighter, target: &Fighter, arena: &Arena) -> f64 {
 
 /// What pulling `target`, held, is worth: `PULL_VALUE` of the best spell that hits it
 /// from where it ends up (`pulled_to`) but not from here, affordable and ready before
-/// it gets free; 0 without one.
+/// it gets free; 0 without one. A blow outranging the target's own is worth no pull if
+/// walking gets it in reach before then (`walk_ticks`): pulled in, the target could
+/// strike back.
 fn pull_value(me: &Fighter, target: &Fighter, arena: &Arena) -> f64 {
     let held = target
         .effects
@@ -308,13 +322,43 @@ fn pull_value(me: &Fighter, target: &Fighter, arena: &Arena) -> f64 {
         .filter(|&(s, data)| {
             data.reach < now
                 && data.reach >= then
-                && !(data.mine || data.pulls || data.gathers > 0)
+                && (data.reach <= longest_reach(target)
+                    || walk_ticks(me, now - data.reach, arena) >= f64::from(held))
+                && !(data.mine || data.sets_up() || data.gathers > 0)
                 && me.cooldowns[s] < held
                 && me.can_afford(s)
         })
         .map(|(_, data)| cast_value(me, target, data, arena))
         .fold(0.0, f64::max)
         * PULL_VALUE
+}
+
+/// Ticks `me` takes to walk `meters` on the arena's floor.
+fn walk_ticks(me: &Fighter, meters: f64, arena: &Arena) -> f64 {
+    let step = f64::from(me.stats.speed) * METERS_PER_SPEED * f64::from(arena.speed_percent)
+        / 100.0
+        / f64::from(TICKS_PER_SECOND);
+    meters / step
+}
+
+/// What holding `target` with `net`, which does not hurt it (`SpellData::only_holds`), is
+/// worth: `HOLD_VALUE` of the best blow affordable and ready before it gets free, whatever
+/// its reach, times the net's chance to hit; 0 without one.
+fn hold_value(me: &Fighter, target: &Fighter, net: &SpellData, arena: &Arena) -> f64 {
+    let held = net.hold.map_or(0, |h| h.ticks);
+    let hit = f64::from(spell_hit_percent(me, &target.stats, net, &arena.accuracy)) / 100.0;
+    me.spells
+        .iter()
+        .enumerate()
+        .filter(|&(s, data)| {
+            !(data.mine || data.sets_up() || data.gathers > 0)
+                && me.cooldowns[s] < held
+                && me.can_afford(s)
+        })
+        .map(|(_, data)| cast_value(me, target, data, arena))
+        .fold(0.0, f64::max)
+        * hit
+        * HOLD_VALUE
 }
 
 /// What waiting is worth to a showman: a share of its strongest spell's value when
@@ -456,7 +500,7 @@ mod tests {
     use crate::design_data::DesignData;
     use crate::duel::STATS;
     use crate::fighter::personality::TraitValue;
-    use crate::fighter::{ClassId, test_fighter};
+    use crate::fighter::{ClassId, Lasting, test_fighter};
 
     #[test]
     fn waits_when_alone() {
@@ -636,8 +680,6 @@ mod tests {
 
     #[test]
     fn pulls_a_held_target_only_to_strike_it_from_closer() {
-        use crate::fighter::Lasting;
-
         let mut me = test_fighter(0, 5.0, 5.0);
         let mut pull = me.spells[0].clone();
         (pull.pulls, pull.range, pull.reach, pull.power) = (true, Range::Ranged, 8.0, 0);
@@ -1139,6 +1181,104 @@ mod tests {
             UtilityAi.decide(&arena, FighterId(0)),
             Action::Move(Vec2::new(1.5, 0.0))
         );
+    }
+
+    /// A retiarius in `loadout` at (5, 5), `gap` meters from a gladiator to its right, on
+    /// a bare floor.
+    fn retiarius(loadout: usize, gap: f64) -> Arena {
+        let data = shipped_classes();
+        let class = data.classes.iter().position(|c| c.key == "retiaire");
+        let class = class.expect("the retiarius");
+        let fighter = |id: u32, class: usize, loadout, x| {
+            let id_of_class = ClassId(u32::try_from(class).unwrap());
+            let data = (&data.classes[class], loadout);
+            Fighter::in_loadout(FighterId(id), id_of_class, data, STATS, Vec2::new(x, 5.0))
+        };
+        let fighters = vec![
+            fighter(0, class, loadout, 5.0),
+            fighter(1, 0, 0, 5.0 + gap + 2.0 * RADIUS),
+        ];
+        Arena::new(20.0, 20.0, fighters, 0)
+    }
+
+    /// The retiarius's spells by slot: net, its loadout's blow, pull.
+    fn at_gladiator(spell: usize) -> Action {
+        Action::Cast {
+            spell,
+            target: FighterId(1),
+        }
+    }
+
+    fn hold(arena: &mut Arena, ticks_left: u32) {
+        arena.fighters[1].effects = vec![Lasting {
+            effect: Effect::Trapped { damage_percent: 25 },
+            ticks_left,
+        }];
+    }
+
+    #[test]
+    fn a_retiarius_nets_from_afar_then_walks_to_its_trident_s_reach() {
+        let mut arena = retiarius(0, 4.5);
+        let decide = |arena: &Arena| UtilityAi.decide(arena, FighterId(0));
+        let closes_in = Action::Move(Vec2::new(5.5, 0.0));
+        assert_eq!(decide(&arena), at_gladiator(0));
+        // Time to walk there: pulling the gladiator in would give it its blows back.
+        hold(&mut arena, 75);
+        assert_eq!(decide(&arena), closes_in);
+        // Too late to walk 2 m at 3 m/s: it pulls.
+        hold(&mut arena, 15);
+        assert_eq!(decide(&arena), at_gladiator(2));
+        // In its trident's reach, it strikes rather than throw its net.
+        assert_eq!(decide(&retiarius(0, 2.4)), at_gladiator(1));
+    }
+
+    #[test]
+    fn a_retiarius_with_a_dagger_nets_then_pulls_its_target_in() {
+        let mut arena = retiarius(1, 4.5);
+        let decide = |arena: &Arena| UtilityAi.decide(arena, FighterId(0));
+        assert_eq!(decide(&arena), at_gladiator(0));
+        hold(&mut arena, 75);
+        assert_eq!(decide(&arena), at_gladiator(2));
+        arena.fighters[1].position.x = 6.0;
+        assert_eq!(decide(&arena), at_gladiator(1));
+    }
+
+    #[test]
+    fn a_retiarius_out_of_nets_closes_in_to_its_trident_and_keeps_that_distance() {
+        let mut arena = retiarius(0, 4.5);
+        arena.fighters[0].cooldowns[0] = 100;
+        let closes_in = Action::Move(Vec2::new(5.5, 0.0));
+        assert_eq!(UtilityAi.decide(&arena, FighterId(0)), closes_in);
+        // Nothing ready, the gladiator just out of its own reach: it steps back.
+        let mut arena = retiarius(0, 2.4);
+        arena.fighters[0].cooldowns.fill(100);
+        let away = UtilityAi.decide(&arena, FighterId(0));
+        assert!(
+            matches!(away, Action::Move(to) if to.x < 0.0),
+            "{away:?} instead of stepping back"
+        );
+    }
+
+    #[test]
+    fn a_net_is_worth_a_share_of_the_best_blow_ready_before_it_lets_go() {
+        let mut arena = retiarius(0, 4.5);
+        let net = |arena: &Arena| score_of(arena, at_gladiator(0));
+        let me = &arena.fighters[0];
+        let blow = cast_value(me, &arena.fighters[1], &me.spells[1], &arena);
+        assert!(blow > 0.0);
+        let hit = f64::from(spell_hit_percent(
+            me,
+            &arena.fighters[1].stats,
+            &me.spells[0],
+            &arena.accuracy,
+        ));
+        assert_close(net(&arena), HOLD_VALUE * blow * hit / 100.0);
+        // No blow ready in time: it closes in instead.
+        arena.fighters[0].cooldowns = vec![0, 75, 0, 75];
+        let closes_in = Action::Move(Vec2::new(5.5, 0.0));
+        assert_eq!(UtilityAi.decide(&arena, FighterId(0)), closes_in);
+        arena.fighters[0].cooldowns = vec![0, 74, 0, 75];
+        assert!(net(&arena) > 0.0);
     }
 
     #[test]

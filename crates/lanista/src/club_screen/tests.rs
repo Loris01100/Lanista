@@ -84,7 +84,7 @@ fn the_debug_console_gives_money_skips_weeks_and_forces_a_fight() {
 #[test]
 fn a_fight_week_queues_the_fight_and_sums_it_up() {
     // A world whose fighter lives to a duel and a challenge.
-    const SEED: u64 = 2;
+    const SEED: u64 = 1;
     let mut screen = screen(SEED);
     let first = screen.state.fighters[0].clone();
     // The season opens with Arles' melee, where its fighter would have fought.
@@ -247,7 +247,7 @@ fn the_loadout_chosen_is_kept_from_week_to_week() {
 #[test]
 fn the_week_is_told_in_the_menu_and_on_the_sheet() {
     // A game whose fighter lives through its first weeks.
-    let mut screen = screen(2);
+    let mut screen = screen(1);
     for _ in 0..3 {
         screen.next_week();
     }
@@ -528,7 +528,7 @@ fn a_whole_season_is_played_saved_and_reloaded() {
     let data = Rc::new(DesignData::load().unwrap());
     let folder = std::env::temp_dir().join(format!("lanista-season-{}", std::process::id()));
     // A game whose fighter lives the whole season: most die before its end.
-    let mut screen = saved_screen(5, &data, &folder);
+    let mut screen = saved_screen(1, &data, &folder);
     // Halfway, on a week the club fought, so that there is a fight to watch again.
     let mut half = 0;
     while half < u64::from(data.calendar.season_weeks() / 2) || screen.fights.is_empty() {
@@ -558,7 +558,7 @@ fn a_whole_season_is_played_saved_and_reloaded() {
     let next = screen.state.date(&data);
     assert_eq!((next.season, next.week), (2, 1));
     // The rival fighters who lived the whole season took a year.
-    let start = GameState::new(5, &data);
+    let start = GameState::new(1, &data);
     let survivors: Vec<_> = start
         .rivals
         .iter()
@@ -821,9 +821,8 @@ fn a_declared_rivalry_is_told_and_alerted() {
 #[test]
 fn three_seasons_where_a_club_becomes_a_rival_one_closes_and_one_is_founded() {
     let data = Rc::new(DesignData::load().unwrap());
-    // Seed 11: since shooters step aside from pillars and the fearful stop backing away
-    // in a standoff, seeds 1 to 10 make no rival, or close no club, within three seasons.
-    let mut screen = screen(11);
+    // Not every seed makes a rival, closes a club and founds one within three seasons.
+    let mut screen = screen(10);
     let mut rivalry = None;
     let (mut closed, mut founded) = (false, false);
     for _ in 0..3 * u64::from(data.calendar.season_weeks()) {
@@ -1286,7 +1285,7 @@ fn an_alert_tells_a_construction_is_finished() {
 #[test]
 fn every_view_is_drawn() {
     // A game whose fighter lives through its first weeks.
-    let mut screen = screen(2);
+    let mut screen = screen(1);
     for _ in 0..12 {
         screen.next_week();
     }

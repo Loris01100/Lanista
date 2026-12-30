@@ -7,7 +7,7 @@
 use std::rc::Rc;
 
 use lanista_core::combat::{DamageKind, Element, Range};
-use lanista_core::design_data::{DesignData, LoadoutData, SpellData};
+use lanista_core::design_data::{DesignData, LoadoutData, SpellData, TrapData};
 use lanista_core::fighter::Stats;
 use lanista_core::fighter::equipment::OffHand;
 use lanista_core::fighter::illness::IllnessLevel;
@@ -331,15 +331,7 @@ fn element_lines(ui: &mut egui::Ui, element: Element, data: &DesignData) {
     if thrown.bleed_percent > 0 {
         figures.push(tr!("wiki-bleed", percent = thrown.bleed_percent));
     }
-    match thrown.hold {
-        Some(hold) if hold.damage_percent > 0 => figures.push(tr!(
-            "wiki-trap",
-            seconds = tenths(hold.ticks),
-            percent = hold.damage_percent
-        )),
-        Some(hold) => figures.push(tr!("wiki-hold", seconds = tenths(hold.ticks))),
-        None => {}
-    }
+    figures.extend(thrown.hold.map(hold_text));
     if let Some(poison) = thrown.poison {
         figures.push(tr!(
             "wiki-poison",
@@ -352,6 +344,17 @@ fn element_lines(ui: &mut egui::Ui, element: Element, data: &DesignData) {
     }
     ui.label(tr!("wiki-element-thrown", spell = spell.name.as_str()));
     ui.label(egui::RichText::new(figures.join(" · ")).small().weak());
+}
+
+/// How long a hit holds its target, and how much more damage it then takes, if any.
+fn hold_text(hold: TrapData) -> String {
+    let seconds = tenths(hold.ticks);
+    if hold.damage_percent > 0 {
+        let percent = hold.damage_percent;
+        tr!("wiki-hold-damage", seconds = seconds, percent = percent)
+    } else {
+        tr!("wiki-hold", seconds = seconds)
+    }
 }
 
 fn damage_kind_name(kind: DamageKind) -> String {
@@ -754,10 +757,12 @@ fn spell_line(ui: &mut egui::Ui, spell: &SpellData) {
     let kind = damage_kind_name(spell.damage_kind);
     let mut figures = vec![
         tr!("wiki-range", range = range, metres = reach),
-        tr!("wiki-power", percent = spell.power),
         tr!("wiki-cooldown", seconds = tenths(spell.cooldown)),
-        kind,
     ];
+    if !spell.sets_up() {
+        figures.insert(1, tr!("wiki-power", percent = spell.power));
+        figures.push(kind);
+    }
     let cost = cost_text(&spell.cost);
     if !cost.is_empty() {
         figures.push(cost);
@@ -788,6 +793,11 @@ fn spell_line(ui: &mut egui::Ui, spell: &SpellData) {
     }
     if spell.pulls {
         figures.push(tr!("wiki-pulls"));
+    }
+    figures.extend(spell.hold.map(hold_text));
+    if spell.held_damage_percent > 0 {
+        let percent = spell.held_damage_percent;
+        figures.push(tr!("wiki-held-damage", percent = percent));
     }
     if spell.gathers > 0 {
         figures.push(tr!("wiki-gathers", n = spell.gathers));

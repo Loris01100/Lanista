@@ -221,7 +221,7 @@ pub fn spell_blocked(arena: &Arena, caster: &Fighter, spell: &SpellData, target:
 /// Whether `caster`'s spell `spell` would do anything now against `target`, cooldown
 /// and cost aside: a gathering spell on a floor with an element, its reserve not full;
 /// one that pulls, on a target held it can bring
-/// closer by [`PULL_MIN`]; any other in reach, a ranged one with a clear shot (`spell_blocked`), a mine that
+/// closer by [`PULL_MIN`]; one that only holds, on a target nothing holds yet; any other in reach, a ranged one with a clear shot (`spell_blocked`), a mine that
 /// blasts with the target out of its own blast.
 #[must_use]
 pub fn of_use(arena: &Arena, caster: &Fighter, spell: usize, target: &Fighter) -> bool {
@@ -235,6 +235,7 @@ pub fn of_use(arena: &Arena, caster: &Fighter, spell: usize, target: &Fighter) -
     distance <= data.reach
         && !spell_blocked(arena, caster, data, target)
         && (!data.pulls || can_pull(arena, caster, target))
+        && !(data.only_holds() && target.trapped().is_some())
         && !(data.mine
             && data.trap.is_none()
             && distance + 2.0 * RADIUS <= arena.mine_rules.blast_radius)
@@ -318,13 +319,13 @@ pub fn can_cast_on(arena: &Arena, caster: &Fighter, spell: usize, target: &Fight
 /// An enemy threatens a fighter within its longest reach plus this margin, in meters.
 pub const THREAT_MARGIN: f64 = 1.0;
 
-/// The longest reach among `f`'s spells but those that pull, harmless by themselves, in
-/// meters.
+/// The longest reach among `f`'s spells but those that only set up a blow
+/// (`SpellData::sets_up`), harmless by themselves, in meters.
 #[must_use]
 pub fn longest_reach(f: &Fighter) -> f64 {
     f.spells
         .iter()
-        .filter(|s| !s.pulls)
+        .filter(|s| !s.sets_up())
         .map(|s| s.reach)
         .fold(0.0, f64::max)
 }

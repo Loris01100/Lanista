@@ -277,10 +277,13 @@ fn spring(arena: &mut Arena, mine: Mine, t: usize, trap: TrapData) {
     });
 }
 
-/// `damage`, raised by the share `target` takes more caught in a trap, rounded up.
-fn on_trapped(target: &Fighter, damage: u32) -> u32 {
+/// `damage`, raised by the share `target` takes more caught in a trap and the `bonus`
+/// percentage the blow adds on such a target (`SpellData::held_damage_percent`), rounded
+/// up.
+fn on_trapped(target: &Fighter, damage: u32, bonus: u32) -> u32 {
     target.trapped().map_or(damage, |percent| {
-        let raised = (u64::from(damage) * (100 + u64::from(percent))).div_ceil(100);
+        let raised =
+            (u64::from(damage) * (100 + u64::from(percent) + u64::from(bonus))).div_ceil(100);
         u32::try_from(raised).unwrap_or(u32::MAX)
     })
 }
@@ -327,7 +330,7 @@ fn blast(arena: &mut Arena, mine: Mine) {
         let data = &owner.spells[mine.spell];
         let defender = target.stats_against(data, &arena.pierce);
         let amount = spell_damage(&owner.stats, &defender, data);
-        let amount = on_trapped(target, amount);
+        let amount = on_trapped(target, amount, data.held_damage_percent);
         let part = arena.hits.map(|w| roll_location(&mut arena.rng, &w));
         let (damage, down) = wound(arena, t, amount);
         let id = arena.fighters[t].id;
@@ -360,8 +363,9 @@ fn blast(arena: &mut Arena, mine: Mine) {
 
 /// The spell, target and target index of fighter `i`'s cast, if it may land: the caster
 /// free, the target standing, not allied, the spell ready, affordable and in reach, a
-/// shot's line clear (`spell_blocked`), and for a pull, the target held and free to come
-/// closer (`of_use`).
+/// shot's line clear (`spell_blocked`), and for a spell that only sets up a blow
+/// (`SpellData::sets_up`), of use: a pull on a target held and free to come closer, a net
+/// on one nothing holds yet (`of_use`).
 fn ready_cast(arena: &Arena, i: usize) -> Option<(usize, FighterId, usize)> {
     let caster = &arena.fighters[i];
     let Action::Cast { spell, target } = caster.action else {
@@ -376,7 +380,7 @@ fn ready_cast(arena: &Arena, i: usize) -> Option<(usize, FighterId, usize)> {
         && !arena.allied(caster.id, target)
         && can_cast_on(arena, caster, spell, defender)
         && data.gathers == 0
-        && (!data.pulls || of_use(arena, caster, spell, defender))
+        && (!data.sets_up() || of_use(arena, caster, spell, defender))
         && edge_distance(caster, defender) <= data.reach
         && !spell_blocked(arena, caster, data, defender);
     ready.then_some((spell, target, t))
@@ -434,6 +438,7 @@ fn hit(arena: &mut Arena, i: usize, spell: usize, (target, t): (FighterId, usize
     let sure_cut_hits = data.sure_cut_hits.filter(|_| !missed);
     let (bleed_percent, accuracy_drop) = (data.bleed_percent, data.accuracy_drop);
     let lasting = (data.poison, data.hold);
+    let held_bonus = data.held_damage_percent;
     let caster = caster.id;
     for blow in 0..blows {
         if blow > 0 && !arena.fighters[t].is_fighting() {
@@ -443,7 +448,7 @@ fn hit(arena: &mut Arena, i: usize, spell: usize, (target, t): (FighterId, usize
             Some(weights) if !missed => Some(roll_location(&mut arena.rng, &weights)),
             _ => None,
         };
-        let amount = on_trapped(&arena.fighters[t], amount);
+        let amount = on_trapped(&arena.fighters[t], amount, held_bonus);
         let (damage, down) = wound(arena, t, amount);
         let defender = &mut arena.fighters[t];
         let sure = sure_cut_hits.is_some_and(|hits| {

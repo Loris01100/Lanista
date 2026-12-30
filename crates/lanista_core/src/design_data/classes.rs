@@ -111,6 +111,10 @@ pub struct SpellData {
     /// and the target stays held; false if left out.
     #[serde(default)]
     pub pulls: bool,
+    /// Percentage of damage it adds on a target already held (`fighter::Effect::Trapped`,
+    /// whatever holds it), on top of what holds it; 0 if left out.
+    #[serde(default)]
+    pub held_damage_percent: u32,
     /// Hits as if its target had no shield (`fighter::Fighter::stats_against`); false if
     /// left out.
     #[serde(default)]
@@ -147,6 +151,21 @@ pub struct SpellData {
     /// a mine that blasts, if left out.
     #[serde(default)]
     pub trap: Option<TrapData>,
+}
+
+impl SpellData {
+    /// Whether it does nothing but hold its target, without hurting it (a net).
+    #[must_use]
+    pub fn only_holds(&self) -> bool {
+        self.hold.is_some() && self.power == 0 && !self.mine
+    }
+
+    /// Whether it does no harm by itself, only setting up a blow: it pulls its target,
+    /// or only holds it.
+    #[must_use]
+    pub fn sets_up(&self) -> bool {
+        self.pulls || self.only_holds()
+    }
 }
 
 /// What a trap does to the fighter it catches (`SpellData::trap`): it holds it, neither

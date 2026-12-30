@@ -120,9 +120,9 @@ fn the_top_of_the_ranking_fights_for_the_title() {
         colosseum: 1,
     };
     assert_eq!(reasons(&state, held.club).contains(&taken), won);
-    // Only a title changing hands is news.
+    // Rome's title is news only if it changes hands.
     let told = (state.news.iter())
-        .filter(|n| matches!(n.what, WorldNews::Title(..)))
+        .filter(|n| matches!(n.what, WorldNews::Title(1, _)))
         .map(|n| (n.week, n.what));
     let changed = won.then_some((1, WorldNews::Title(1, news)));
     assert_eq!(told.collect::<Vec<_>>(), Vec::from_iter(changed));

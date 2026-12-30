@@ -47,24 +47,25 @@ fn standard_duel(seed: u64) -> String {
     )
 }
 
-/// The standard duel of seed 128: a hunter's first shot stuns the first fighter, who
+/// The standard duel of seed 205: a hunter's first shot stuns the first fighter, who
 /// does not get up.
 #[test]
 fn a_standard_duel_with_a_knock_out() {
-    insta::assert_snapshot!(standard_duel(128));
+    insta::assert_snapshot!(standard_duel(205));
 }
 
-/// The standard duel of seed 23: a cutting hit takes off the second fighter's arm.
+/// The standard duel of seed 118: a cutting hit takes off the first fighter's arm, held in
+/// a trap.
 #[test]
 fn a_standard_duel_with_a_lost_limb() {
-    insta::assert_snapshot!(standard_duel(23));
+    insta::assert_snapshot!(standard_duel(118));
 }
 
-/// The standard duel of seed 161: a gladiator makes a hunter's head bleed, then takes
+/// The standard duel of seed 438: a gladiator makes a hunter's head bleed, then takes
 /// its head off.
 #[test]
 fn a_standard_duel_with_a_beheading() {
-    insta::assert_snapshot!(standard_duel(161));
+    insta::assert_snapshot!(standard_duel(438));
 }
 
 /// A gladiator against a field master, both in their first loadout, on the floor of `kind`:
@@ -139,6 +140,20 @@ fn two_swords_against_two_daggers_on_sand() {
 #[test]
 fn a_heavy_bow_against_a_dagger_and_shield_among_pillars() {
     insta::assert_snapshot!(loadout_duel(ArenaKind::Pillars, [(2, 0), (1, 0)], 42));
+}
+
+/// A retiarius with a trident and a net against a gladiator on sand: it nets it, walks
+/// to its trident's reach, strikes and steps back.
+#[test]
+fn a_trident_and_net_against_a_sword_and_shield_on_sand() {
+    insta::assert_snapshot!(loadout_duel(ArenaKind::Sand, [(3, 0), (0, 0)], 42));
+}
+
+/// A retiarius with a trident and a dagger against a hunter with a light bow among pillars:
+/// it nets it, pulls it in and strikes it with its dagger.
+#[test]
+fn a_trident_and_dagger_against_a_light_bow_among_pillars() {
+    insta::assert_snapshot!(loadout_duel(ArenaKind::Pillars, [(3, 1), (2, 1)], 42));
 }
 
 /// A melee of 8, gladiators and field masters in turn with the standard duel's stats, timid

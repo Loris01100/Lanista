@@ -9,7 +9,7 @@ use lanista_core::duel::ais;
 use lanista_core::fighter::career::Record;
 use lanista_core::fighter::injury::Location;
 use lanista_core::fighter::{Effect, Fighter, FighterId};
-use lanista_core::log::EventKind;
+use lanista_core::log::{EventKind, only_holds};
 use lanista_core::melee::{in_danger, in_final, next_cut};
 use macroquad::prelude::*;
 use reesch::{Animation, AnimationEvent, AnimationPlayer, Assets, FixedStep};
@@ -804,6 +804,7 @@ impl FightView {
         else {
             return String::new();
         };
+        let caught = only_holds(&self.arena, caster, spell);
         let spell = self
             .arena
             .fighter(caster)
@@ -811,6 +812,15 @@ impl FightView {
             .map_or_else(String::new, |s| s.name.clone());
         let (caster, target) = (self.name(caster), self.name(target));
         match (missed, part) {
+            // A net takes no HP: what it does is told next.
+            (false, _) if caught => {
+                tr!(
+                    "feed-caught",
+                    caster = caster,
+                    spell = spell,
+                    target = target
+                )
+            }
             (true, _) => tr!("feed-miss", caster = caster, spell = spell, target = target),
             (false, Some(part)) => tr!(
                 "feed-hit-part",
@@ -1072,7 +1082,8 @@ fn popup(kind: EventKind) -> Option<(FighterId, String, Tone, f32)> {
             missed: true,
             ..
         } => (target, tr!("popup-miss"), Tone::Miss, IMPACT_DELAY),
-        EventKind::Cast { target, damage, .. } => (
+        // A net takes no HP: its hold has its own word.
+        EventKind::Cast { target, damage, .. } if damage > 0 => (
             target,
             tr!("popup-damage", damage = damage),
             Tone::Damage,
@@ -1118,7 +1129,8 @@ fn popup(kind: EventKind) -> Option<(FighterId, String, Tone, f32)> {
             };
             (fighter, tr!(key), Tone::Wound, IMPACT_DELAY)
         }
-        EventKind::Bled { .. }
+        EventKind::Cast { .. }
+        | EventKind::Bled { .. }
         | EventKind::Poisoned { .. }
         | EventKind::Death { .. }
         | EventKind::Rise { .. }
@@ -1228,6 +1240,30 @@ mod tests {
         });
         view.animate(0.0);
         assert!(!view.looks[0].throwing);
+    }
+
+    #[test]
+    fn a_net_is_told_without_damage() {
+        let data = DesignData::load().unwrap();
+        let mut view = FightView::new(random_duel(&data, 3), Cast::default());
+        let (caster, target) = (view.arena.fighters[0].id, view.arena.fighters[1].id);
+        let net = data.classes[3].spells[0].clone();
+        assert!(net.only_holds());
+        view.arena.fighters[0].spells[0] = net;
+        let cast = |damage, missed| EventKind::Cast {
+            caster,
+            target,
+            spell: 0,
+            damage,
+            missed,
+            part: None,
+        };
+        let told = view.told_cast(cast(0, false));
+        assert!(told.ends_with(", touché"), "{told}");
+        assert!(view.told_cast(cast(0, true)).ends_with(", raté"));
+        assert!(popup(cast(0, false)).is_none());
+        assert!(popup(cast(0, true)).is_some());
+        assert!(popup(cast(1, false)).is_some());
     }
 
     #[test]
