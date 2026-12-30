@@ -5,7 +5,7 @@ use std::fmt::{self, Write};
 
 use crate::combat::Arena;
 use crate::fighter::injury::{Location, Side};
-use crate::fighter::{Effect, FighterId};
+use crate::fighter::{Effect, Fighter, FighterId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Event {
@@ -103,6 +103,14 @@ pub enum EventKind {
         target: FighterId,
         spell: usize,
     },
+    /// `caster` rushed at `target` with its spell `spell` (`combat::rushed_to`): its
+    /// `Cast` follows, unless something `stopped` it too far to strike.
+    Rush {
+        caster: FighterId,
+        target: FighterId,
+        spell: usize,
+        stopped: bool,
+    },
     /// `owner`'s mine, laid with its spell `spell`, blasted and took `damage` HP from
     /// `target`, on `part`, drawn only in an arena with rules; `owner` itself may be one.
     /// For a trap, it caught `target`, its `Afflicted` following if it still fights.
@@ -163,27 +171,31 @@ pub struct FighterReport {
     pub eliminated: bool,
 }
 
+impl FighterReport {
+    /// How `f` ends the fight, nothing counted yet.
+    fn new(f: &Fighter) -> Self {
+        Self {
+            id: f.id,
+            hp: f.hp,
+            max_hp: f.stats.hp,
+            damage_dealt: 0,
+            damage_taken: 0,
+            spells_cast: 0,
+            misses: 0,
+            stuns: 0,
+            surrendered: f.surrendered,
+            knocked_out: f.knocked_out,
+            severed: f.severed,
+            eliminated: f.eliminated,
+        }
+    }
+}
+
 impl Report {
     #[must_use]
     pub fn new(arena: &Arena) -> Self {
-        let mut fighters: Vec<FighterReport> = arena
-            .fighters
-            .iter()
-            .map(|f| FighterReport {
-                id: f.id,
-                hp: f.hp,
-                max_hp: f.stats.hp,
-                damage_dealt: 0,
-                damage_taken: 0,
-                spells_cast: 0,
-                misses: 0,
-                stuns: 0,
-                surrendered: f.surrendered,
-                knocked_out: f.knocked_out,
-                severed: f.severed,
-                eliminated: f.eliminated,
-            })
-            .collect();
+        let mut fighters: Vec<FighterReport> =
+            arena.fighters.iter().map(FighterReport::new).collect();
         let index = |id: FighterId| usize::try_from(id.0).ok();
         let mut previous = None;
         for event in &arena.log {
@@ -250,9 +262,13 @@ impl Report {
                 | EventKind::Pact { .. }
                 | EventKind::PactBroken { .. }
                 | EventKind::Eliminated { .. }
+                | EventKind::Rush { stopped: false, .. }
                 | EventKind::Afflicted { .. } => {}
                 EventKind::Gather { fighter, .. }
                 | EventKind::Lay { fighter, .. }
+                | EventKind::Rush {
+                    caster: fighter, ..
+                }
                 | EventKind::Pull {
                     caster: fighter, ..
                 } => {
@@ -425,6 +441,7 @@ pub fn log_text(arena: &Arena) -> String {
             EventKind::Gather { .. }
             | EventKind::Lay { .. }
             | EventKind::Pull { .. }
+            | EventKind::Rush { .. }
             | EventKind::Blast { .. } => {
                 writeln!(
                     text,
@@ -463,7 +480,7 @@ fn is_trap(arena: &Arena, fighter: FighterId, spell: usize) -> bool {
         .is_some_and(|s| s.trap.is_some())
 }
 
-/// The log's line for elements gathered, a fighter pulled, or a mine laid or blasting.
+/// The log's line for elements gathered, a fighter pulled or rushing, or a mine laid or blasting.
 fn ground_line(arena: &Arena, kind: EventKind) -> String {
     match kind {
         EventKind::Gather {
@@ -494,6 +511,18 @@ fn ground_line(arena: &Arena, kind: EventKind) -> String {
             caster.0,
             spell_name(arena, caster, spell),
             target.0
+        ),
+        EventKind::Rush {
+            caster,
+            target,
+            spell,
+            stopped,
+        } => format!(
+            "fighter {} casts {}: rushes at fighter {}{}",
+            caster.0,
+            spell_name(arena, caster, spell),
+            target.0,
+            if stopped { ", stopped on the way" } else { "" }
         ),
         EventKind::Blast {
             owner,
@@ -596,6 +625,7 @@ pub fn places(arena: &Arena) -> Vec<u32> {
                     | EventKind::Gather { .. }
                     | EventKind::Lay { .. }
                     | EventKind::Pull { .. }
+                    | EventKind::Rush { .. }
                     | EventKind::Blast { .. } => false,
                 })
                 .map_or(u64::MAX, |e| u64::from(e.tick))

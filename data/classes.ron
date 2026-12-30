@@ -18,6 +18,10 @@
 // pulls: true pulls a target already held, by whatever holds it, to the caster instead of
 // hitting it (power 0): it stays held, and is stopped by a pillar, another fighter, or an
 // armed mine, which then goes off. False if left out.
+// rushes: Some(meters) carries the caster straight into contact with a target farther than
+// that, up to reach, then strikes if it ends within that distance: it is stopped by a
+// pillar, another fighter, or an armed mine or trap, which then goes off under it. Only on
+// a Melee spell with a power. None if left out.
 // held_damage_percent: % of damage added on a target already held, by whatever holds it, on
 // top of what the hold adds; 0 if left out. A spell of power 0 with a hold (a net) only
 // holds: no damage nor harm by itself, cast only on a target nothing holds yet.

@@ -2,6 +2,7 @@ use rand_chacha::rand_core::Rng;
 
 use super::formulas::segment_distance;
 use super::*;
+use crate::ai::UtilityAi;
 use crate::design_data::{AccuracyDrop, PoisonData};
 use crate::fighter::injury::{Side, roll_location};
 use crate::fighter::{FighterId, Gauge, Lasting, Stats, test_fighter as fighter, test_thrower};
@@ -2607,4 +2608,166 @@ fn a_pull_is_no_threat() {
     assert!(longest_reach(&f) < 1e-9);
     f.spells.push(fighter(0, 0.0, 0.0).spells[0].clone());
     assert!((longest_reach(&f) - 1.0).abs() < 1e-9);
+}
+
+/// Fighter 0 at (5, 5) with one spell rushing up to 8 m to strike within 1 m, fighter 1 at
+/// (11, 5).
+fn rushing() -> Arena {
+    let mut arena = duel(5.0);
+    let spell = &mut arena.fighters[0].spells[0];
+    (spell.rushes, spell.reach) = (Some(1.0), 8.0);
+    arena
+}
+
+/// Where fighter 0 of `arena` ends its rush, and whether it struck fighter 1.
+fn rushed(mut arena: Arena) -> (f64, bool) {
+    arena.fighters[0].action = HIT;
+    cast_spells(&mut arena);
+    let (caster, target) = (&arena.fighters[0], &arena.fighters[1]);
+    assert_eq!(caster.endurance.current, 40, "spent, stopped or not");
+    assert_eq!(caster.cooldowns[0], 30);
+    assert_eq!(caster.action, Action::Wait);
+    assert!((target.position.x - 11.0).abs() < 1e-9, "{target:?}");
+    let at = caster.position;
+    assert!((at.y - 5.0).abs() < 1e-9, "off the line: {at:?}");
+    let report = crate::log::Report::new(&arena);
+    assert_eq!(report.fighters[0].spells_cast, 1);
+    let struck = target.hp < 100;
+    let stopped = matches!(arena.log[0].kind, EventKind::Rush { stopped: true, .. });
+    assert_eq!(struck, !stopped);
+    (at.x, struck)
+}
+
+/// `rushed` ends at `x`, striking or not.
+fn assert_rush(arena: &Arena, x: f64, strikes: bool) {
+    let (at, struck) = rushed(arena.clone());
+    assert!((at - x).abs() < 1e-9, "at {at}, not {x}");
+    assert_eq!(struck, strikes);
+}
+
+#[test]
+fn a_rush_carries_its_caster_into_contact_and_strikes() {
+    let mut arena = rushing();
+    assert_rush(&arena, 10.0, true);
+    play(&mut arena, &[HIT, Action::Wait], 1);
+    assert_eq!(arena.fighters[1].hp, 100 - HIT_DAMAGE);
+    let text = crate::log::log_text(&arena);
+    assert!(
+        text.contains("fighter 0 casts Coup: rushes at fighter 1\n"),
+        "{text}"
+    );
+    // Missed, it still is there.
+    let mut arena = rushing();
+    arena.fighters[0].spells[0].accuracy_percent = 0;
+    play(&mut arena, &[HIT, Action::Wait], 1);
+    assert!((arena.fighters[0].position.x - 10.0).abs() < 1e-9);
+    assert_eq!(arena.fighters[1].hp, 100);
+}
+
+#[test]
+fn a_rush_is_cast_neither_in_contact_nor_out_of_reach_nor_by_a_fighter_held() {
+    let casts = |change: &dyn Fn(&mut Arena)| {
+        let mut arena = rushing();
+        change(&mut arena);
+        arena.fighters[0].action = HIT;
+        cast_spells(&mut arena);
+        assert_eq!(arena.log.is_empty(), arena.fighters[0].cooldowns[0] == 0);
+        !arena.log.is_empty()
+    };
+    assert!(casts(&|_| {}));
+    assert!(casts(&|a| a.fighters[1].position.x = 7.1));
+    assert!(!casts(&|a| a.fighters[1].position.x = 7.0));
+    assert!(!casts(&|a| a.fighters[1].position.x = 6.0));
+    assert!(!casts(&|a| a.fighters[1].position.x = 14.1));
+    for effect in [Effect::Trapped { damage_percent: 0 }, Effect::Paralysed] {
+        assert!(!casts(&|a| a.fighters[0].effects.push(Lasting {
+            effect,
+            ticks_left: 30,
+        })));
+    }
+}
+
+#[test]
+fn a_rush_is_stopped_by_a_pillar_or_a_fighter_in_the_way() {
+    let mut arena = rushing();
+    arena.pillars = vec![pillar(8.0, 5.8, 0.5)];
+    // 1 m between centers, 0.8 m aside: 0.6 m before.
+    assert_rush(&arena, 7.4, false);
+    let text = {
+        arena.fighters[0].action = HIT;
+        cast_spells(&mut arena);
+        crate::log::log_text(&arena)
+    };
+    assert!(text.contains("rushes at fighter 1, stopped on the way"));
+    arena = rushing();
+    arena.fighters.push(fighter(2, 8.0, 5.0));
+    assert_rush(&arena, 7.0, false);
+    // Stopped, but close enough to strike.
+    arena.fighters[2].position = Vec2::new(10.1, 5.8);
+    assert_rush(&arena, 9.5, true);
+    arena.fighters[2].position = Vec2::new(8.0, 5.0);
+    arena.fighters[2].hp = 0;
+    assert_rush(&arena, 10.0, true);
+}
+
+#[test]
+fn a_rush_over_an_armed_mine_or_trap_stops_there_and_sets_it_off() {
+    let crossing = |x, armed_at, trap| {
+        let mut arena = rushing();
+        arena.mine_rules = MINES;
+        let mut layer = fighter(2, 18.0, 18.0);
+        (layer.spells[0].mine, layer.spells[0].trap) = (true, trap);
+        arena.fighters.push(layer);
+        arena.mines = vec![Mine {
+            armed_at,
+            ..armed(2, x)
+        }];
+        play(&mut arena, &[HIT, Action::Wait, Action::Wait], 2);
+        arena
+    };
+    let arena = crossing(8.0, 0, None);
+    assert!((arena.fighters[0].position.x - 8.0).abs() < 1e-9);
+    assert_eq!(arena.mines, Vec::new());
+    assert_eq!((arena.fighters[0].hp, arena.fighters[1].hp), (90, 100));
+    let trap = TrapData {
+        ticks: 45,
+        damage_percent: 30,
+    };
+    let arena = crossing(8.0, 0, Some(trap));
+    assert_eq!(arena.fighters[0].trapped(), Some(30));
+    assert_eq!(arena.fighters[1].hp, 100);
+    // In contact already, it strikes before the trap snaps.
+    let arena = crossing(9.5, 0, Some(trap));
+    assert_eq!(arena.fighters[0].trapped(), Some(30));
+    assert_eq!(arena.fighters[1].hp, 90);
+    // Not armed yet, it is passed over.
+    let arena = crossing(8.0, 60, None);
+    assert!((arena.fighters[0].position.x - 10.0).abs() < 1e-9);
+    assert_eq!(arena.mines.len(), 1);
+}
+
+#[test]
+fn a_rush_threatens_from_where_it_strikes() {
+    assert!((longest_reach(&rushing().fighters[0]) - 1.0).abs() < 1e-9);
+}
+
+#[test]
+fn a_fight_with_rushes_replays_the_same() {
+    let fight = || {
+        let mut arena = rushing();
+        arena.rng = ChaCha8Rng::seed_from_u64(5);
+        for f in &mut arena.fighters {
+            let mut rush = rushing().fighters[0].spells[0].clone();
+            rush.accuracy_percent = 60;
+            f.spells = vec![fighter(0, 0.0, 0.0).spells[0].clone(), rush];
+            f.cooldowns = vec![0, 0];
+        }
+        let mut ais: Vec<Box<dyn CombatAi>> = vec![Box::new(UtilityAi), Box::new(UtilityAi)];
+        run(&mut arena, &mut ais, 5_000);
+        arena
+    };
+    let arena = fight();
+    let rushes = |e: &Event| matches!(e.kind, EventKind::Rush { .. });
+    assert!(arena.log.iter().any(rushes));
+    assert_eq!(arena.log, fight().log);
 }

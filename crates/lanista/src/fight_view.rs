@@ -85,9 +85,9 @@ const POPUP_START: f32 = 1.15;
 const POPUP_CLIMB: f32 = 0.6;
 const POPUP_GAP: f32 = 0.4;
 
-/// Seconds a fighter pulled takes to slide to where it already is in the fight, at fight
-/// speed: the pull itself takes one tick, too short to be seen.
-const PULL_SECONDS: f32 = 0.25;
+/// Seconds a fighter pulled or rushing takes to slide to where it already is in the
+/// fight, at fight speed: the move itself takes one tick, too short to be seen.
+const SLIDE_SECONDS: f32 = 0.25;
 /// Seconds before a net thrown leaves the hand, after the throw's impact image, and the
 /// seconds it then flies, at fight speed: in the fight, it holds its target at once.
 const NET_LEAVES: f32 = 0.18;
@@ -114,9 +114,10 @@ pub struct Look {
     /// The cast being shown throws a mine, a trap or a net: the throw's images if its look
     /// has them, and no hit sound.
     pub throwing: bool,
-    /// Pulled (`EventKind::Pull`): where it was from where it is, in meters, and the
-    /// seconds since, until it is drawn in place again (`PULL_SECONDS`).
-    pulled: Option<(Vec2, f32)>,
+    /// Pulled or rushing (`EventKind::Pull`, `EventKind::Rush`): where it was from where it
+    /// is, in meters, and the seconds since, until it is drawn in place again
+    /// (`SLIDE_SECONDS`).
+    slid: Option<(Vec2, f32)>,
     /// The net thrown at it, flying or holding it.
     net: Option<Net>,
 }
@@ -142,10 +143,10 @@ impl Net {
 }
 
 impl Look {
-    /// How far from its place it is drawn, still sliding there after a pull.
+    /// How far from its place it is drawn, still sliding there after a pull or a rush.
     fn slide(&self) -> Vec2 {
-        self.pulled.map_or(Vec2::ZERO, |(from, age)| {
-            from * (1.0 - age / PULL_SECONDS).max(0.0)
+        self.slid.map_or(Vec2::ZERO, |(from, age)| {
+            from * (1.0 - age / SLIDE_SECONDS).max(0.0)
         })
     }
 
@@ -323,7 +324,7 @@ impl FightView {
                 dead_for: None,
                 missed: false,
                 throwing: false,
-                pulled: None,
+                slid: None,
                 net: None,
             })
             .collect();
@@ -403,10 +404,10 @@ impl FightView {
         }
         self.popups.retain(|p| p.age < POPUP_SECONDS);
         for look in &mut self.looks {
-            look.pulled = look
-                .pulled
+            look.slid = look
+                .slid
                 .map(|(from, age)| (from, age + dt))
-                .filter(|&(_, age)| age < PULL_SECONDS);
+                .filter(|&(_, age)| age < SLIDE_SECONDS);
         }
         self.follow_nets(dt);
         // A cast resolves within one tick: the log, not `action`, shows it.
@@ -432,7 +433,13 @@ impl FightView {
                 look.missed = true;
                 look.throwing = true;
             }
-            if let EventKind::Pull { caster, target, .. } = event.kind {
+            // A rush that strikes has its cast next, with its hit sound.
+            let carried = match event.kind {
+                EventKind::Pull { caster, target, .. } => Some((caster, target)),
+                EventKind::Rush { caster, .. } => Some((caster, caster)),
+                _ => None,
+            };
+            if let Some((caster, moved)) = carried {
                 if let Some(look) = index(caster.0).and_then(|i| self.looks.get_mut(i)) {
                     look.pose = Pose::Cast;
                     look.player = AnimationPlayer::default();
@@ -440,14 +447,14 @@ impl FightView {
                     look.missed = true;
                     look.throwing = false;
                 }
-                // ponytail: only a pull of the last tick slides; with several ticks a
+                // ponytail: only a move of the last tick slides; with several ticks a
                 // frame (fast speeds), an earlier one jumps.
-                if let Some(t) = index(target.0)
+                if let Some(t) = index(moved.0)
                     && let (Some(from), Some(f)) =
                         (self.previous.get_mut(t), self.arena.fighters.get(t))
                 {
                     let offset = vec2(to_f32(from.x - f.position.x), to_f32(from.y - f.position.y));
-                    self.looks[t].pulled = Some((offset, 0.0));
+                    self.looks[t].slid = Some((offset, 0.0));
                     // The slide replaces the interpolation of that tick.
                     *from = f.position;
                 }
@@ -764,14 +771,9 @@ impl FightView {
                     tr!(key, target = self.name(target), damage = damage),
                 )
             }
-            EventKind::Pull { caster, target, .. } => (
-                [caster, target],
-                tr!(
-                    "feed-pulled",
-                    caster = self.name(caster),
-                    target = self.name(target)
-                ),
-            ),
+            EventKind::Pull { caster, target, .. } | EventKind::Rush { caster, target, .. } => {
+                ([caster, target], self.told_move(kind, caster, target))
+            }
             EventKind::Afflicted { fighter, effect } => {
                 ([fighter; 2], self.told_effect(fighter, effect))
             }
@@ -842,6 +844,17 @@ impl FightView {
                 return None;
             }
         })
+    }
+
+    /// The feed's sentence for `kind`, `caster` pulling `target` or rushing at it.
+    fn told_move(&self, kind: EventKind, caster: FighterId, target: FighterId) -> String {
+        let key = match kind {
+            EventKind::Rush { stopped: true, .. } => "feed-rush-stopped",
+            EventKind::Rush { .. } => "feed-rushed",
+            _ => "feed-pulled",
+        };
+        let (who, at) = (self.name(caster), self.name(target));
+        tr!(key, caster = who, target = at)
     }
 
     /// The feed's sentence for `effect` just left on `fighter`.
@@ -942,7 +955,7 @@ impl FightView {
     }
 
     /// Where each fighter is drawn now, between its last two positions, sliding after a
-    /// pull (`Look::slide`), or on its way in from the door.
+    /// pull or a rush (`Look::slide`), or on its way in from the door.
     fn drawn_positions(&self) -> Vec<Vec2> {
         let alpha = self.step.alpha();
         self.previous
@@ -1238,6 +1251,7 @@ fn popup(kind: EventKind) -> Option<(FighterId, String, Tone, f32)> {
         | EventKind::Pact { .. }
         | EventKind::PactBroken { .. }
         | EventKind::Gather { .. }
+        | EventKind::Rush { .. }
         | EventKind::Lay { .. } => return None,
     })
 }
@@ -1476,11 +1490,55 @@ mod tests {
         assert_eq!(view.looks[0].pose, Pose::Cast);
         let gap = |view: &FightView| before.x - view.drawn_positions()[1].x;
         assert!(gap(&view).abs() < 1e-4, "still where it was");
-        view.animate(PULL_SECONDS / 2.0);
+        view.animate(SLIDE_SECONDS / 2.0);
         assert!((gap(&view) - 1.5).abs() < 1e-4, "halfway");
-        view.animate(PULL_SECONDS);
+        view.animate(SLIDE_SECONDS);
         assert!((gap(&view) - 3.0).abs() < 1e-4, "in place");
         assert_eq!(view.feed(1), ["combattant 0 ramène combattant 1 vers soi."]);
+    }
+
+    #[test]
+    fn a_fighter_rushing_slides_to_its_place_then_strikes_unless_stopped() {
+        use lanista_core::log::Event;
+
+        let rushed = |stopped| {
+            let data = DesignData::load().unwrap();
+            let mut view = FightView::new(random_duel(&data, 3), Cast::default());
+            let (caster, target) = (view.arena.fighters[0].id, view.arena.fighters[1].id);
+            let before = view.drawn_positions()[0];
+            view.arena.fighters[0].position.x += 3.0;
+            let kind = EventKind::Rush {
+                caster,
+                target,
+                spell: 0,
+                stopped,
+            };
+            view.arena.log.push(Event { tick: 0, kind });
+            if !stopped {
+                let kind = EventKind::Cast {
+                    caster,
+                    target,
+                    spell: 0,
+                    damage: 5,
+                    missed: false,
+                    part: None,
+                };
+                view.arena.log.push(Event { tick: 0, kind });
+            }
+            view.animate(0.0);
+            assert_eq!(view.looks[0].pose, Pose::Cast);
+            let gap = |view: &FightView| view.drawn_positions()[0].x - before.x;
+            assert!(gap(&view).abs() < 1e-4, "still where it was");
+            let sounds = view.animate(SLIDE_SECONDS);
+            assert!((gap(&view) - 3.0).abs() < 1e-4, "in place");
+            assert_eq!(sounds.contains(&HIT_SOUND), !stopped);
+            view.feed(2)
+        };
+        assert_eq!(rushed(false)[0], "combattant 0 se rue sur combattant 1.");
+        assert_eq!(
+            rushed(true).last().unwrap(),
+            "combattant 0 se rue sur combattant 1, sans arriver jusque-là."
+        );
     }
 
     #[test]

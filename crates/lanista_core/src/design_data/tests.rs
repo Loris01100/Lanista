@@ -140,6 +140,45 @@ fn rejects_a_pull_that_would_also_hit() {
 }
 
 #[test]
+fn rejects_a_rush_that_would_not_strike_in_contact() {
+    let load = |classes: &str| {
+        DesignData::from_ron(
+            classes, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
+        )
+    };
+    let refused = |loaded: Result<DesignData, LoadError>| {
+        matches!(
+            loaded,
+            Err(LoadError::Invalid {
+                field: "rushes",
+                ..
+            })
+        )
+    };
+    // The gladiator's first spell, a melee blow reaching 1 m.
+    let with = |field: &str| CLASSES.replacen("power: 70,", &format!("power: 70, {field},"), 1);
+    assert!(load(&with("rushes: Some(0.5)")).is_ok());
+    for wrong in [
+        "rushes: Some(1.0)",
+        "rushes: Some(-0.5)",
+        "rushes: Some(NaN)",
+        "rushes: Some(0.5), mine: true",
+        "rushes: Some(0.5), gathers: 1",
+    ] {
+        assert!(refused(load(&with(wrong))), "{wrong}");
+    }
+    let blow = "range: Melee,
+                reach: 1.0,
+                power: 70,";
+    for (range, power) in [("Ranged", 70), ("Melee", 0)] {
+        let rush = format!("range: {range}, reach: 1.0, power: {power}, rushes: Some(0.5),");
+        let classes = CLASSES.replacen(blow, &rush, 1);
+        assert_ne!(classes, CLASSES);
+        assert!(refused(load(&classes)), "{rush}");
+    }
+}
+
+#[test]
 fn rejects_a_stun_chance_on_a_spell_that_never_stuns() {
     let piercing = "damage_kind: Piercing,";
     let harmless = CLASSES.replacen(piercing, "damage_kind: Piercing, stun_percent: 200,", 1);

@@ -411,8 +411,9 @@ impl Senses {
             values.extend(self.spell_of_slot(me, slot).map_or([0.0; 3], |s| {
                 let spell = &me.spells[s];
                 // "In reach" for a gathering spell, without target, when there is something
-                // to gather; for a pull or a net, when it would do something to the target.
-                let in_reach = if spell.gathers > 0 || spell.sets_up() {
+                // to gather; for a pull, a net or a rush, when it would do something to
+                // the target.
+                let in_reach = if spell.gathers > 0 || spell.sets_up() || spell.rushes.is_some() {
                     nearest.is_some_and(|o| of_use(arena, me, s, o))
                 } else {
                     distance.is_some_and(|d| d <= spell.reach)

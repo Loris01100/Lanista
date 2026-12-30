@@ -44,6 +44,10 @@ Un coup perforant ignore une part de la défense de sa cible, bouclier compris. 
 
 Certains sorts ramènent vers le lanceur une cible déjà retenue, quoi que ce soit qui la retienne : filet, piège à ours ou varech. Le sort ne rate pas et ne fait aucun dégât : la cible reste retenue, puisque seul un coup qui lui ôte des PV la libère. Elle est tirée en ligne droite jusqu'au contact, et s'arrête avant contre un pilier ou un autre combattant. Si elle passe sur une mine ou un piège armé, elle s'arrête dessus et le déclenche : l'explosion la libère, le piège la retient à son tour. Seul le rétiaire en a un, *Ramener*.
 
+### Se ruer sur une cible
+
+Certains sorts portent le lanceur en ligne droite au contact d'une cible éloignée, puis la frappent. Contrairement à *Ramener*, la cible n'a pas besoin d'être retenue, et le coup peut rater. Un pilier ou un autre combattant sur le chemin arrête le lanceur : le coup ne part que si la cible est alors assez proche, et le sort est dépensé dans tous les cas. Une mine ou un piège armé l'arrête aussi et se déclenche sous lui. Le sort ne se lance ni sur une cible déjà au contact, ni par un combattant retenu ou paralysé. Aucune classe n'en a encore : il est prévu pour le pugiliste.
+
 ## Gladiateur
 
 Combattant de corps à corps uniquement, armes tranchantes uniquement.

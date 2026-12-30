@@ -116,6 +116,11 @@ pub struct SpellData {
     /// and the target stays held; false if left out.
     #[serde(default)]
     pub pulls: bool,
+    /// Carries its caster straight to its target (`combat::rushed_to`), from beyond this
+    /// many meters and up to `reach`, before it strikes: only if the caster ends within
+    /// this many meters of it. A spell cast in place if left out.
+    #[serde(default)]
+    pub rushes: Option<f64>,
     /// Percentage of damage it adds on a target already held (`fighter::Effect::Trapped`,
     /// whatever holds it), on top of what holds it; 0 if left out.
     #[serde(default)]
@@ -166,6 +171,13 @@ impl SpellData {
         self.power > 0
             && self.trap.is_none()
             && (stuns(self.damage_kind) || self.thrown.values().any(|t| stuns(t.damage_kind)))
+    }
+
+    /// How close to its target its caster must be for it to strike, in meters: its reach,
+    /// but where it ends for a spell that rushes there.
+    #[must_use]
+    pub fn strike_reach(&self) -> f64 {
+        self.rushes.unwrap_or(self.reach)
     }
 
     /// Whether it does nothing but hold its target, without hurting it (a net).
