@@ -1,12 +1,18 @@
 ---
 source: crates/lanista_core/tests/reference_fights.rs
-expression: standard_duel(23)
+expression: standard_duel(118)
 ---
-[   72] fighter 1 casts Guillotine on fighter 0: missed
-[   72] fighter 0 casts Guillotine on fighter 1: 48 damage to the head
-[   78] fighter 0 casts Bouclier tranchant on fighter 1: 25 damage to the left arm
-[   78] fighter 1 loses its left arm
+[   24] fighter 1 casts Tir précis on fighter 0: 29 damage to the body
+[   30] fighter 1 casts Pluie de flèches on fighter 0: 19 damage to the body
+[   36] fighter 1 casts Piège à ours: a trap is laid
+[   36] fighter 0 casts Récolte: 4 elements gathered
+[   42] fighter 0 casts Jette on fighter 1: 10 damage to the head
+[   81] fighter 1's Piège à ours snaps: fighter 0 takes 6 damage to the body
+[   81] fighter 0 is caught in a trap, taking 50 % more damage
+[  198] fighter 1 casts Tir précis on fighter 0: 44 damage to the left arm
+[  198] fighter 0 is out of the trap
+[  198] fighter 0 loses its left arm
 
-over after 79 ticks, winner: fighter 0
-fighter 0: 100/100 HP, dealt 73, taken 0, 2 spells cast, 0 missed
-fighter 1: 27/100 HP, dealt 0, taken 73, 1 spells cast, 1 missed, lost its left arm
+over after 199 ticks, winner: fighter 1
+fighter 0: 2/100 HP, dealt 10, taken 98, 2 spells cast, 0 missed, lost its left arm
+fighter 1: 90/100 HP, dealt 98, taken 10, 4 spells cast, 0 missed

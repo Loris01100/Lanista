@@ -112,6 +112,16 @@
             damage_kind: Cutting,
             accuracy_percent: 80,
         ),
+        // Longer than a sword: a retiarius strikes from out of its reach. Provisional.
+        "trident": (
+            name: "Pique",
+            range: Melee,
+            reach: 2.5,
+            power: 40,
+            cooldown: 45,
+            cost: (endurance: 1),
+            damage_kind: Piercing,
+        ),
     },
     // Each colosseum's arena kind (data/world.ron) sets its floor: a size in meters,
     // the percentage of their speed fighters walk at, and round pillars (center and

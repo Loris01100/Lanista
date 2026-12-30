@@ -2350,6 +2350,70 @@ fn a_new_poison_takes_the_place_of_the_old_one_alone() {
     assert_eq!((count(true), count(false)), (1, 2));
 }
 
+/// A duel 3 m apart where fighter 0's spell is a net: it holds for 60 ticks, taking 25 %
+/// more damage, and hurts nobody.
+fn netting() -> Arena {
+    let mut arena = duel(3.0);
+    let spell = &mut arena.fighters[0].spells[0];
+    (spell.range, spell.reach, spell.power) = (Range::Ranged, 5.0, 0);
+    spell.hold = Some(crate::design_data::TrapData {
+        ticks: 60,
+        damage_percent: 25,
+    });
+    arena
+}
+
+#[test]
+fn a_net_holds_its_target_unhurt_and_is_not_thrown_on_one_already_held() {
+    let mut arena = netting();
+    play(&mut arena, &[HIT, Action::Wait], 1);
+    assert_eq!(arena.fighters[1].hp, 100);
+    assert_eq!(arena.fighters[1].trapped(), Some(25));
+    assert_eq!(arena.last_blow, 0);
+    let text = crate::log::log_text(&arena);
+    assert!(
+        text.contains("fighter 0 casts Coup on fighter 1: caught"),
+        "{text}"
+    );
+    // Ready again while it still holds: the net is kept.
+    arena.fighters[0].cooldowns[0] = 0;
+    let endurance = arena.fighters[0].endurance.current;
+    play(&mut arena, &[HIT, Action::Wait], 6);
+    assert_eq!(arena.fighters[0].endurance.current, endurance);
+    // Free, it is caught again.
+    arena.fighters[1].effects.clear();
+    play(&mut arena, &[HIT, Action::Wait], 6);
+    assert_eq!(arena.fighters[1].trapped(), Some(25));
+}
+
+#[test]
+fn a_net_is_no_threat_by_itself() {
+    let arena = netting();
+    assert!(longest_reach(&arena.fighters[0]).abs() < f64::EPSILON);
+    let mut hurting = netting();
+    hurting.fighters[0].spells[0].power = 1;
+    assert!((longest_reach(&hurting.fighters[0]) - 5.0).abs() < f64::EPSILON);
+}
+
+#[test]
+fn a_blow_stronger_on_a_held_target_adds_up_with_what_holds_it() {
+    let damage = |held: Option<u32>| {
+        let mut arena = duel(0.5);
+        arena.fighters[0].spells[0].held_damage_percent = 100;
+        arena.fighters[1]
+            .effects
+            .extend(held.map(|damage_percent| Lasting {
+                effect: Effect::Trapped { damage_percent },
+                ticks_left: 90,
+            }));
+        play(&mut arena, &[HIT, Action::Wait], 1);
+        100 - arena.fighters[1].hp
+    };
+    assert_eq!(damage(None), HIT_DAMAGE);
+    assert_eq!(damage(Some(0)), 2 * HIT_DAMAGE);
+    assert_eq!(damage(Some(50)), HIT_DAMAGE * 5 / 2);
+}
+
 /// Fighter 0 at (5, 5) with one spell pulling 8 m away, fighter 1 at (11, 5) held for 90
 /// ticks.
 fn pulling() -> Arena {

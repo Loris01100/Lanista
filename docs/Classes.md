@@ -34,11 +34,11 @@ Un saignement peut tuer, ou pousser à l'abandon. Il laisse au plus une blessure
 
 ### Dégâts perforants et paralysie
 
-Un coup perforant ignore une part de la défense de sa cible, bouclier compris. Il n'étourdit pas et ne tranche rien, mais peut paralyser, d'autant plus souvent qu'il est fort : la cible ne peut ni agir ni bouger un court instant, tout en restant frappable. Un coup ne la libère pas, et elle ne peut pas être paralysée de nouveau tant qu'elle l'est. Aucune classe ne perce encore : ce sera le trident du rétiaire.
+Un coup perforant ignore une part de la défense de sa cible, bouclier compris. Il n'étourdit pas et ne tranche rien, mais peut paralyser, d'autant plus souvent qu'il est fort : la cible ne peut ni agir ni bouger un court instant, tout en restant frappable. Un coup ne la libère pas, et elle ne peut pas être paralysée de nouveau tant qu'elle l'est. Seul le trident du rétiaire perce.
 
 ### Ramener une cible
 
-Certains sorts ramènent vers le lanceur une cible déjà retenue, quoi que ce soit qui la retienne : filet, piège à ours ou varech. Le sort ne rate pas et ne fait aucun dégât : la cible reste retenue, puisque seul un coup qui lui ôte des PV la libère. Elle est tirée en ligne droite jusqu'au contact, et s'arrête avant contre un pilier ou un autre combattant. Si elle passe sur une mine ou un piège armé, elle s'arrête dessus et le déclenche : l'explosion la libère, le piège la retient à son tour. Aucune classe n'a encore un tel sort : ce sera *Ramener*, du rétiaire.
+Certains sorts ramènent vers le lanceur une cible déjà retenue, quoi que ce soit qui la retienne : filet, piège à ours ou varech. Le sort ne rate pas et ne fait aucun dégât : la cible reste retenue, puisque seul un coup qui lui ôte des PV la libère. Elle est tirée en ligne droite jusqu'au contact, et s'arrête avant contre un pilier ou un autre combattant. Si elle passe sur une mine ou un piège armé, elle s'arrête dessus et le déclenche : l'explosion la libère, le piège la retient à son tour. Seul le rétiaire en a un, *Ramener*.
 
 ## Gladiateur
 
@@ -103,9 +103,26 @@ Archer qui combat à distance. Ses deux configurations ont les mêmes sorts : l'
 | 3 | Piège à ours | Piège posé aux pieds de la cible, que seul le chasseur voit. Armé, il mord le premier qui marche dessus et le retient : il ne bouge ni n'agit plus, mais reste frappable et prend plus de dégâts. Le premier coup qui lui ôte des PV le libère ; sinon, il se libère au bout d'un temps fixe. |
 | Attaque de base | Tir simple | Flèche simple, peu précise, aux dégâts modérés. |
 
+## Rétiaire
+
+Combattant à moyenne distance, entre le corps à corps et l'arc : il retient sa cible au filet, puis la frappe sans lui laisser rendre les coups. Le trident porte plus loin que l'épée. Ses valeurs sont provisoires, en attendant son équilibrage (issue #150), et il a l'apparence commune en attendant la sienne (issue #151).
+
+| Configuration | Équipement | Façon de combattre |
+| --- | --- | --- |
+| Trident et filet | un trident, la main du filet libre | garde ses distances : filet, quelques pas jusqu'à l'allonge du trident, coup, puis recul |
+| Trident et dague | un trident, une dague | cherche le contact : filet, *Ramener*, coup de dague ; plus rapide, mais avec le malus de la double arme |
+
+| Emplacement | Sort | Description |
+| --- | --- | --- |
+| 1 | Filet | Lancé à courte portée, il retient la cible sans la blesser ; elle prend alors plus de dégâts. Il peut rater, d'autant plus que la cible est rapide, et un pilier l'arrête. Il ne se lance pas sur une cible déjà retenue. |
+| 2 | Coup de trident (trident et filet) | Coup perforant, à une allonge supérieure à celle de l'épée. |
+| 2 | Coup de dague (trident et dague) | Coup tranchant, rapide, au contact seulement ; bien plus fort sur une cible retenue, ramenée ou non. |
+| 3 | Ramener | Tire vers soi une cible retenue (voir « Ramener une cible »). |
+| Attaque de base | Pique | Coup de trident faible, perforant, à la même allonge que le trident. |
+
 ## Ce qui reste à faire
 
-Les étapes déjà faites (partie du corps touchée, modificateurs par sort, effets dans la durée, attaque automatique, configurations, aisance, armure refusée seule, éléments du sol, mines, les trois classes, retrait du mirmillon et de l'augure, observation et actions de l'IA apprise) sont décrites dans `docs/feuille_de_route/phase-5-bis.md`. Chaque étape finit par `cargo test`, clippy et, quand le combat change, `calibrate` puis `compare`.
+Les étapes déjà faites (partie du corps touchée, modificateurs par sort, effets dans la durée, attaque automatique, configurations, aisance, armure refusée seule, éléments du sol, mines, les trois premières classes, retrait du mirmillon et de l'augure, observation et actions de l'IA apprise) sont décrites dans `docs/feuille_de_route/phase-5-bis.md`. Chaque étape finit par `cargo test`, clippy et, quand le combat change, `calibrate` puis `compare`.
 
 - **Modèle statistique** (`stat_model.rs`) : il gagne la configuration et l'aisance ; relancer `calibrate` et `compare`.
 - **Documents** : reporter dans la feuille de route (phase 9) et le plan de conception ce qui a été fait.

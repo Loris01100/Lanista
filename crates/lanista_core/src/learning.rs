@@ -411,8 +411,8 @@ impl Senses {
             values.extend(self.spell_of_slot(me, slot).map_or([0.0; 3], |s| {
                 let spell = &me.spells[s];
                 // "In reach" for a gathering spell, without target, when there is something
-                // to gather; for a pull, when the target is held and can be brought closer.
-                let in_reach = if spell.gathers > 0 || spell.pulls {
+                // to gather; for a pull or a net, when it would do something to the target.
+                let in_reach = if spell.gathers > 0 || spell.sets_up() {
                     nearest.is_some_and(|o| of_use(arena, me, s, o))
                 } else {
                     distance.is_some_and(|d| d <= spell.reach)
@@ -872,7 +872,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pull_reads_as_in_reach_only_on_a_held_target() {
+    fn a_pull_reads_as_in_reach_only_on_a_held_target_and_a_net_on_a_free_one() {
         use crate::fighter::{Effect, Lasting};
 
         let mut env = Environment::new(DesignData::load().unwrap());
@@ -882,6 +882,7 @@ mod tests {
         env.arena.fighters[1].position = Vec2::new(5.0, 1.0);
         let spell = &mut env.arena.fighters[0].spells[0];
         (spell.pulls, spell.reach) = (true, 8.0);
+        (spell.gathers, spell.hold) = (0, None);
         let at = env.senses.spells_start() + 1;
         let in_reach = |env: &Environment| env.senses.observation(&env.arena, 0)[at];
         assert!(in_reach(&env) < 0.5);
@@ -889,6 +890,16 @@ mod tests {
             effect: Effect::Trapped { damage_percent: 0 },
             ticks_left: 30,
         });
+        assert!(in_reach(&env) > 0.5);
+        // A net, the other way round: on a target nothing holds yet.
+        let spell = &mut env.arena.fighters[0].spells[0];
+        (spell.pulls, spell.power) = (false, 0);
+        spell.hold = Some(crate::design_data::TrapData {
+            ticks: 60,
+            damage_percent: 0,
+        });
+        assert!(in_reach(&env) < 0.5);
+        env.arena.fighters[1].effects.clear();
         assert!(in_reach(&env) > 0.5);
     }
 

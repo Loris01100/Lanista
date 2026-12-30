@@ -350,6 +350,8 @@ pub fn log_text(arena: &Arena) -> String {
                 let name = spell_name(arena, caster, spell);
                 let result = match (missed, part) {
                     (true, _) => "missed".to_owned(),
+                    // A net: the line of the hold follows.
+                    (false, _) if only_holds(arena, caster, spell) => "caught".to_owned(),
                     (false, Some(part)) => format!("{damage} damage to the {}", limb_name(part)),
                     (false, None) => format!("{damage} damage"),
                 };
@@ -442,6 +444,15 @@ fn spell_name(arena: &Arena, fighter: FighterId, spell: usize) -> &str {
         .fighter(fighter)
         .and_then(|f| f.spells.get(spell))
         .map_or("?", |s| s.name.as_str())
+}
+
+/// Whether `fighter`'s spell `spell` only holds its target (`SpellData::only_holds`).
+#[must_use]
+pub fn only_holds(arena: &Arena, fighter: FighterId, spell: usize) -> bool {
+    arena
+        .fighter(fighter)
+        .and_then(|f| f.spells.get(spell))
+        .is_some_and(crate::design_data::SpellData::only_holds)
 }
 
 /// Whether `fighter`'s spell `spell` lays traps (`SpellData::trap`).

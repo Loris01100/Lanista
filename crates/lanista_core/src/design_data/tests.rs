@@ -18,7 +18,7 @@ fn shipped_data_loads() {
         CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
     )
     .unwrap();
-    assert_eq!(data.classes.len(), 3);
+    assert_eq!(data.classes.len(), 4);
     for class in &data.classes {
         assert_eq!(class.loadouts.len(), 2, "{}", class.key);
         for (i, loadout) in class.loadouts.iter().enumerate() {
@@ -81,6 +81,28 @@ fn shipped_data_loads() {
     assert_eq!(world.first_colosseum(Continent::Europe).0, 0);
 }
 
+/// Both of the retiarius's loadouts net and pull; the trident outranges a sword, the
+/// dagger only strikes at arm's length, harder on a held target.
+#[test]
+fn a_retiarius_changes_its_blow_with_its_loadout() {
+    let data = DesignData::from_ron(
+        CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
+    )
+    .unwrap();
+    let retiarius = &data.classes[3];
+    assert_eq!(retiarius.key, "retiaire");
+    let (trident, dagger) = (retiarius.spells_in(0), retiarius.spells_in(1));
+    for spells in [&trident, &dagger] {
+        assert!(spells[0].only_holds() && spells[2].pulls);
+        assert!(spells[0].sets_up() && spells[2].sets_up() && !spells[1].sets_up());
+    }
+    assert_eq!((&trident[0], &trident[2]), (&dagger[0], &dagger[2]));
+    let sword = &data.classes[0].spells_in(0)[1];
+    assert_eq!(trident[1].damage_kind, crate::combat::DamageKind::Piercing);
+    assert!(trident[1].reach > sword.reach && dagger[1].reach <= sword.reach);
+    assert!(dagger[1].held_damage_percent > 0 && trident[1].held_damage_percent == 0);
+}
+
 #[test]
 fn finds_a_class_by_id() {
     let data = DesignData::from_ron(
@@ -88,7 +110,7 @@ fn finds_a_class_by_id() {
     )
     .unwrap();
     assert_eq!(data.class(ClassId(2)), data.classes.get(2));
-    assert_eq!(data.class(ClassId(3)), None);
+    assert_eq!(data.class(ClassId(4)), None);
 }
 
 #[test]

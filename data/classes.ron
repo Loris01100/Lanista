@@ -18,6 +18,9 @@
 // pulls: true pulls a target already held, by whatever holds it, to the caster instead of
 // hitting it (power 0): it stays held, and is stopped by a pillar, another fighter, or an
 // armed mine, which then goes off. False if left out.
+// held_damage_percent: % of damage added on a target already held, by whatever holds it, on
+// top of what the hold adds; 0 if left out. A spell of power 0 with a hold (a net) only
+// holds: no damage nor harm by itself, cast only on a target nothing holds yet.
 // mine: true lays a mine at the target's feet instead of hitting it; it blasts with the
 // spell's power and damage_kind (mines in data/combat.ron). False if left out; a
 // loadout's mines_per_cast (1 if left out) sets how many mines its mine spells lay.
@@ -258,6 +261,72 @@
                 damage_kind: Neutral,
                 mine: true,
                 trap: Some((ticks: 150, damage_percent: 50)),
+            ),
+        ],
+    ),
+    // Provisional values: its balancing is issue #150. Its net holds the target, which it
+    // then pulls in or strikes from out of a sword's reach.
+    (
+        key: "retiaire",
+        max_mana: 0,
+        max_endurance: 100,
+        mana_per_second: 0,
+        endurance_per_second: 3,
+        loadouts: [
+            (
+                key: "trident-net",
+                speed_percent: 105,
+                weapon: "trident",
+                off_hand: Free,
+                spell: Some((
+                    name: "Coup de trident",
+                    range: Melee,
+                    reach: 2.5,
+                    power: 100,
+                    cooldown: 45,
+                    cost: (endurance: 10),
+                    damage_kind: Piercing,
+                )),
+            ),
+            (
+                key: "trident-dagger",
+                speed_percent: 120,
+                weapon: "trident",
+                off_hand: Weapon,
+                // Quick, at arm's length only, and at its best on a target caught and pulled in.
+                spell: Some((
+                    name: "Coup de dague",
+                    range: Melee,
+                    reach: 1.0,
+                    power: 130,
+                    cooldown: 30,
+                    cost: (endurance: 7),
+                    damage_kind: Cutting,
+                    held_damage_percent: 100,
+                )),
+            ),
+        ],
+        spells: [
+            (
+                name: "Filet",
+                range: Ranged,
+                reach: 5.0,
+                power: 0,
+                cooldown: 180,
+                cost: (endurance: 15),
+                damage_kind: Neutral,
+                accuracy_percent: 90,
+                hold: Some((ticks: 75, damage_percent: 25)),
+            ),
+            (
+                name: "Ramener",
+                range: Ranged,
+                reach: 6.0,
+                power: 0,
+                cooldown: 180,
+                cost: (endurance: 10),
+                damage_kind: Neutral,
+                pulls: true,
             ),
         ],
     ),
