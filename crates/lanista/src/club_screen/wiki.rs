@@ -797,6 +797,9 @@ fn spell_line(ui: &mut egui::Ui, spell: &SpellData) {
     if spell.pulls {
         figures.push(tr!("wiki-pulls"));
     }
+    if spell.rushes.is_some() {
+        figures.push(tr!("wiki-rushes"));
+    }
     figures.extend(spell.hold.map(hold_text));
     if spell.held_damage_percent > 0 {
         let percent = spell.held_damage_percent;

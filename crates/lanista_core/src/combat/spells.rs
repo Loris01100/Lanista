@@ -4,8 +4,8 @@ use rand::RngExt;
 use rand_chacha::ChaCha8Rng;
 
 use super::formulas::{
-    can_cast_on, chose_castable, edge_distance, of_use, pulled_to, spell_blocked, spell_damage,
-    spell_hit_percent,
+    can_cast_on, chose_castable, edge_distance, of_use, pulled_to, rushed_to, spell_blocked,
+    spell_damage, spell_hit_percent,
 };
 use super::rules::{DamageKind, Mine};
 use super::{Arena, RADIUS, TICKS_PER_SECOND, Vec2, strike, wound};
@@ -56,6 +56,8 @@ pub(super) fn cast_spells(arena: &mut Arena) {
                 lay(arena, i, spell, t);
             } else if arena.fighters[i].spells[spell].pulls {
                 pull(arena, i, spell, t);
+            } else if let Some(stop) = arena.fighters[i].spells[spell].rushes {
+                rush(arena, i, (spell, stop), (target, t));
             } else {
                 cast(arena, i, spell, (target, t));
             }
@@ -169,6 +171,31 @@ fn pull(arena: &mut Arena, i: usize, spell: usize, t: usize) {
             spell,
         },
     });
+}
+
+/// Fighter `i` rushes at the target (`rushed_to`) and strikes it with `spell` (`cast`) if
+/// it ends within `stop` meters of it; stopped before, it has spent the spell for nothing.
+fn rush(arena: &mut Arena, i: usize, (spell, stop): (usize, f64), (target, t): (FighterId, usize)) {
+    let to = rushed_to(arena, &arena.fighters[i], &arena.fighters[t]);
+    arena.fighters[i].position = to;
+    let caster = &arena.fighters[i];
+    let stopped = edge_distance(caster, &arena.fighters[t]) > stop;
+    arena.log.push(Event {
+        tick: arena.tick,
+        kind: EventKind::Rush {
+            caster: caster.id,
+            target,
+            spell,
+            stopped,
+        },
+    });
+    if stopped {
+        let caster = &mut arena.fighters[i];
+        caster.spend(spell);
+        caster.action = Action::Wait;
+    } else {
+        cast(arena, i, spell, (target, t));
+    }
 }
 
 /// Distance between two points, in meters.
@@ -366,7 +393,8 @@ fn blast(arena: &mut Arena, mine: Mine) {
 /// free, the target standing, not allied, the spell ready, affordable and in reach, a
 /// shot's line clear (`spell_blocked`), and for a spell that only sets up a blow
 /// (`SpellData::sets_up`), of use: a pull on a target held and free to come closer, a net
-/// on one nothing holds yet (`of_use`).
+/// on one nothing holds yet; likewise a rush, on a target too far to strike without it
+/// (`of_use`).
 fn ready_cast(arena: &Arena, i: usize) -> Option<(usize, FighterId, usize)> {
     let caster = &arena.fighters[i];
     let Action::Cast { spell, target } = caster.action else {
@@ -381,7 +409,7 @@ fn ready_cast(arena: &Arena, i: usize) -> Option<(usize, FighterId, usize)> {
         && !arena.allied(caster.id, target)
         && can_cast_on(arena, caster, spell, defender)
         && data.gathers == 0
-        && (!data.sets_up() || of_use(arena, caster, spell, defender))
+        && (!(data.sets_up() || data.rushes.is_some()) || of_use(arena, caster, spell, defender))
         && edge_distance(caster, defender) <= data.reach
         && !spell_blocked(arena, caster, data, defender);
     ready.then_some((spell, target, t))

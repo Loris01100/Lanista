@@ -3,7 +3,7 @@
 use rand::RngExt;
 use serde::Deserialize;
 
-use super::rules::{AccuracyRules, CutRules, DamageKind, PierceRules, Pillar, StunRules};
+use super::rules::{AccuracyRules, CutRules, DamageKind, Mine, PierceRules, Pillar, StunRules};
 use super::spells::distance;
 use super::{Arena, RADIUS, Vec2};
 use crate::ai::Action;
@@ -227,6 +227,7 @@ pub fn spell_blocked(arena: &Arena, caster: &Fighter, spell: &SpellData, target:
 
 /// Whether `caster`'s spell `spell` would do anything now against `target`, cooldown
 /// and cost aside: a gathering spell on a floor with an element, its reserve not full;
+/// one that rushes, on a target too far to strike without it (`SpellData::rushes`);
 /// one that pulls, on a target held it can bring
 /// closer by [`PULL_MIN`]; one that only holds, on a target nothing holds yet; any other in reach, a ranged one with a clear shot (`spell_blocked`), a mine that
 /// blasts with the target out of its own blast.
@@ -241,6 +242,7 @@ pub fn of_use(arena: &Arena, caster: &Fighter, spell: usize, target: &Fighter) -
     let distance = edge_distance(caster, target);
     distance <= data.reach
         && !spell_blocked(arena, caster, data, target)
+        && data.rushes.is_none_or(|stop| distance > stop)
         && (!data.pulls || can_pull(arena, caster, target))
         && !(data.only_holds() && target.trapped().is_some())
         && !(data.mine
@@ -258,13 +260,47 @@ fn can_pull(arena: &Arena, caster: &Fighter, target: &Fighter) -> bool {
         && distance(target.position, pulled_to(arena, caster, target)) >= PULL_MIN
 }
 
-/// Where `target` ends up, pulled by `caster` (`SpellData::pulls`): straight to it until
-/// they touch, stopped before by a pillar or another fighter still in the fight, or on
-/// the first armed mine or trap in the way, which goes off under it on the next tick.
+/// Where `target` ends up, pulled by `caster` (`SpellData::pulls`), by `carried_to`.
 #[must_use]
 pub fn pulled_to(arena: &Arena, caster: &Fighter, target: &Fighter) -> Vec2 {
-    let from = target.position;
-    let line = Vec2::new(caster.position.x - from.x, caster.position.y - from.y);
+    carried_to(arena, target, caster, |_| true)
+}
+
+/// Where `caster` ends up, rushing at `target` (`SpellData::rushes`), by `carried_to`.
+#[must_use]
+pub fn rushed_to(arena: &Arena, caster: &Fighter, target: &Fighter) -> Vec2 {
+    carried_to(arena, caster, target, |_| true)
+}
+
+/// Whether a rush at `target` ends within `stop` meters of it, to strike, and off any
+/// mine, as far as `caster` can tell: the traps it does not see (`Arena::sees`) are left
+/// out.
+pub(crate) fn rush_looks_clear(
+    arena: &Arena,
+    caster: &Fighter,
+    target: &Fighter,
+    stop: f64,
+) -> bool {
+    let seen = |m: &Mine| arena.sees(caster.id, m);
+    let to = carried_to(arena, caster, target, seen);
+    let mined = arena
+        .mines
+        .iter()
+        .any(|m| seen(m) && distance(m.position, to) < arena.mine_rules.radius + RADIUS);
+    !mined && distance(to, target.position) - 2.0 * RADIUS <= stop
+}
+
+/// Where `moving` ends up, carried straight to `other` until they touch, stopped before
+/// by a pillar or another fighter still in the fight, or on the first armed mine or trap
+/// in the way among those that `counts`, which goes off under it on the next tick.
+fn carried_to(
+    arena: &Arena,
+    moving: &Fighter,
+    other: &Fighter,
+    counts: impl Fn(&Mine) -> bool,
+) -> Vec2 {
+    let from = moving.position;
+    let line = Vec2::new(other.position.x - from.x, other.position.y - from.y);
     let length = line.length();
     let room = length - 2.0 * RADIUS;
     if room <= 0.0 {
@@ -282,7 +318,7 @@ pub fn pulled_to(arena: &Arena, caster: &Fighter, target: &Fighter) -> Vec2 {
     let others = arena
         .fighters
         .iter()
-        .filter(|f| f.is_fighting() && f.id != caster.id && f.id != target.id)
+        .filter(|f| f.is_fighting() && f.id != moving.id && f.id != other.id)
         .map(|f| Pillar {
             x: f.position.x,
             y: f.position.y,
@@ -296,7 +332,7 @@ pub fn pulled_to(arena: &Arena, caster: &Fighter, target: &Fighter) -> Vec2 {
     let mines = arena
         .mines
         .iter()
-        .filter(|m| m.armed_at <= arena.tick)
+        .filter(|m| m.armed_at <= arena.tick && counts(m))
         .filter_map(|m| {
             let reach = arena.mine_rules.radius + RADIUS;
             crossed(m.position.x, m.position.y, reach).map(|(ahead, _)| ahead)
@@ -326,14 +362,15 @@ pub fn can_cast_on(arena: &Arena, caster: &Fighter, spell: usize, target: &Fight
 /// An enemy threatens a fighter within its longest reach plus this margin, in meters.
 pub const THREAT_MARGIN: f64 = 1.0;
 
-/// The longest reach among `f`'s spells but those that only set up a blow
+/// The longest reach `f` strikes at (`SpellData::strike_reach`: a rush first closes in,
+/// it does not strike from afar), among its spells but those that only set up a blow
 /// (`SpellData::sets_up`), harmless by themselves, in meters.
 #[must_use]
 pub fn longest_reach(f: &Fighter) -> f64 {
     f.spells
         .iter()
         .filter(|s| !s.sets_up())
-        .map(|s| s.reach)
+        .map(SpellData::strike_reach)
         .fold(0.0, f64::max)
 }
 

@@ -6,7 +6,8 @@ use super::{
     ECONOMY_FILE, FIGHTER_FILE, LEARNING_FILE, LUDUS_FILE, LoadError, NAMES_FILE, WORLD_FILE,
 };
 use crate::colosseum::Continent;
-use crate::combat::{ArenaKind, ArenaLayout, Pillar, RADIUS};
+use crate::combat::{ArenaKind, ArenaLayout, Pillar, RADIUS, Range};
+use crate::design_data::SpellData;
 use crate::economy::Wealth;
 use crate::fighter::appearance::LayerRule;
 use crate::melee::MeleeRules;
@@ -458,7 +459,8 @@ fn melee_problem(rules: &MeleeRules) -> Option<(&'static str, &'static str)> {
 
 /// The field and the problem of a class that would break fights: a loadout of no speed,
 /// a spell's area not a number or below 0, a trap on a spell that lays no mine, a
-/// pull that would also hit, gather or lay a mine, or a stun chance changed on a spell
+/// pull that would also hit, gather or lay a mine, a rush that would not strike in melee
+/// farther than it stops (`rush_problem`), or a stun chance changed on a spell
 /// that never stuns.
 fn class_problem(class: &ClassData) -> Option<(&'static str, &'static str)> {
     let spells = class
@@ -478,11 +480,25 @@ fn class_problem(class: &ClassData) -> Option<(&'static str, &'static str)> {
         if spell.pulls && (spell.power > 0 || spell.mine || spell.gathers > 0) {
             return Some(("pulls", "on a spell with a power, a mine or a gathering"));
         }
+        if let Some(problem) = rush_problem(spell) {
+            return Some(("rushes", problem));
+        }
         if spell.stun_percent != 100 && !spell.may_stun() {
             return Some(("stun_percent", "on a spell that never stuns"));
         }
     }
     None
+}
+
+/// What is wrong with a spell that carries its caster to its target
+/// (`SpellData::rushes`); nothing for one cast in place.
+fn rush_problem(spell: &SpellData) -> Option<&'static str> {
+    let stop = spell.rushes?;
+    if !(0.0..spell.reach).contains(&stop) {
+        return Some("not a distance under the spell's reach");
+    }
+    let strikes = spell.range == Range::Melee && spell.power > 0;
+    (!strikes || spell.mine || spell.gathers > 0).then_some("on a spell that strikes no melee blow")
 }
 
 /// What would break fights on `layout`: a floor too small for two fighters, no speed,

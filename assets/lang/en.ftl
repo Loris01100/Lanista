@@ -449,6 +449,7 @@ wiki-neutral = neutral
 wiki-blows = { $n } blows
 wiki-mine = lays a mine
 wiki-pulls = pulls a held target in
+wiki-rushes = rushes into contact
 wiki-held-damage = +{ $percent }% damage on a held target
 wiki-gathers = gathers { $n } elem.
 wiki-bleed = bleeding { $percent }%
@@ -1049,6 +1050,8 @@ feed-trapped = { $percent ->
        *[other] { $who } is trapped: +{ $percent }% damage taken.
     }
 feed-pulled = { $caster } pulls { $target } in.
+feed-rushed = { $caster } rushes at { $target }.
+feed-rush-stopped = { $caster } rushes at { $target } but falls short.
 feed-freed = { $who } breaks free.
 feed-poisoned = { $who } is poisoned: -{ $percent }% HP per second.
 feed-paralysed = { $who } is paralysed.

@@ -570,6 +570,7 @@ pub(crate) fn test_fighter(id: u32, x: f64, y: f64) -> Fighter {
             poison: None,
             hold: None,
             pulls: false,
+            rushes: None,
             held_damage_percent: 0,
             ignores_shield: false,
         }],
