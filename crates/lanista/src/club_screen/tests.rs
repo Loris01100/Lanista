@@ -416,7 +416,7 @@ fn a_free_agent_joins_the_club_once_the_last_fighter_is_gone() {
 fn the_market_tells_moves_offers_and_what_is_seen() {
     // A game whose fighter lives through the opening melee, to be sold, and the
     // wanted rival fighter too.
-    let mut screen = screen(2);
+    let mut screen = screen(1);
     let data = Rc::clone(&screen.data);
     let target = RivalId {
         club: 2,

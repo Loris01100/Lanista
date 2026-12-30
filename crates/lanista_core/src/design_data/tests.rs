@@ -123,7 +123,9 @@ fn a_pugilist_only_strikes_blunt_blows_and_rushes_in_both_loadouts() {
         let blunt = |s: &SpellData| s.damage_kind == crate::combat::DamageKind::Blunt;
         assert!(spells.iter().chain([weapon]).all(blunt));
         assert!(spells[2].rushes.is_some() && spells[2].stun_percent == 100);
-        assert!(spells[1].stun_percent > spells[0].stun_percent);
+        // A cast of the second spell stuns more than one of the first, all blows together.
+        let stuns = |s: &SpellData| s.stun_percent * s.blows;
+        assert!(stuns(&spells[1]) > stuns(&spells[0]));
         assert!(spells[0].stun_percent > 100);
     }
     assert_eq!((&leaded[0], &leaded[2]), (&leather[0], &leather[2]));

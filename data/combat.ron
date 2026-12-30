@@ -123,7 +123,7 @@
             cost: (endurance: 1),
             damage_kind: Piercing,
         ),
-        // Slow and weak: a last resort once out of breath. Provisional (issue #162).
+        // Slow and weak: a last resort once out of breath.
         "cestus": (
             name: "Coup de ceste",
             range: Melee,
