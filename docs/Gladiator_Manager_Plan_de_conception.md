@@ -185,7 +185,7 @@ L'équipement est fourni par le colisée et identique pour tous. Un combattant p
 
 ### Armes et étourdissement
 
-Chaque coup frappe avec un type de dégâts, qui vient de l'arme ou du sort. Un coup contondant (bouclier, pierre jetée, explosion de mine) étourdit plus souvent. Un coup tranchant (épée, dague) étourdit rarement, mais peut trancher un membre ou la tête.
+Chaque coup frappe avec un type de dégâts, qui vient de l'arme ou du sort. Un coup contondant (bouclier, pierre jetée, explosion de mine) étourdit plus souvent. Un coup tranchant (épée, dague) étourdit rarement, mais peut trancher un membre ou la tête. Un coup perforant (trident) passe à travers une part de la défense et peut paralyser sa cible un court instant : elle n'agit plus et ne bouge plus, mais, contrairement à un étourdi, elle reste exposée aux coups.
 
 Plus le coup est fort, plus il risque d'étourdir, et une blessure à la tête augmente encore ce risque. Un combattant étourdi tombe : il ne fait plus rien et son adversaire attend qu'il se relève. Sa détermination décide s'il se relève, de moins en moins à chaque nouvel étourdissement du même combat. S'il se relève, le combat reprend et l'adversaire attaque de nouveau. Sinon, il est mis K.-O. : le combat s'arrête sur sa défaite, sans la honte d'un abandon, et il survit. Un combattant étourdi, relevé ou non, peut garder une blessure grave à la tête après le combat.
 

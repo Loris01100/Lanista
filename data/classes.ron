@@ -27,7 +27,8 @@
 // blows: a cast's blows, landing all or none on one hit roll, each with the spell's
 // damage on its own part; 1 if left out.
 // damage_kind: Blunt stuns three times as often as Cutting, which may sever a limb or
-// the head instead (data/combat.ron); Neutral (spells without an element yet) does neither.
+// the head instead (data/combat.ron); Piercing ignores
+// a part of the defense and may paralyse (data/combat.ron); Neutral (spells without an element yet) does none of it.
 // spells: the first and third slots. Each of the class's two loadouts brings the second
 // (spell: Some((...))), its weapon (a key of weapons in data/combat.ron, whose auto attack the fighter
 // strikes with once none of its spells is both affordable and of use) and what its off

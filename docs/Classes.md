@@ -32,6 +32,10 @@ Certains coups ont un pourcentage de chance de faire saigner la partie du corps 
 
 Un saignement peut tuer, ou pousser à l'abandon. Il laisse au plus une blessure moyenne après le combat.
 
+### Dégâts perforants et paralysie
+
+Un coup perforant ignore une part de la défense de sa cible, bouclier compris. Il n'étourdit pas et ne tranche rien, mais peut paralyser, d'autant plus souvent qu'il est fort : la cible ne peut ni agir ni bouger un court instant, tout en restant frappable. Un coup ne la libère pas, et elle ne peut pas être paralysée de nouveau tant qu'elle l'est. Aucune classe ne perce encore : ce sera le trident du rétiaire.
+
 ## Gladiateur
 
 Combattant de corps à corps uniquement, armes tranchantes uniquement.

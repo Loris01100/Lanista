@@ -1092,6 +1092,146 @@ fn a_throw_that_ignores_shields_hits_a_shielded_target_harder() {
     assert_eq!((lost(false), lost(true)), (5, 7));
 }
 
+const PIERCE: PierceRules = PierceRules {
+    defense_ignored_percent: 50,
+    paralyse_hundredths: 500,
+    ticks: 30,
+};
+
+/// `duel(0.5)` where fighter 0 strikes with a piercing weapon, following `rules`.
+fn piercing_duel(rules: PierceRules) -> Arena {
+    let mut arena = duel(0.5);
+    arena.fighters[0].spells[0].damage_kind = DamageKind::Piercing;
+    arena.pierce = rules;
+    arena
+}
+
+#[test]
+fn a_piercing_hit_goes_through_its_share_of_the_defense() {
+    let lost = |defense, defense_ignored_percent, kind| {
+        let mut arena = piercing_duel(PierceRules {
+            defense_ignored_percent,
+            ..PierceRules::NEVER
+        });
+        arena.fighters[0].stats.melee_attack = 60;
+        arena.fighters[0].spells[0].damage_kind = kind;
+        arena.fighters[1].stats.melee_defense = defense;
+        play(&mut arena, &[HIT, Action::Wait], 1);
+        100 - arena.fighters[1].hp
+    };
+    let pierced = |defense, ignored| lost(defense, ignored, DamageKind::Piercing);
+    // 60 × 100 / (100 + 100), then / (100 + 50), then / 100.
+    assert_eq!(
+        (pierced(100, 0), pierced(100, 50), pierced(100, 100)),
+        (30, 40, 60)
+    );
+    assert_eq!((pierced(0, 0), pierced(0, 50)), (60, 60));
+    assert_eq!(lost(100, 50, DamageKind::Cutting), 30);
+}
+
+#[test]
+fn a_piercing_hit_goes_through_ranged_defense_and_shields_too() {
+    let mut target = fighter(1, 0.0, 0.0);
+    (target.stats.melee_defense, target.stats.ranged_defense) = (80, 40);
+    target.shield_percent = 200;
+    let mut spell = target.spells[0].clone();
+    spell.damage_kind = DamageKind::Piercing;
+    let defenses = |spell: &crate::design_data::SpellData| {
+        let stats = target.stats_against(spell, &PIERCE);
+        (stats.melee_defense, stats.ranged_defense)
+    };
+    assert_eq!(defenses(&spell), (40, 20));
+    spell.ignores_shield = true;
+    assert_eq!(defenses(&spell), (20, 10));
+}
+
+#[test]
+fn a_piercing_mine_goes_through_the_defense_as_a_hit_does() {
+    let hp = |trap| {
+        let mut arena = mining(600);
+        arena.pierce = PierceRules {
+            defense_ignored_percent: 100,
+            ..PierceRules::NEVER
+        };
+        let spell = &mut arena.fighters[0].spells[0];
+        spell.damage_kind = DamageKind::Piercing;
+        spell.trap = trap;
+        arena.fighters[1].stats.melee_defense = 100;
+        arena.fighters[1].stats.ranged_defense = 100;
+        play(&mut arena, &[LAY, Action::Wait, Action::Wait], 31);
+        arena.fighters[1].hp
+    };
+    // 10 × 100 / 100 instead of / 200.
+    assert_eq!((hp(None), hp(Some(HOLD))), (90, 90));
+}
+
+#[test]
+fn only_piercing_hits_paralyse_the_heavier_the_more() {
+    // 100 HP: 10 damage is a tenth of them.
+    let mut target = fighter(1, 0.0, 0.0);
+    let chance = |damage, kind, target: &Fighter| paralyse_chance(damage, kind, target, &PIERCE);
+    assert_eq!(chance(10, DamageKind::Piercing, &target), 500);
+    assert_eq!(chance(20, DamageKind::Piercing, &target), 1000);
+    assert_eq!(chance(1000, DamageKind::Piercing, &target), 10_000);
+    for kind in [DamageKind::Blunt, DamageKind::Cutting, DamageKind::Neutral] {
+        assert_eq!(chance(20, kind, &target), 0);
+    }
+    assert_eq!(stun_chance(20, DamageKind::Piercing, &target, &STUN), 0);
+    target.effects.push(Lasting {
+        effect: Effect::Paralysed,
+        ticks_left: 1,
+    });
+    assert_eq!(chance(20, DamageKind::Piercing, &target), 0);
+}
+
+#[test]
+fn a_paralysed_fighter_neither_moves_nor_strikes_but_is_hit_until_it_wears_off() {
+    let mut arena = piercing_duel(PierceRules {
+        paralyse_hundredths: 10_000,
+        ticks: 60,
+        ..PIERCE
+    });
+    let paralysed = EventKind::Afflicted {
+        fighter: FighterId(1),
+        effect: Effect::Paralysed,
+    };
+    let away = Action::Move(Vec2::new(1.0, 0.0));
+    play(&mut arena, &[HIT, Action::Wait], 1);
+    assert_eq!(arena.log.last().map(|e| e.kind), Some(paralysed));
+    assert!(crate::log::log_text(&arena).contains("fighter 1 is paralysed"));
+    let (hp, position) = (arena.fighters[1].hp, arena.fighters[1].position);
+    assert!(arena.fighters[1].is_standing() && !arena.fighters[1].is_free());
+    // The second hit, at tick 30, lands and neither frees it nor paralyses it anew.
+    play(&mut arena, &[HIT, HIT_BACK], 30);
+    play(&mut arena, &[Action::Wait, away], 29);
+    assert!(arena.fighters[1].hp < hp);
+    assert_eq!(arena.fighters[0].hp, 100);
+    assert_eq!(arena.fighters[1].position, position);
+    assert!(arena.fighters[1].paralysed());
+    assert_eq!(arena.log.iter().filter(|e| e.kind == paralysed).count(), 1);
+    play(&mut arena, &[Action::Wait, away], 2 * TICKS_PER_DECISION);
+    assert!(arena.fighters[1].is_free());
+    assert_ne!(arena.fighters[1].position, position);
+}
+
+#[test]
+fn a_hit_that_kills_or_makes_give_up_paralyses_nobody() {
+    for surrender_hp in [0, 99] {
+        let mut arena = piercing_duel(PierceRules {
+            paralyse_hundredths: 10_000,
+            ..PIERCE
+        });
+        let target = &mut arena.fighters[1];
+        target.surrender_hp = surrender_hp;
+        if surrender_hp == 0 {
+            target.hp = 1;
+        }
+        play(&mut arena, &[HIT, Action::Wait], 1);
+        assert!(!arena.fighters[1].is_fighting());
+        assert_eq!(arena.fighters[1].effects, []);
+    }
+}
+
 const MINES: MineRules = MineRules {
     arm_ticks: 30,
     life_ticks: 300,

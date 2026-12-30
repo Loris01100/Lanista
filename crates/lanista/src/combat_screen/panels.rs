@@ -569,6 +569,11 @@ pub(super) fn states(f: &Fighter) -> Vec<(String, bool, String)> {
                 true,
                 tr!("state-poisoned-hint"),
             ),
+            Effect::Paralysed => (
+                tr!("state-paralysed", seconds = seconds),
+                false,
+                tr!("state-paralysed-hint"),
+            ),
         });
     }
     lines
