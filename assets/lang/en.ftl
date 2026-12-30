@@ -1139,11 +1139,13 @@ class-gladiateur = Gladiator
 class-maitre-terrain = Master of the Ground
 class-chasseur = Hunter
 class-retiaire = Retiarius
+class-pugiliste = Pugilist
 
 weapon-sword = Sword
 weapon-rune-dagger = Rune dagger
 weapon-bow = Bow
 weapon-trident = Trident
+weapon-cestus = Cestus
 weapon-shield = Shield
 loadout-sword-shield = Sword and shield
 loadout-two-swords = Two swords
@@ -1153,6 +1155,8 @@ loadout-heavy-bow = Heavy bow
 loadout-light-bow = Light bow
 loadout-trident-net = Trident and net
 loadout-trident-dagger = Trident and dagger
+loadout-leaded-cestus = Leaded cestus
+loadout-leather-cestus = Leather cestus
 
 colosseum-arles = Arles
 colosseum-rome = Rome

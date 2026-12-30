@@ -1,0 +1,27 @@
+---
+source: crates/lanista_core/tests/reference_fights.rs
+expression: "loadout_duel(ArenaKind::Sand, [(4, 0), (0, 0)], 42)"
+---
+[   60] fighter 0 casts Ruée: rushes at fighter 1
+[   60] fighter 0 casts Ruée on fighter 1: 8 damage to the left leg
+[   66] fighter 1 casts Guillotine on fighter 0: 48 damage to the head
+[   66] fighter 0 casts Uppercut on fighter 1: 27 damage to the left leg
+[   72] fighter 0 casts Direct on fighter 1: 12 damage to the body
+[   72] fighter 1 casts Bouclier tranchant on fighter 0: missed
+[   78] fighter 1 casts Slash sanguin on fighter 0: 14 damage to the body
+[  108] fighter 0 casts Direct on fighter 1: 12 damage to the body
+[  114] fighter 1 casts Slash sanguin on fighter 0: 14 damage to the head
+[  114] fighter 0's head bleeds
+[  144] fighter 0 bleeds 1 from the head
+[  144] fighter 0 casts Direct on fighter 1: 12 damage to the left arm
+[  150] fighter 1 casts Slash sanguin on fighter 0: 14 damage to the body
+[  150] fighter 0's body bleeds
+[  174] fighter 0 bleeds 1 from the head
+[  180] fighter 0 bleeds 1 from the body
+[  180] fighter 0 casts Direct on fighter 1: 12 damage to the body
+[  186] fighter 1 casts Slash sanguin on fighter 0: 7 damage to the right arm
+[  186] fighter 0 dies
+
+over after 187 ticks, winner: fighter 1
+fighter 0: 0/100 HP, dealt 83, taken 100, 6 spells cast, 0 missed
+fighter 1: 17/100 HP, dealt 100, taken 83, 6 spells cast, 1 missed

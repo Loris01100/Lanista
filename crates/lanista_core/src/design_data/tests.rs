@@ -18,7 +18,7 @@ fn shipped_data_loads() {
         CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
     )
     .unwrap();
-    assert_eq!(data.classes.len(), 4);
+    assert_eq!(data.classes.len(), 5);
     for class in &data.classes {
         assert_eq!(class.loadouts.len(), 2, "{}", class.key);
         for (i, loadout) in class.loadouts.iter().enumerate() {
@@ -103,6 +103,33 @@ fn a_retiarius_changes_its_blow_with_its_loadout() {
     assert!(dagger[1].held_damage_percent > 0 && trident[1].held_damage_percent == 0);
 }
 
+/// Every blow of the pugilist is blunt, its weapon's included; both loadouts take both
+/// hands and rush, and only their own second spell differs, stunning more than the others.
+#[test]
+fn a_pugilist_only_strikes_blunt_blows_and_rushes_in_both_loadouts() {
+    let data = DesignData::from_ron(
+        CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
+    )
+    .unwrap();
+    let pugilist = &data.classes[4];
+    assert_eq!(pugilist.key, "pugiliste");
+    let (leaded, leather) = (pugilist.spells_in(0), pugilist.spells_in(1));
+    for (loadout, spells) in pugilist.loadouts.iter().zip([&leaded, &leather]) {
+        assert_eq!(
+            loadout.off_hand,
+            crate::fighter::equipment::OffHand::BothHands
+        );
+        let weapon = &data.combat.weapons[&loadout.weapon];
+        let blunt = |s: &SpellData| s.damage_kind == crate::combat::DamageKind::Blunt;
+        assert!(spells.iter().chain([weapon]).all(blunt));
+        assert!(spells[2].rushes.is_some() && spells[2].stun_percent == 100);
+        assert!(spells[1].stun_percent > spells[0].stun_percent);
+        assert!(spells[0].stun_percent > 100);
+    }
+    assert_eq!((&leaded[0], &leaded[2]), (&leather[0], &leather[2]));
+    assert!(leaded[1].blows == 1 && leather[1].blows > 1);
+}
+
 #[test]
 fn finds_a_class_by_id() {
     let data = DesignData::from_ron(
@@ -110,7 +137,7 @@ fn finds_a_class_by_id() {
     )
     .unwrap();
     assert_eq!(data.class(ClassId(2)), data.classes.get(2));
-    assert_eq!(data.class(ClassId(4)), None);
+    assert_eq!(data.class(ClassId(5)), None);
 }
 
 #[test]

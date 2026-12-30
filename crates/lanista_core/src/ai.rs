@@ -1293,12 +1293,16 @@ mod tests {
         );
     }
 
-    /// A retiarius in `loadout` at (5, 5), `gap` meters from a gladiator to its right, on
-    /// a bare floor.
     fn retiarius(loadout: usize, gap: f64) -> Arena {
+        facing("retiaire", loadout, 0, gap)
+    }
+
+    /// A fighter of the class `key` in `loadout` at (5, 5), `gap` meters from one of the
+    /// class `opponent` to its right, on a bare floor.
+    fn facing(key: &str, loadout: usize, opponent: usize, gap: f64) -> Arena {
         let data = shipped_classes();
-        let class = data.classes.iter().position(|c| c.key == "retiaire");
-        let class = class.expect("the retiarius");
+        let class = data.classes.iter().position(|c| c.key == key);
+        let class = class.expect("a shipped class");
         let fighter = |id: u32, class: usize, loadout, x| {
             let id_of_class = ClassId(u32::try_from(class).unwrap());
             let data = (&data.classes[class], loadout);
@@ -1306,13 +1310,14 @@ mod tests {
         };
         let fighters = vec![
             fighter(0, class, loadout, 5.0),
-            fighter(1, 0, 0, 5.0 + gap + 2.0 * RADIUS),
+            fighter(1, opponent, 0, 5.0 + gap + 2.0 * RADIUS),
         ];
         Arena::new(20.0, 20.0, fighters, 0)
     }
 
-    /// The retiarius's spells by slot: net, its loadout's blow, pull.
-    fn at_gladiator(spell: usize) -> Action {
+    /// The spell in a slot, cast on the fighter faced: for a retiarius, its net, its
+    /// loadout's blow, its pull.
+    fn at_opponent(spell: usize) -> Action {
         Action::Cast {
             spell,
             target: FighterId(1),
@@ -1327,30 +1332,63 @@ mod tests {
     }
 
     #[test]
+    fn a_pugilist_rushes_from_afar_then_stays_in_contact() {
+        let decide = |arena: &Arena| UtilityAi.decide(arena, FighterId(0));
+        for loadout in 0..2 {
+            // A gladiator, then a hunter, who outranges it.
+            for opponent in [0, 2] {
+                // Out of its rush's reach, it closes in; within, it rushes.
+                let far = decide(&facing("pugiliste", loadout, opponent, 6.0));
+                assert!(matches!(far, Action::Move(to) if to.x > 0.0), "{far:?}");
+                let mut arena = facing("pugiliste", loadout, opponent, 4.5);
+                assert_eq!(decide(&arena), at_opponent(2));
+                // Its rush spent, it walks the rest of the way.
+                arena.fighters[0].cooldowns[2] = 200;
+                let closer = decide(&arena);
+                assert!(
+                    matches!(closer, Action::Move(to) if to.x > 0.0),
+                    "{closer:?}"
+                );
+                // In contact, its strongest blow, then the other, then it holds its ground.
+                let mut arena = facing("pugiliste", loadout, opponent, 0.5);
+                assert_eq!(decide(&arena), at_opponent(1));
+                arena.fighters[0].cooldowns[1] = 100;
+                assert_eq!(decide(&arena), at_opponent(0));
+                arena.fighters[0].cooldowns.fill(100);
+                let waits = decide(&arena);
+                assert!(
+                    !matches!(waits, Action::Move(to) if to.x < 0.0),
+                    "{waits:?} instead of staying in contact"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_retiarius_nets_from_afar_then_walks_to_its_trident_s_reach() {
         let mut arena = retiarius(0, 4.5);
         let decide = |arena: &Arena| UtilityAi.decide(arena, FighterId(0));
         let closes_in = Action::Move(Vec2::new(5.5, 0.0));
-        assert_eq!(decide(&arena), at_gladiator(0));
+        assert_eq!(decide(&arena), at_opponent(0));
         // Time to walk there: pulling the gladiator in would give it its blows back.
         hold(&mut arena, 75);
         assert_eq!(decide(&arena), closes_in);
         // Too late to walk 2 m at 3 m/s: it pulls.
         hold(&mut arena, 15);
-        assert_eq!(decide(&arena), at_gladiator(2));
+        assert_eq!(decide(&arena), at_opponent(2));
         // In its trident's reach, it strikes rather than throw its net.
-        assert_eq!(decide(&retiarius(0, 2.4)), at_gladiator(1));
+        assert_eq!(decide(&retiarius(0, 2.4)), at_opponent(1));
     }
 
     #[test]
     fn a_retiarius_with_a_dagger_nets_then_pulls_its_target_in() {
         let mut arena = retiarius(1, 4.5);
         let decide = |arena: &Arena| UtilityAi.decide(arena, FighterId(0));
-        assert_eq!(decide(&arena), at_gladiator(0));
+        assert_eq!(decide(&arena), at_opponent(0));
         hold(&mut arena, 75);
-        assert_eq!(decide(&arena), at_gladiator(2));
+        assert_eq!(decide(&arena), at_opponent(2));
         arena.fighters[1].position.x = 6.0;
-        assert_eq!(decide(&arena), at_gladiator(1));
+        assert_eq!(decide(&arena), at_opponent(1));
     }
 
     #[test]
@@ -1372,7 +1410,7 @@ mod tests {
     #[test]
     fn a_net_is_worth_a_share_of_the_best_blow_ready_before_it_lets_go() {
         let mut arena = retiarius(0, 4.5);
-        let net = |arena: &Arena| score_of(arena, at_gladiator(0));
+        let net = |arena: &Arena| score_of(arena, at_opponent(0));
         let me = &arena.fighters[0];
         let blow = cast_value(me, &arena.fighters[1], &me.spells[1], &arena);
         assert!(blow > 0.0);

@@ -47,18 +47,17 @@ fn standard_duel(seed: u64) -> String {
     )
 }
 
-/// The standard duel of seed 205: a hunter's first shot stuns the first fighter, who
+/// The standard duel of seed 1087: a hunter's first shot stuns the first fighter, who
 /// does not get up.
 #[test]
 fn a_standard_duel_with_a_knock_out() {
-    insta::assert_snapshot!(standard_duel(205));
+    insta::assert_snapshot!(standard_duel(1087));
 }
 
-/// The standard duel of seed 118: a cutting hit takes off the first fighter's arm, held in
-/// a trap.
+/// The standard duel of seed 481: a cutting hit takes off a retiarius's arm.
 #[test]
 fn a_standard_duel_with_a_lost_limb() {
-    insta::assert_snapshot!(standard_duel(118));
+    insta::assert_snapshot!(standard_duel(481));
 }
 
 /// The standard duel of seed 438: a gladiator makes a hunter's head bleed, then takes
@@ -154,6 +153,18 @@ fn a_trident_and_net_against_a_sword_and_shield_on_sand() {
 #[test]
 fn a_trident_and_dagger_against_a_light_bow_among_pillars() {
     insta::assert_snapshot!(loadout_duel(ArenaKind::Pillars, [(3, 1), (2, 1)], 42));
+}
+
+/// A pugilist with leaded cestus against a gladiator on sand.
+#[test]
+fn leaded_cestus_against_a_sword_and_shield_on_sand() {
+    insta::assert_snapshot!(loadout_duel(ArenaKind::Sand, [(4, 0), (0, 0)], 42));
+}
+
+/// A pugilist with leather cestus against a hunter with a light bow among pillars.
+#[test]
+fn leather_cestus_against_a_light_bow_among_pillars() {
+    insta::assert_snapshot!(loadout_duel(ArenaKind::Pillars, [(4, 1), (2, 1)], 42));
 }
 
 /// A melee of 8, gladiators and field masters in turn with the standard duel's stats, timid

@@ -1172,11 +1172,13 @@ class-gladiateur = Gladiateur
 class-maitre-terrain = Maître du terrain
 class-chasseur = Chasseur
 class-retiaire = Rétiaire
+class-pugiliste = Pugiliste
 
 weapon-sword = Épée
 weapon-rune-dagger = Dague runique
 weapon-bow = Arc
 weapon-trident = Trident
+weapon-cestus = Cestes
 weapon-shield = Bouclier
 loadout-sword-shield = Épée et bouclier
 loadout-two-swords = Double épée
@@ -1186,6 +1188,8 @@ loadout-heavy-bow = Arc lourd
 loadout-light-bow = Arc léger
 loadout-trident-net = Trident et filet
 loadout-trident-dagger = Trident et dague
+loadout-leaded-cestus = Cestes plombés
+loadout-leather-cestus = Cestes de cuir
 
 colosseum-arles = Arles
 colosseum-rome = Rome

@@ -1,0 +1,20 @@
+---
+source: crates/lanista_core/tests/reference_fights.rs
+expression: "loadout_duel(ArenaKind::Pillars, [(4, 1), (2, 1)], 42)"
+---
+[   30] fighter 1 casts Pluie de flèches on fighter 0: 12 damage to the left leg
+[   48] fighter 1 casts Tir précis on fighter 0: 18 damage to the right arm
+[   54] fighter 1 casts Piège à ours: a trap is laid
+[  108] fighter 0 casts Ruée: rushes at fighter 1
+[  108] fighter 0 casts Ruée on fighter 1: 8 damage to the head
+[  114] fighter 0 casts Enchaînement on fighter 1: 7 damage to the body
+[  114] fighter 0 casts Enchaînement on fighter 1: 7 damage to the body
+[  114] fighter 0 casts Enchaînement on fighter 1: 7 damage to the right leg
+[  114] fighter 1 casts Tir simple on fighter 0: 8 damage to the body
+[  120] fighter 0 casts Direct on fighter 1: 12 damage to the head
+[  120] fighter 1 is stunned
+[  180] fighter 1 is knocked out
+
+over after 181 ticks, winner: fighter 0
+fighter 0: 62/100 HP, dealt 41, taken 38, 3 spells cast, 0 missed
+fighter 1: 59/100 HP, dealt 38, taken 41, 4 spells cast, 0 missed, stunned once, knocked out

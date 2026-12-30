@@ -123,6 +123,16 @@
             cost: (endurance: 1),
             damage_kind: Piercing,
         ),
+        // Slow and weak: a last resort once out of breath. Provisional (issue #162).
+        "cestus": (
+            name: "Coup de ceste",
+            range: Melee,
+            reach: 1.0,
+            power: 30,
+            cooldown: 60,
+            cost: (endurance: 1),
+            damage_kind: Blunt,
+        ),
     },
     // Each colosseum's arena kind (data/world.ron) sets its floor: a size in meters,
     // the percentage of their speed fighters walk at, and round pillars (center and
