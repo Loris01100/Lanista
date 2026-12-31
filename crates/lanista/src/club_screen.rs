@@ -123,6 +123,8 @@ struct FightReport {
     /// Index of the club's fighter.
     fighter: usize,
     colosseum: ColosseumId,
+    /// Whether the colosseum's title was at stake.
+    title: bool,
     fight: FightSummary,
     /// The fight as the journal tells it.
     line: FightLine,
@@ -339,6 +341,7 @@ impl ClubScreen {
                 self.fights.push(FightReport {
                     fighter: i,
                     colosseum,
+                    title: matches!(report.plan.activity, Activity::TitleFight(_)),
                     fight: fight.clone(),
                     line: line.clone(),
                     money,

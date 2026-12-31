@@ -635,6 +635,23 @@ fn three_fights_are_watched_together_one_of_them_a_melee_of_twenty() {
 }
 
 #[test]
+fn a_title_is_fought_at_night() {
+    let mut screen = screen(2);
+    let arles = ColosseumId(0);
+    // The season opens with a melee, by day, in the wood of a small colosseum.
+    screen.next_week();
+    let day = screen.to_watch[0].cast.setting;
+    assert!(!day.night && !day.stone);
+    screen.state.colosseums[0].champion = Some(Contender::Club(0));
+    screen.decisions.plans[0].activity = Activity::TitleFight(arles);
+    screen.next_week();
+    assert!(screen.fights[0].title);
+    let night = screen.to_watch[0].cast.setting;
+    assert!(night.night);
+    assert_eq!((night.continent, night.stone), (day.continent, day.stone));
+}
+
+#[test]
 fn titles_are_told_in_the_menu() {
     let mut screen = screen(7);
     screen.state.colosseums[1].champion = Some(Contender::Club(0));

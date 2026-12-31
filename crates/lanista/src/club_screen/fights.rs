@@ -14,6 +14,7 @@ use reesch::egui;
 
 use super::FightReport;
 use super::widgets::{chip, fraction};
+use crate::arena_scene::Setting;
 use crate::combat_screen::Watched;
 use crate::fight_view::{Cast, Intro};
 use crate::lang::tr;
@@ -105,6 +106,10 @@ pub(super) fn to_watch(
                 survivors,
                 elos,
                 intros,
+                setting: usize::try_from(report.colosseum.0)
+                    .ok()
+                    .and_then(|i| data.world.colosseums.get(i))
+                    .map_or_else(Setting::default, |c| Setting::new(c, report.title)),
             },
         });
     }
