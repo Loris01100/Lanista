@@ -14,6 +14,7 @@ use lanista_core::melee::{in_danger, in_final, next_cut};
 use macroquad::prelude::*;
 use reesch::{Animation, AnimationEvent, AnimationPlayer, Assets, FixedStep};
 
+use crate::arena_scene::{self, Setting};
 use crate::fighter_sprite::{Dress, Missing, Placement, SHEET, SPRITE_SIZE, draw_fighter};
 use crate::lang::tr;
 use crate::texts::part_name;
@@ -23,22 +24,12 @@ pub const HIT_SOUND: &str = "placeholder/hit.wav";
 pub const DEATH_SOUND: &str = "placeholder/death.wav";
 /// A net, two images side by side: open in flight, then over the fighter it holds.
 pub const NET: &str = "effects/net.png";
-const SAND: Color = Color::new(0.76, 0.66, 0.48, 1.0);
-/// The floor of an arena that slows fighters down: deeper, darker sand.
-const DEEP_SAND: Color = Color::new(0.66, 0.54, 0.36, 1.0);
-// ponytail: pillars drawn with shapes until the arenas get their sprites.
-const PILLAR: Color = Color::new(0.55, 0.53, 0.5, 1.0);
-const PILLAR_TOP: Color = Color::new(0.72, 0.7, 0.66, 1.0);
-/// The way out, on a wall: a dark opening.
-const DOOR: Color = Color::new(0.1, 0.07, 0.05, 1.0);
 /// A mine on the floor, and its heart, red once armed.
 const MINE: Color = Color::new(0.25, 0.22, 0.2, 1.0);
 const MINE_ARMED: Color = Color::new(0.85, 0.15, 0.1, 1.0);
 /// A trap, unseen by its layer's opponents but by the spectator, and its jaws once armed.
 const TRAP: Color = Color::new(0.45, 0.4, 0.3, 0.6);
 const TRAP_ARMED: Color = Color::new(0.75, 0.7, 0.6, 0.9);
-/// Around the floor.
-pub const STANDS: Color = Color::new(0.16, 0.13, 0.11, 1.0);
 /// The ring under the club's fighters.
 const CLUB: Color = Color::new(1.0, 0.82, 0.25, 0.9);
 /// The line between two allies.
@@ -180,6 +171,8 @@ pub struct Cast {
     /// How each fighter comes in, in the arena's order, told before the first tick;
     /// none for a fighter missing.
     pub intros: Vec<Intro>,
+    /// The decor around them.
+    pub setting: Setting,
 }
 
 /// A fighter as the presentation tells it, as it went in.
@@ -975,6 +968,25 @@ impl FightView {
         Rect::new(-1.0, -1.0, width + 2.0, height + 2.0)
     }
 
+    /// The world area a thumbnail shows: with the whole wall at the back, which rises over
+    /// the meter around the floor, where the big view has the room of the scoreboard.
+    #[must_use]
+    pub fn framed(&self) -> Rect {
+        let world = self.world();
+        Rect::new(world.x, world.y - 1.0, world.w, world.h + 1.0)
+    }
+
+    /// The fighters in the order they are drawn `at` their places: the dead first, so the
+    /// living walk over them, then from the back to the front.
+    fn drawn_order(&self, at: &[Vec2]) -> Vec<usize> {
+        let mut order: Vec<usize> = (0..self.arena.fighters.len()).collect();
+        order.sort_by(|&a, &b| {
+            let alive = |i: usize| self.arena.fighters[i].is_alive();
+            alive(a).cmp(&alive(b)).then(at[a].y.total_cmp(&at[b].y))
+        });
+        order
+    }
+
     /// Where each fighter is drawn now, between its last two positions, sliding after a
     /// pull or a rush (`Look::slide`), or on its way in from the door.
     fn drawn_positions(&self) -> Vec<Vec2> {
@@ -998,35 +1010,20 @@ impl FightView {
     #[must_use]
     pub fn fighter_at(&self, point: Vec2) -> Option<FighterId> {
         let reach = SPRITE_SIZE / 2.0;
-        self.drawn_positions()
-            .iter()
-            .zip(&self.arena.fighters)
+        let at = self.drawn_positions();
+        self.drawn_order(&at)
+            .into_iter()
             .rev()
-            .find(|(at, _)| (point.x - at.x).abs() <= reach && (point.y - at.y).abs() <= reach)
-            .map(|(_, f)| f.id)
+            .find(|&i| (point.x - at[i].x).abs() <= reach && (point.y - at[i].y).abs() <= reach)
+            .map(|i| self.arena.fighters[i].id)
     }
 
-    /// Draws the fight in world coordinates, a camera on it: the floor of its arena kind
-    /// (deep sand, pillars, door), the mines, blood under the dead and those bleeding, the lines between allies, the rings under the club's
-    /// fighters, then the fighters, the dead first, those out of the fight dimmed.
+    /// Draws the fight in world coordinates, a camera on it: its arena in its
+    /// setting (`arena_scene`), the mines, blood under the dead and those bleeding, the
+    /// lines between allies, the rings under the club's fighters, then the fighters and
+    /// the pillars, the dead first, those out of the fight dimmed.
     pub fn draw(&self, assets: &Assets, data: &DesignData) {
-        let (width, height) = (to_f32(self.arena.width), to_f32(self.arena.height));
-        let floor = if self.arena.speed_percent < 100 {
-            DEEP_SAND
-        } else {
-            SAND
-        };
-        draw_rectangle(0.0, 0.0, width, height, floor);
-        for pillar in &self.arena.pillars {
-            let (x, y, radius) = (to_f32(pillar.x), to_f32(pillar.y), to_f32(pillar.radius));
-            draw_circle(x, y, radius, PILLAR);
-            draw_circle(x, y, radius * 0.75, PILLAR_TOP);
-        }
-        for door in self.arena.doors() {
-            let (x, y) = (to_f32(door.x), to_f32(door.y));
-            let half = to_f32(RADIUS) * 2.0;
-            draw_rectangle(x - half, y - half * 0.5, half * 2.0, half, DOOR);
-        }
+        arena_scene::draw_arena(assets, self.cast.setting, &self.arena);
         self.draw_mines();
         // Blood under everyone.
         for (fighter, look) in self.arena.fighters.iter().zip(&self.looks) {
@@ -1062,10 +1059,16 @@ impl FightView {
         }
         self.draw_gauges(&at);
         let rules = &data.fighter.appearance;
-        // The dead first, so the living walk over them.
-        let mut order: Vec<usize> = (0..self.arena.fighters.len()).collect();
-        order.sort_by_key(|&i| self.arena.fighters[i].is_alive());
-        for i in order {
+        let mut pillars: Vec<_> = self.arena.pillars.iter().collect();
+        pillars.sort_by(|a, b| a.y.total_cmp(&b.y));
+        let mut pillars = pillars.into_iter().peekable();
+        for i in self.drawn_order(&at) {
+            // Each pillar hides who stands behind it, not who stands before it.
+            while let Some(pillar) =
+                pillars.next_if(|p| self.arena.fighters[i].is_alive() && to_f32(p.y) < at[i].y)
+            {
+                arena_scene::draw_pillar(assets, self.cast.setting, pillar);
+            }
             let fighter = &self.arena.fighters[i];
             let look = &self.looks[i];
             let animation = &self.animations[look.pose as usize];
@@ -1096,11 +1099,17 @@ impl FightView {
                     .and_then(|c| c.loadout(fighter.loadout))
                     .map_or("", |l| l.key.as_str()),
             };
+            if !matches!(look.pose, Pose::Death | Pose::Down) {
+                arena_scene::draw_shadow(assets, at[i]);
+            }
             draw_fighter(assets, rules, &dress, &placement);
             // It lies down without it: the net is drawn over a fighter standing.
             if look.net.is_some_and(Net::landed) && fighter.is_standing() {
                 draw_net(assets, at[i], 1, flip_x);
             }
+        }
+        for pillar in pillars {
+            arena_scene::draw_pillar(assets, self.cast.setting, pillar);
         }
         self.draw_flying_nets(assets, &at);
     }
@@ -1591,5 +1600,16 @@ mod tests {
         assert_eq!(view.name(FighterId(0)), "Gladiateur n° 1");
         assert_eq!(view.name(FighterId(1)), "combattant 1");
         assert_eq!(view.world(), Rect::new(-1.0, -1.0, 22.0, 22.0));
+        assert_eq!(view.framed(), Rect::new(-1.0, -2.0, 22.0, 23.0));
+    }
+
+    #[test]
+    fn the_living_are_drawn_over_the_dead_and_from_back_to_front() {
+        let data = DesignData::load().unwrap();
+        let mut view = FightView::new(random_duel(&data, 42), Cast::default());
+        assert_eq!(view.drawn_order(&[vec2(4.0, 5.0), vec2(4.0, 5.5)]), [0, 1]);
+        assert_eq!(view.drawn_order(&[vec2(4.0, 5.5), vec2(4.0, 5.0)]), [1, 0]);
+        view.arena.fighters[0].hp = 0;
+        assert_eq!(view.drawn_order(&[vec2(4.0, 5.5), vec2(4.0, 5.0)]), [0, 1]);
     }
 }

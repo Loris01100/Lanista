@@ -168,9 +168,36 @@ Un personnage unique est dessiné à la main, sans calques générés ni teintes
 
 ## Arènes
 
-- Sol d'un duel : une image par type d'arène, à 20 px/m : 20 × 20 m, soit **400 × 400 px**, pour le sable et les piliers ; 8 × 6 m, soit **160 × 120 px**, pour l'arène étroite (`arenas` dans `data/combat.ron`).
-- En mêlée, le sol grandit avec le nombre de combattants (30 m² chacun, `melee` dans `data/combat.ron`) : environ 24,5 m de côté à 20, soit près de 490 px, piliers compris. Le sol d'une mêlée doit donc se répéter ou s'étirer sans se voir, ou exister en plusieurs tailles.
-- Autour du sol, le jeu montre 1 m de marge puis des gradins jusqu'au bord de l'écran, dont la largeur dépend de l'écran et de l'agrandissement (64 × 40 m en tout sur un écran de 1280 × 800 px, autour d'un duel de 20 m). Les gradins sont une **texture répétable**, par exemple 64 × 64 px.
+Le décor d'un combat (`crates/lanista/src/arena_scene.rs`) dépend de son colisée et de son enjeu (`Setting`) :
+
+- le **continent** donne les couleurs : sable, pierre, bois, bannières et habits de la foule ;
+- le **prestige** donne la construction : en bois, aux gradins clairsemés, au prestige 1 ; en pierre, pleine et pavoisée, à partir du prestige 2 (`STONE_PRESTIGE`) ;
+- un **combat de titre** se joue la nuit, aux torches, bannières dehors même dans un petit colisée. La nuit n'a pas de dessins à elle : le jeu assombrit le décor (`NIGHT`) et pose les torches et leur lumière ; les combattants gardent leurs couleurs.
+
+Une planche par continent et par construction, `assets/arenas/<continent>_<wood|stone>.png` (sources dans `art/arenas/`), de **160 × 712 px**. Tout s'y répète sur 160 px (8 m), bord à bord, sauf les pièces du bas ; les places sont les constantes en tête d'`arena_scene.rs` :
+
+| Place (x, y) | Taille | Dessin |
+| --- | --- | --- |
+| 0, 0 | 160 × 160 | sable ; ses taches restent discrètes, sinon la répétition se voit |
+| 0, 160 | 160 × 160 | sable profond, qui ralentit : ses vaguelettes le font reconnaître sans la couleur |
+| 0, 320 | 160 × 36 | mur du fond, vu de face, son faîte sur les 6 premiers pixels |
+| 0, 356 | 160 × 10 | faîte du mur de devant |
+| 0, 366 | 160 × 15, 4 fois | rangées de gradins au-dessus du sol, l'arène en bas |
+| 0, 426 | 160 × 15, 4 fois | rangées en dessous, l'arène en haut |
+| 0, 486 | 15 × 160, 4 fois | rangées à gauche, l'arène à droite |
+| 60, 486 | 15 × 160, 4 fois | rangées à droite, l'arène à gauche |
+| 120, 486 | 10 × 160 | faîte des murs de côté |
+| 130, 486 et 145, 486 | 15 × 15 | escaliers des rangées du haut et du bas, puis des côtés |
+| 0, 646 | 56 × 66 | pilier de 1,2 m de rayon, son centre en (24, 38), son ombre comprise |
+| 56, 646 | 40 × 36 | porte dans le mur du fond |
+| 56, 682 | 40 × 12 | porte dans le mur de devant, vue d'en haut |
+| 96, 646 | 14 × 23 | bannière |
+
+Une pièce ne déborde jamais sur sa voisine. Communs à toutes les arènes : `shadow.png` (32 × 32 px, l'ombre d'un combattant debout, dans sa case), `torch.png` (4 images de 12 × 24 px) et `glow.png` (200 × 200 px, la lumière d'une torche).
+
+Le sol prend la taille de l'arène (`arenas` et `melee` dans `data/combat.ron` : 20 × 20 m, 8 × 6 m, environ 24,5 m de côté dans une mêlée à 20). Les gradins vont jusqu'au bord de l'écran, de plus en plus sombres.
+
+Première version par `art/scripts/draw_arenas.lua` (`Aseprite.exe -b --script art/scripts/draw_arenas.lua`), qui remplace toutes les sources et tous les PNG. Un nouveau continent est une entrée de `CONTINENTS`. Une planche reprise à la main s'exporte par File > Export As.
 
 ## Effets
 

@@ -14,9 +14,10 @@ use reesch::{
 };
 
 use crate::Action;
+use crate::arena_scene::STANDS;
 use crate::entrance::{self, Entrance};
 use crate::fatal_blow::FatalBlow;
-use crate::fight_view::{Cast, FightView, STANDS};
+use crate::fight_view::{Cast, FightView};
 use crate::fighter_sprite::PIXELS_PER_METRE;
 use crate::lang::tr;
 use crate::options;
@@ -581,7 +582,7 @@ impl Screen for CombatScreen {
         let shown = self.thumbnailed();
         for (target, &k) in self.targets.iter().zip(&shown) {
             let view = &self.views[k];
-            target.draw(view.world(), STANDS, || view.draw(assets, &self.data));
+            target.draw(view.framed(), STANDS, || view.draw(assets, &self.data));
         }
         clear_background(STANDS);
         set_camera(&self.main_camera());

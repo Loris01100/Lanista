@@ -1,6 +1,7 @@
 //! The game: the main menu, then one club managed week after week, its fights
 //! watched on screen.
 
+mod arena_scene;
 mod bug_report;
 mod club_screen;
 mod combat_screen;
@@ -90,6 +91,12 @@ async fn main() {
     // Details and the classes' own looks may be missing.
     for path in &optional {
         let _ = assets.load_texture(path).await;
+    }
+    for path in &arena_scene::texture_paths() {
+        assets
+            .load_texture(path)
+            .await
+            .unwrap_or_else(|e| panic!("load the arena drawing {path}: {e}"));
     }
     assets
         .load_texture(fight_view::NET)
