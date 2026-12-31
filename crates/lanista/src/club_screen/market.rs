@@ -640,7 +640,7 @@ fn display(ui: &egui::Ui, text: String, size: f32) -> egui::RichText {
 const SIDE_WIDTH: f32 = 236.0;
 
 /// Width of the market's card.
-const CARD_WIDTH: f32 = 440.0;
+const CARD_WIDTH: f32 = 410.0;
 
 /// Width of the bar under a record in the lists.
 const RECORD_BAR_WIDTH: f32 = 132.0;
@@ -701,8 +701,8 @@ const COLUMN_GAP: f32 = 10.0;
 /// Room at each end of a row of the market's lists.
 const ROW_PADDING: f32 = 8.0;
 
-/// The least width of the names' column, however narrow the window.
-const NAME_MIN_WIDTH: f32 = 150.0;
+/// The least width of the names' column, its picture included, however narrow the window.
+const NAME_MIN_WIDTH: f32 = 198.0;
 
 /// The most width of the names' column: past it, the other columns share the room.
 const NAME_MAX_WIDTH: f32 = 300.0;
