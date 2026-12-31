@@ -968,8 +968,39 @@ impl FightView {
         Rect::new(-1.0, -1.0, width + 2.0, height + 2.0)
     }
 
+    /// The floor alone, in the world.
+    #[must_use]
+    pub fn floor(&self) -> Rect {
+        Rect::new(
+            0.0,
+            0.0,
+            to_f32(self.arena.width),
+            to_f32(self.arena.height),
+        )
+    }
+
+    /// The world area around the fighters still fighting; none once fewer than two are,
+    /// the fight over.
+    #[must_use]
+    pub fn standing(&self) -> Option<Rect> {
+        let places: Vec<Vec2> = self
+            .drawn_positions()
+            .into_iter()
+            .zip(&self.arena.fighters)
+            .filter(|(_, f)| f.is_fighting())
+            .map(|(at, _)| at)
+            .collect();
+        if places.len() < 2 {
+            return None;
+        }
+        let low = places.iter().fold(Vec2::INFINITY, |a, &p| a.min(p));
+        let high = places.iter().fold(Vec2::NEG_INFINITY, |a, &p| a.max(p));
+        let size = high - low;
+        Some(Rect::new(low.x, low.y, size.x, size.y))
+    }
+
     /// The world area a thumbnail shows: with the whole wall at the back, which rises over
-    /// the meter around the floor, where the big view has the room of the scoreboard.
+    /// the meter around the floor, where the big view shows more of the stands.
     #[must_use]
     pub fn framed(&self) -> Rect {
         let world = self.world();

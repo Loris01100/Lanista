@@ -8,6 +8,7 @@ mod combat_screen;
 mod debug;
 mod entrance;
 mod fatal_blow;
+mod fight_camera;
 mod fight_view;
 mod fighter_sprite;
 mod lang;
