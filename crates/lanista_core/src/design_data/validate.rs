@@ -239,13 +239,20 @@ impl DesignData {
             ("appearance.hair", looks.hair.is_empty()),
             ("appearance.skins", looks.skins.is_empty()),
             ("appearance.hair_tints", looks.hair_tints.is_empty()),
-            ("appearance.tunics", looks.tunics.is_empty()),
         ];
         if let Some(&(field, _)) = empty.iter().find(|(_, empty)| *empty) {
             return Err(LoadError::Invalid {
                 file: FIGHTER_FILE,
                 field,
                 problem: "empty",
+            });
+        }
+        // Undyed cloth, the player's colour and one at least for the rival clubs.
+        if looks.tunics.len() < 3 {
+            return Err(LoadError::Invalid {
+                file: FIGHTER_FILE,
+                field: "appearance.tunics",
+                problem: "fewer than three",
             });
         }
         if looks.layers.is_empty() || looks.classes.values().any(Vec::is_empty) {

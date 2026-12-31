@@ -36,7 +36,7 @@ La 5ᵉ ligne n'existe que dans les dessins d'une apparence qui lance ou se rue 
 
 ### Calques
 
-Le personnage est découpé en calques superposés, un fichier par calque. Chaque classe peut avoir son propre jeu de calques, son **apparence** (`classes` dans `appearance`, `data/fighter.ron`, par clé de classe) ; une classe sans la sienne prend l'apparence commune (`layers`, variante `build`). Chaque calque y a un nom, une teinte (`paint` : `Skin` pour la peau, `Hair` pour les cheveux, `Tunic` pour la tunique, plus tard la couleur du club, ou `Plain`, dessiné dans ses propres couleurs), la partie du corps qu'il suit (`part` : il disparaît avec elle) et, pour l'armement, la main secondaire avec laquelle il est dessiné (`with` : `Shield` ou `Weapon`, selon l'équipement du combattant dans `data/classes.ron`) ou la configuration dans laquelle il l'est (`loadout` : la clé d'une des `loadouts` de sa classe, par exemple l'arc lourd ou l'arc léger du chasseur ; le combattant de combat la garde dans `Fighter::loadout`).
+Le personnage est découpé en calques superposés, un fichier par calque. Chaque classe peut avoir son propre jeu de calques, son **apparence** (`classes` dans `appearance`, `data/fighter.ron`, par clé de classe) ; une classe sans la sienne prend l'apparence commune (`layers`, variante `build`). Chaque calque y a un nom, une teinte (`paint` : `Skin` pour la peau, `Hair` pour les cheveux, `Tunic` pour la tunique, à la couleur du club, ou `Plain`, dessiné dans ses propres couleurs), la partie du corps qu'il suit (`part` : il disparaît avec elle) et, pour l'armement, la main secondaire avec laquelle il est dessiné (`with` : `Shield` ou `Weapon`, selon l'équipement du combattant dans `data/classes.ron`) ou la configuration dans laquelle il l'est (`loadout` : la clé d'une des `loadouts` de sa classe, par exemple l'arc lourd ou l'arc léger du chasseur ; le combattant de combat la garde dans `Fighter::loadout`).
 
 Apparence commune :
 
@@ -144,7 +144,9 @@ Pugiliste (`pugiliste`) : un lutteur au crâne rasé, sauf une mèche nouée der
 - Une variante par **forme** seulement (chauve, cheveux courts, longs, crête…), jamais une par couleur.
 - Les parties qui changent de couleur (peau, cheveux, tunique) sont dessinées en **niveaux de gris clairs**. Le jeu multiplie le dessin par une couleur : le blanc donne la couleur pure, les gris ses ombres.
 - La teinte s'applique à tout un fichier. Ce qui garde sa couleur (yeux, métal, cuir, contours sombres) va dans un **fichier de détail non teinté** du même calque, suffixé `_detail`.
-- Pour débuter : 2 formes de cheveux et 3 teintes.
+- Pour débuter : 2 formes de cheveux, 3 teintes de cheveux et 3 de peau.
+- La tunique a la **couleur du club** (`tunics` dans `appearance`, `data/fighter.ron`) : d'abord le tissu écru, porté par les combattants sans club, puis les 10 couleurs des clubs. Le joueur choisit la sienne à la création du club et aucun rival ne la porte ; deux clubs rivaux d'un même continent n'en partagent une qu'une fois toutes prises. Dans un combat, chacun garde la sienne : l'adversaire d'un duel n'a donc jamais celle du joueur, mais deux rivaux d'une mêlée peuvent avoir la même.
+- Une couleur ajoutée va à la fin de la liste (les sauvegardes gardent son rang) et doit se distinguer des autres, du sable et de la peau, de jour comme de nuit.
 
 ### Fichiers
 

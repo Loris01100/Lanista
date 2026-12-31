@@ -133,7 +133,7 @@ pub struct CareerFighter {
     /// Weeks the player's club observed it: the more, the more of its stats are seen,
     /// and the narrower (`market::stat_ranges`).
     pub observed_weeks: u32,
-    /// How it looks, for life.
+    /// How it looks, for life, but for its tunic, of its club's colour.
     pub appearance: Appearance,
     /// The week it joined its club by a signing or a sale; `None` for one there from
     /// the start. It may not be sold before `GameState::sellable_from`.

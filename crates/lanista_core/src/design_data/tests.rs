@@ -225,6 +225,32 @@ fn rejects_a_stun_chance_on_a_spell_that_never_stuns() {
 }
 
 #[test]
+fn rejects_too_few_colours_for_the_clubs() {
+    let (before, tunics) = FIGHTER.split_once("tunics: [").unwrap();
+    let after = tunics.split_once("],").unwrap().1;
+    let colourless = format!("{before}tunics: [(1, 2, 3), (4, 5, 6)],{after}");
+    let read = DesignData::from_ron(
+        CLASSES,
+        COMBAT,
+        &colourless,
+        CALENDAR,
+        ECONOMY,
+        WORLD,
+        NAMES,
+        STAT_MODEL,
+        LUDUS,
+        LEARNING,
+    );
+    assert!(matches!(
+        read,
+        Err(LoadError::Invalid {
+            field: "appearance.tunics",
+            ..
+        })
+    ));
+}
+
+#[test]
 fn rejects_values_the_game_would_panic_on() {
     let field = |classes: &str, fighter: &str| match DesignData::from_ron(
         classes, COMBAT, fighter, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,

@@ -11,6 +11,7 @@ use crate::colosseum::{Colosseum, Contender, Continent};
 use crate::design_data::DesignData;
 use crate::economy::Wealth;
 use crate::fighter::ClassId;
+use crate::fighter::appearance::UNDYED;
 use crate::fighter::career::{CareerFighter, Status};
 use crate::journal::Journal;
 use crate::ludus::Ludus;
@@ -31,20 +32,21 @@ impl GameState {
 
     /// A new game from `seed`: a club of `wealth` at home on `continent` with no
     /// fighter, its wealth's starting money, the rival clubs with their fighters, the
-    /// colosseums and the free agents. The club bears `name`, its culture's key and its
-    /// name as the player chose them, or else one drawn in a culture of its continent
-    /// once the rival clubs have theirs. Its first fighter is one of the `starters`, a
+    /// colosseums and the free agents. The club bears `name`, its culture's key,
+    /// its name and its colour (`GameState::tunic`) as the player chose them, or else a
+    /// name drawn in a culture of its continent once the rival clubs have theirs, and the
+    /// first colour. Its first fighter is one of the `starters`, a
     /// free agent of each class drawn by `CareerFighter::random` and of its continent,
     /// chosen with `pick_starter`; the others stay on the market.
     #[must_use]
     pub fn found(
         seed: u64,
         (wealth, continent): (Wealth, Continent),
-        name: Option<(String, ClubName)>,
+        chosen: Option<(String, ClubName, u32)>,
         data: &DesignData,
     ) -> Self {
         let rng = ChaCha8Rng::seed_from_u64(seed);
-        let mut state = Self::opened(rng, (wealth, continent), name, data);
+        let mut state = Self::opened(rng, (wealth, continent), chosen, data);
         for (class, class_data) in (0..).zip(&data.classes) {
             let mut agent = CareerFighter::random(&mut state.rng, data);
             agent.class = ClassId(class);
@@ -75,13 +77,15 @@ impl GameState {
     fn opened(
         rng: ChaCha8Rng,
         (wealth, continent): (Wealth, Continent),
-        name: Option<(String, ClubName)>,
+        chosen: Option<(String, ClubName, u32)>,
         data: &DesignData,
     ) -> Self {
-        let (culture, name) = name.unwrap_or_default();
+        let (culture, name, tunic) =
+            chosen.unwrap_or_else(|| (String::new(), ClubName::default(), UNDYED + 1));
         let mut state = Self {
             name,
             culture,
+            tunic,
             week: 1,
             money: i64::from(data.economy.wealth.get(wealth).starting_money),
             wealth,
@@ -124,7 +128,11 @@ impl GameState {
         let drawn = self.rivals.len();
         let count = usize::try_from(data.world.clubs.count).unwrap_or(0);
         while self.rivals.len() < count {
-            let club = rivals::random_club(&mut self.rng, (&self.rivals, &self.name), data);
+            let club = rivals::random_club(
+                &mut self.rng,
+                (&self.rivals, (&self.name, self.tunic)),
+                data,
+            );
             self.rivals.push(club);
         }
         let clubs = self.rivals.len();
@@ -145,7 +153,7 @@ impl GameState {
                 let fighter = CareerFighter::random(&mut self.rng, data);
                 let fighter = market::with_prestige(fighter, rules.prestige, data);
                 let club = homes[(c + r) % homes.len()];
-                let fighter = self.named(fighter, Some(self.rivals[club].continent), data);
+                let fighter = self.of_club(club, fighter, data);
                 let roster = &mut self.rivals[club].fighters;
                 ranked.push(RivalId {
                     club,
@@ -199,15 +207,24 @@ impl GameState {
         let wanted = usize::try_from(data.world.roster.wanted).unwrap_or(0);
         while self.rivals[club].active() < wanted {
             let fighter = CareerFighter::random(&mut self.rng, data);
-            let fighter = self.named(fighter, Some(self.rivals[club].continent), data);
+            let fighter = self.of_club(club, fighter, data);
             self.rivals[club].fighters.push(fighter);
         }
+    }
+
+    /// `fighter` as it comes into the world in rival club `club`: named on its continent
+    /// (`named`), wearing its colour.
+    fn of_club(&mut self, club: usize, fighter: CareerFighter, data: &DesignData) -> CareerFighter {
+        let (home, tunic) = (self.rivals[club].continent, self.rivals[club].tunic);
+        let mut fighter = self.named(fighter, Some(home), data);
+        fighter.appearance.wear(tunic);
+        fighter
     }
 
     /// `fighter` named as it comes into the world: the next `id`, a culture drawn on
     /// `continent` (on any without one, `rivals::culture_on`), then one of its
     /// fighters' names that no fighter in activity bears (`names::fighter_name`); it is
-    /// on `continent`, or else its culture's.
+    /// on `continent`, or else its culture's. It wears no club's colour yet.
     pub(super) fn named(
         &mut self,
         mut fighter: CareerFighter,
@@ -217,6 +234,7 @@ impl GameState {
         self.last_fighter_id += 1;
         fighter.id = self.last_fighter_id;
         fighter.location = continent;
+        fighter.appearance.wear(UNDYED);
         let culture = rivals::culture_on(&mut self.rng, continent, data);
         let Some(culture) = culture.and_then(|key| data.culture(&key)) else {
             return fighter;

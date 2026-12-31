@@ -276,7 +276,13 @@
         hair: ["short", "long"],
         skins: [(241, 194, 150), (198, 134, 66), (120, 74, 42)],
         hair_tints: [(45, 32, 22), (150, 90, 40), (220, 196, 130)],
-        tunics: [(170, 40, 40), (45, 85, 160), (225, 215, 185)],
+        // Undyed cloth for a fighter without a club, then the clubs' colours: the player
+        // picks one for its club, the rival clubs share the others.
+        tunics: [
+            (200, 188, 160),
+            (170, 40, 40), (45, 85, 160), (55, 125, 60), (220, 170, 40), (120, 60, 150),
+            (220, 105, 30), (45, 160, 155), (70, 70, 82), (220, 125, 165), (150, 195, 235),
+        ],
         // The head and hair images turn around the neck, at this pixel of their 32 x
         // 32 image; for each of the 20 images of the spritesheet (idle, move, attack,
         // death, and the throw of a look that has it), they move by (right, down) pixels

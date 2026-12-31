@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::colosseum::{ColosseumId, Continent};
 use crate::design_data::DesignData;
 use crate::economy::Wealth;
+use crate::fighter::appearance::UNDYED;
 use crate::fighter::career::{Activity, CareerFighter, Status, WeekPlan, badly_hurt_or_ill};
 use crate::fighter::equipment::Refused;
 use crate::fighter::traits::Trait;
@@ -173,6 +174,9 @@ pub struct Rival {
     pub culture: String,
     /// Its home, its culture's: it fights mostly in the colosseums there.
     pub continent: Continent,
+    /// Its colour, an index in `AppearanceRules::tunics`: its fighters wear it. Never the
+    /// player's; rival clubs share one only once every colour is worn (`colour`).
+    pub tunic: u32,
     pub profile: Profile,
     /// Below 0 when upkeep ran it into debt, like the player's.
     pub money: i64,
@@ -261,11 +265,11 @@ pub fn culture_on<R: Rng + ?Sized>(
 /// A new rival club: profile and wealth drawn by `data/world.ron`'s `clubs` weights,
 /// the continent furthest below its share of the clubs (`home`), then a culture of
 /// that continent drawn by its weight, named by its culture unlike any open club of
-/// `others` (a closed club's name may come back) and the player's club, `player`,
-/// with its wealth's starting money, neither fighters nor staff.
+/// `others` (a closed club's name may come back) and the player's club, whose name and
+/// colour `player` holds, with its wealth's starting money, neither fighters nor staff.
 pub fn random_club<R: Rng + ?Sized>(
     rng: &mut R,
-    (others, player): (&[Rival], &names::ClubName),
+    (others, player): (&[Rival], (&names::ClubName, u32)),
     data: &DesignData,
 ) -> Rival {
     let rules = &data.world.clubs;
@@ -278,7 +282,7 @@ pub fn random_club<R: Rng + ?Sized>(
         .iter()
         .filter(|r| r.is_open())
         .map(|r| &r.name)
-        .chain([player])
+        .chain([player.0])
         .collect();
     let name = data
         .culture(&key)
@@ -288,6 +292,7 @@ pub fn random_club<R: Rng + ?Sized>(
         name,
         culture: key,
         continent,
+        tunic: colour(others, player.1, continent, data),
         profile,
         money: i64::from(data.economy.wealth.get(wealth).starting_money),
         fighters: Vec::new(),
@@ -317,6 +322,22 @@ fn home(others: &[Rival], data: &DesignData) -> Continent {
             (i64::from(weight) * count - have * total, Reverse(i))
         })
         .map_or(Continent::Europe, |(_, &(_, continent))| continent)
+}
+
+/// The colour of a new club of `continent` among `others`, any but the player's,
+/// `player`: the one the fewest open clubs of the continent wear, as clubs mostly meet
+/// at home, then the fewest open clubs of the world, then the first. Drawing nothing, it
+/// leaves the world's chance as it is.
+fn colour(others: &[Rival], player: u32, continent: Continent, data: &DesignData) -> u32 {
+    let worn = |colour: u32| {
+        let wearers = || others.iter().filter(|r| r.is_open() && r.tunic == colour);
+        let near = wearers().filter(|r| r.continent == continent).count();
+        (near, wearers().count())
+    };
+    (data.fighter.appearance.club_colours())
+        .filter(|&c| c != player)
+        .min_by_key(|&c| worn(c))
+        .unwrap_or(UNDYED)
 }
 
 /// The posts a rival club of `wealth` fills, in order. A poor club, which bets on

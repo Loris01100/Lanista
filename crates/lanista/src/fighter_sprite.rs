@@ -467,10 +467,10 @@ mod tests {
         assert_eq!(tints.of(Paint::Plain), (255, 255, 255));
         // Out of the data or unique: the first shape and tints.
         let unknown = Appearance::Layered {
-            hair: 9,
-            skin: 9,
-            hair_tint: 9,
-            tunic: 9,
+            hair: 99,
+            skin: 99,
+            hair_tint: 99,
+            tunic: 99,
         };
         let (shape, tints) = colors(&rules, &unknown);
         assert_eq!(shape, rules.hair[0]);

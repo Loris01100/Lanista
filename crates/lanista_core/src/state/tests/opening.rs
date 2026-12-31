@@ -147,6 +147,7 @@ fn a_new_game_starts_at_week_one_with_its_first_starter() {
     let founded = GameState::found(7, (Wealth::Modest, Continent::Europe), None, &data);
     let mut fighter = founded.free_agents[founded.starters[0]].clone();
     fighter.contract = Some(founded.contract_for(&fighter, &data));
+    fighter.appearance.wear(founded.tunic);
     let named = &state.fighters[0];
     let culture = data.culture(&named.culture).unwrap();
     assert_eq!(culture.continent, state.continent);
@@ -209,10 +210,70 @@ fn the_club_bears_a_name_of_its_culture_or_the_one_chosen_and_no_rival_takes_it(
     let wanted = (
         drawn.rivals[0].culture.clone(),
         drawn.rivals[0].name.clone(),
+        drawn.rivals[0].tunic,
     );
-    let chosen = start(Some(wanted.clone()));
-    assert_eq!((chosen.culture.clone(), chosen.name.clone()), wanted);
+    let mut chosen = start(Some(wanted.clone()));
+    assert_eq!(
+        (chosen.culture.clone(), chosen.name.clone(), chosen.tunic),
+        wanted
+    );
     assert!(chosen.rivals.iter().all(|r| r.name != chosen.name));
+    // So is its colour, which its first fighter puts on.
+    assert!(chosen.rivals.iter().all(|r| r.tunic != chosen.tunic));
+    let look = |f: &CareerFighter, colour| {
+        let mut look = f.appearance.clone();
+        look.wear(colour);
+        look
+    };
+    let starter = chosen.free_agents[chosen.starters[0]].clone();
+    assert_eq!(starter.appearance, look(&starter, UNDYED));
+    chosen.pick_starter(chosen.starters[0], &data);
+    assert_eq!(chosen.fighters[0].appearance, look(&starter, chosen.tunic));
+}
+
+#[test]
+fn rival_clubs_of_a_continent_share_a_colour_only_once_all_are_worn() {
+    let data = DesignData::load().unwrap();
+    let mut state = GameState::new(7, &data);
+    let on = |state: &GameState, continent: Continent| -> Vec<u32> {
+        let mut worn: Vec<u32> = (state.rivals.iter())
+            .filter(|r| r.is_open() && r.continent == continent)
+            .map(|r| r.tunic)
+            .collect();
+        worn.sort_unstable();
+        worn
+    };
+    let colours = data.fighter.appearance.club_colours();
+    let free: Vec<u32> = colours.filter(|&c| c != state.tunic).collect();
+    for continent in Continent::ALL {
+        let mut worn = on(&state, continent);
+        let count = worn.len();
+        assert!(count <= free.len());
+        worn.dedup();
+        assert_eq!(worn.len(), count, "{continent:?}");
+    }
+    // A club that closes gives its colour back: with all the others worn, the next
+    // club of its continent takes it.
+    let home = Continent::Europe;
+    let mut data = data;
+    data.world.clubs.continents = vec![(1, home)];
+    let found = |state: &mut GameState| {
+        let player = (&state.name, state.tunic);
+        let club = crate::rivals::random_club(&mut state.rng, (&state.rivals, player), &data);
+        state.rivals.push(club);
+    };
+    while on(&state, home).len() < free.len() {
+        found(&mut state);
+    }
+    assert_eq!(on(&state, home), free);
+    let closed = state.rivals.iter().position(|r| r.continent == home);
+    let closed = closed.unwrap();
+    state.rivals[closed].closed = Some(1);
+    found(&mut state);
+    assert_eq!(
+        state.rivals.last().unwrap().tunic,
+        state.rivals[closed].tunic
+    );
 }
 
 #[test]
