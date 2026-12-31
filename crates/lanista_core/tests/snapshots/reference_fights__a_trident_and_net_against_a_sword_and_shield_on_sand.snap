@@ -1,0 +1,23 @@
+---
+source: crates/lanista_core/tests/reference_fights.rs
+expression: "loadout_duel(ArenaKind::Sand, [(3, 0), (0, 0)], 42)"
+---
+[   54] fighter 0 casts Filet on fighter 1: caught
+[   54] fighter 1 is caught in a trap, taking 30 % more damage
+[  102] fighter 0 casts Coup de trident on fighter 1: 32 damage to the left arm
+[  102] fighter 1 is out of the trap
+[  150] fighter 0 casts Coup de trident on fighter 1: 24 damage to the body
+[  198] fighter 0 casts Coup de trident on fighter 1: 24 damage to the right arm
+[  240] fighter 0 casts Pique on fighter 1: 5 damage to the body
+[  246] fighter 0 casts Coup de trident on fighter 1: missed
+[  246] fighter 1 casts Guillotine on fighter 0: missed
+[  252] fighter 1 casts Bouclier tranchant on fighter 0: 25 damage to the body
+[  270] fighter 0 casts Filet on fighter 1: caught
+[  270] fighter 1 is caught in a trap, taking 30 % more damage
+[  294] fighter 0 casts Coup de trident on fighter 1: 15 damage to the left leg
+[  294] fighter 1 is out of the trap
+[  294] fighter 1 dies
+
+over after 295 ticks, winner: fighter 0
+fighter 0: 75/100 HP, dealt 100, taken 25, 8 spells cast, 1 missed
+fighter 1: 0/100 HP, dealt 25, taken 100, 2 spells cast, 1 missed

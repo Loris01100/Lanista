@@ -444,13 +444,18 @@ wiki-power = power { $percent }%
 wiki-cooldown = cooldown { $seconds } s
 wiki-blunt = blunt
 wiki-cutting = cutting
+wiki-piercing = piercing
 wiki-neutral = neutral
 wiki-blows = { $n } blows
 wiki-mine = lays a mine
+wiki-pulls = pulls a held target in
+wiki-rushes = rushes into contact
+wiki-held-damage = +{ $percent }% damage on a held target
 wiki-gathers = gathers { $n } elem.
 wiki-bleed = bleeding { $percent }%
 wiki-sure-hit = never misses
 wiki-accuracy = accuracy { $percent }%
+wiki-stun = stun { $percent }%
 wiki-over-obstacles = goes over pillars
 wiki-area = { $metres } m area
 wiki-trap = hidden trap: holds { $seconds } s, +{ $percent }% damage taken
@@ -468,6 +473,7 @@ wiki-element = Ground element
 wiki-element-thrown = Thrown by { $spell }:
 wiki-blinds = blinds: -{ $percent }% accuracy, { $seconds } s
 wiki-hold = holds { $seconds } s
+wiki-hold-damage = holds { $seconds } s, +{ $percent }% damage taken
 wiki-poison = poison: -{ $percent }% HP per second, { $seconds } s
 wiki-ignores-shield = ignores the shield
 wiki-prestige = Prestige
@@ -484,6 +490,7 @@ calc-defense = Defence
 calc-hit = Hitting
 calc-stun = Stun
 calc-cut = Severed limbs
+calc-pierce = Piercing damage
 calc-bleed = Bleeding
 calc-form = Form and risk
 calc-injury = Injuries
@@ -496,9 +503,10 @@ wiki-calc-defense-formula = A defence D lets only 100 / (100 + D) of the damage 
 wiki-calc-defense-shield = A shield brings MD and RD to { $percent }%.
 wiki-calc-hit-formula = Chance to hit = { $even }% × 2 × ACC / (ACC + target's SPD), between { $min }% and { $max }%, then multiplied by the ability's accuracy. With ACC equal to the opponent's SPD, you hit { $even }% of the time.
 wiki-calc-hit-location = The blow lands on the head, body, an arm or a leg, with a { $head }%, { $body }%, { $arm }% and { $leg }% chance.
-wiki-calc-stun-chance = A blow that does not end the fight stuns with a { $blunt }% chance if blunt, { $cutting }% if cutting, per tenth of max HP it takes; a neutral blow, never. Each head injury raises this chance by { $head }%.
+wiki-calc-stun-chance = A blow that does not end the fight stuns with a { $blunt }% chance if blunt, { $cutting }% if cutting, per tenth of max HP it takes; a piercing or neutral blow, never. Each head injury raises this chance by { $head }%. Some abilities stun more or less than others: their entry then gives the share of this chance they have (“stun 200%”: twice as often).
 wiki-calc-stun-rise = The stunned fighter stays down { $seconds } s, then gets up with a { $timid }% chance if they are the most timid, up to { $bold }% if the boldest, { $lost } points less per stun after the first. Otherwise they are knocked out and lose, alive.
 wiki-calc-cut = A cutting blow that lands may sever the part it hits. A limb, if the target is still fighting, with a { $limb }% chance per tenth of max HP it takes: they leave alive, maimed for life. The head, { $head }% per tenth, or { $fatal }% on the blow that brings it to 0 HP: they die. The body, never.
+wiki-calc-pierce = A piercing blow ignores { $ignored }% of the target's defence. If it does not end the fight, it paralyses them with a { $chance }% chance per tenth of max HP it takes: for { $seconds } s, they can neither act nor move, but stay open to blows. It neither stuns nor severs.
 wiki-calc-bleed = A blow that lands makes the part it hits bleed with the ability's bleeding chance, if it is not bleeding already: { $percent }% of max HP per second (at least 1), for { $head } s on the head, { $body } s on the body, { $arm } s on an arm, { $leg } s on a leg. Bleeds add up and can kill.
 wiki-calc-form-risk = Risk = base × (1 + { $k } × (1 - form / 100)): at form 0, the risk of injury or illness is multiplied by { $max }.
 wiki-calc-form-events = Form, out of 100: -{ $fight } per fight, -{ $title } per title defence, -{ $melee } per melee, -{ $training } per week of training, +{ $rest } per week of rest.
@@ -1033,6 +1041,7 @@ out-count-severed = { $count ->
 feed = Play by play
 feed-hit = { $caster }: { $spell } on { $target }, -{ $damage } HP
 feed-hit-part = { $caster }: { $spell } on { $target }, -{ $damage } HP ({ $part })
+feed-caught = { $caster }: { $spell } on { $target }, caught
 feed-miss = { $caster }: { $spell } on { $target }, missed
 feed-blast = A mine strikes { $target }, -{ $damage } HP
 feed-trap = A trap bites { $target }, -{ $damage } HP
@@ -1040,8 +1049,12 @@ feed-trapped = { $percent ->
         [0] { $who } is held.
        *[other] { $who } is trapped: +{ $percent }% damage taken.
     }
+feed-pulled = { $caster } pulls { $target } in.
+feed-rushed = { $caster } rushes at { $target }.
+feed-rush-stopped = { $caster } rushes at { $target } but falls short.
 feed-freed = { $who } breaks free.
 feed-poisoned = { $who } is poisoned: -{ $percent }% HP per second.
+feed-paralysed = { $who } is paralysed.
 feed-bleeding = { $who } bleeds ({ $part }).
 feed-blinded = { $who } is blinded: -{ $percent }% accuracy.
 feed-stunned = { $who } is stunned.
@@ -1056,7 +1069,9 @@ popup-miss = miss
 popup-bleeding = bleeds
 popup-blinded = blinded
 popup-trapped = trapped
+popup-pulled = pulled
 popup-poisoned = poisoned
+popup-paralysed = paralysed
 popup-stunned = stunned
 popup-knocked-out = KO
 popup-gave-up = gives up
@@ -1071,6 +1086,7 @@ state-trapped = { $percent ->
        *[other] Trapped: +{ $percent }% damage taken, { $seconds } s
     }
 state-poisoned = Poisoned: -{ $percent }% HP per second, { $seconds } s
+state-paralysed = Paralysed, { $seconds } s
 state-stunned-hint = Down: does not act and cannot be hit. If they do not get up, they are knocked out.
 state-bleeding-hint = This body part loses HP every second, until the bleeding ends.
 state-blinded-hint = Their attacks hit less often. Accuracy losses add up.
@@ -1079,6 +1095,7 @@ state-trapped-hint = { $percent ->
        *[other] Trapped: they can neither act nor move and take { $percent }% more damage. The first blow that takes HP from them frees them.
     }
 state-poisoned-hint = Loses a share of their max HP every second, until the poison ends.
+state-paralysed-hint = Can neither act nor move, but stays open to blows, which do not free them.
 final-duel = Final duel
 elimination-next = Elimination in { $seconds } s: { $out ->
         [1] 1 fighter goes out
@@ -1104,6 +1121,7 @@ title-quit = Quit
 new-continent = Continent
 new-culture = Culture
 new-name = Club name
+new-colour = Club colour
 new-wealth = Start with:
 game = Game
 main-menu = Main menu
@@ -1121,10 +1139,14 @@ effects = Effects
 class-gladiateur = Gladiator
 class-maitre-terrain = Master of the Ground
 class-chasseur = Hunter
+class-retiaire = Retiarius
+class-pugiliste = Pugilist
 
 weapon-sword = Sword
 weapon-rune-dagger = Rune dagger
 weapon-bow = Bow
+weapon-trident = Trident
+weapon-cestus = Cestus
 weapon-shield = Shield
 loadout-sword-shield = Sword and shield
 loadout-two-swords = Two swords
@@ -1132,6 +1154,10 @@ loadout-dagger-shield = Dagger and shield
 loadout-two-daggers = Two daggers
 loadout-heavy-bow = Heavy bow
 loadout-light-bow = Light bow
+loadout-trident-net = Trident and net
+loadout-trident-dagger = Trident and dagger
+loadout-leaded-cestus = Leaded cestus
+loadout-leather-cestus = Leather cestus
 
 colosseum-arles = Arles
 colosseum-rome = Rome

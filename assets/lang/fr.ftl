@@ -461,13 +461,18 @@ wiki-power = puissance { $percent } %
 wiki-cooldown = recharge { $seconds } s
 wiki-blunt = contondant
 wiki-cutting = tranchant
+wiki-piercing = perforant
 wiki-neutral = neutre
 wiki-blows = { $n } coups
 wiki-mine = pose une mine
+wiki-pulls = ramène vers soi une cible retenue
+wiki-rushes = se rue au contact
+wiki-held-damage = +{ $percent } % de dégâts sur une cible retenue
 wiki-gathers = ramasse { $n } élém.
 wiki-bleed = saignement { $percent } %
 wiki-sure-hit = ne rate jamais
 wiki-accuracy = précision { $percent } %
+wiki-stun = étourdissement { $percent } %
 wiki-over-obstacles = passe au-dessus des piliers
 wiki-area = zone de { $metres } m
 wiki-trap = piège caché : retient { $seconds } s, +{ $percent } % de dégâts subis
@@ -485,6 +490,7 @@ wiki-element = Élément au sol
 wiki-element-thrown = Lancé par { $spell } :
 wiki-blinds = aveugle : -{ $percent } % de précision, { $seconds } s
 wiki-hold = retient { $seconds } s
+wiki-hold-damage = retient { $seconds } s, +{ $percent } % de dégâts subis
 wiki-poison = poison : -{ $percent } % de PV par seconde, { $seconds } s
 wiki-ignores-shield = ignore le bouclier
 wiki-prestige = Prestige
@@ -501,6 +507,7 @@ calc-defense = Défense
 calc-hit = Toucher
 calc-stun = Étourdissement
 calc-cut = Membres tranchés
+calc-pierce = Dégâts perforants
 calc-bleed = Saignement
 calc-form = Forme et risque
 calc-injury = Blessures
@@ -513,9 +520,10 @@ wiki-calc-defense-formula = Une défense D ne laisse passer que 100 / (100 + D) 
 wiki-calc-defense-shield = Un bouclier porte la DC et la DL à { $percent } %.
 wiki-calc-hit-formula = Chance de toucher = { $even } % × 2 × PRÉ / (PRÉ + VIT de la cible), entre { $min } % et { $max } %, puis multipliée par la précision de la capacité. À PRÉ égale à la VIT adverse, on touche à { $even } %.
 wiki-calc-hit-location = Le coup tombe sur la tête, le corps, un bras ou une jambe, avec { $head } %, { $body } %, { $arm } % et { $leg } % de chance.
-wiki-calc-stun-chance = Un coup qui ne met pas fin au combat étourdit avec { $blunt } % de chance s'il est contondant, { $cutting } % s'il est tranchant, par dixième des PV max qu'il enlève ; un coup neutre, jamais. Chaque blessure à la tête augmente cette chance de { $head } %.
+wiki-calc-stun-chance = Un coup qui ne met pas fin au combat étourdit avec { $blunt } % de chance s'il est contondant, { $cutting } % s'il est tranchant, par dixième des PV max qu'il enlève ; un coup perforant ou neutre, jamais. Chaque blessure à la tête augmente cette chance de { $head } %. Certaines capacités étourdissent plus ou moins que les autres : leur fiche donne alors la part de cette chance qu'elles gardent (« étourdissement 200 % » : deux fois plus souvent).
 wiki-calc-stun-rise = L'étourdi reste à terre { $seconds } s, puis se relève avec { $timid } % de chance s'il est le plus timide, jusqu'à { $bold } % s'il est le plus audacieux, { $lost } points de moins par étourdissement après le premier. Sinon il est mis K.-O. et perd, vivant.
 wiki-calc-cut = Un coup tranchant qui porte peut trancher la partie touchée. Un membre, si la cible combat encore, avec { $limb } % de chance par dixième des PV max qu'il enlève : elle sort vivante, mutilée à vie. La tête, avec { $head } % par dixième, ou { $fatal } % sur le coup qui la met à 0 PV : elle meurt. Le corps, jamais.
+wiki-calc-pierce = Un coup perforant ignore { $ignored } % de la défense de la cible. S'il ne met pas fin au combat, il la paralyse avec { $chance } % de chance par dixième des PV max qu'il enlève : pendant { $seconds } s, elle ne peut ni agir ni bouger, mais reste exposée aux coups. Il n'étourdit pas et ne tranche rien.
 wiki-calc-bleed = Un coup qui porte fait saigner la partie touchée avec la chance de saignement de la capacité, si elle ne saigne pas déjà : { $percent } % des PV max par seconde (au moins 1), pendant { $head } s à la tête, { $body } s au corps, { $arm } s à un bras, { $leg } s à une jambe. Les saignements s'additionnent et peuvent tuer.
 wiki-calc-form-risk = Risque = base × (1 + { $k } × (1 - forme / 100)) : à forme 0, le risque de blessure ou de maladie est multiplié par { $max }.
 wiki-calc-form-events = Forme, sur 100 : -{ $fight } par combat, -{ $title } par défense de titre, -{ $melee } par mêlée, -{ $training } par semaine d'entraînement, +{ $rest } par semaine de repos.
@@ -1063,6 +1071,7 @@ out-count-severed = { $count ->
 feed = Déroulé
 feed-hit = { $caster } : { $spell } sur { $target }, -{ $damage } PV
 feed-hit-part = { $caster } : { $spell } sur { $target }, -{ $damage } PV ({ $part })
+feed-caught = { $caster } : { $spell } sur { $target }, touché
 feed-miss = { $caster } : { $spell } sur { $target }, raté
 feed-blast = Une mine frappe { $target }, -{ $damage } PV
 feed-trap = Un piège mord { $target }, -{ $damage } PV
@@ -1070,8 +1079,12 @@ feed-trapped = { $percent ->
         [0] { $who } est retenu.
        *[other] { $who } est pris au piège : +{ $percent } % de dégâts subis.
     }
+feed-pulled = { $caster } ramène { $target } vers soi.
+feed-rushed = { $caster } se rue sur { $target }.
+feed-rush-stopped = { $caster } se rue sur { $target }, sans arriver jusque-là.
 feed-freed = { $who } se dégage.
 feed-poisoned = { $who } est empoisonné : -{ $percent } % de PV par seconde.
+feed-paralysed = { $who } est paralysé.
 feed-bleeding = { $who } saigne ({ $part }).
 feed-blinded = { $who } est aveuglé : -{ $percent } % de précision.
 feed-stunned = { $who } est étourdi.
@@ -1086,7 +1099,9 @@ popup-miss = raté
 popup-bleeding = saigne
 popup-blinded = aveuglé
 popup-trapped = piégé
+popup-pulled = ramené
 popup-poisoned = empoisonné
+popup-paralysed = paralysé
 popup-stunned = étourdi
 popup-knocked-out = K.-O.
 popup-gave-up = abandonne
@@ -1101,6 +1116,7 @@ state-trapped = { $percent ->
        *[other] Pris au piège : +{ $percent } % de dégâts subis, { $seconds } s
     }
 state-poisoned = Empoisonné : -{ $percent } % de PV par seconde, { $seconds } s
+state-paralysed = Paralysé, { $seconds } s
 state-stunned-hint = À terre : n'agit pas et ne peut pas être touché. S'il ne se relève pas, il est mis K.-O.
 state-bleeding-hint = Cette partie du corps perd des PV chaque seconde, jusqu'à la fin du saignement.
 state-blinded-hint = Ses attaques touchent moins souvent. Les pertes de précision s'additionnent.
@@ -1109,6 +1125,7 @@ state-trapped-hint = { $percent ->
        *[other] Pris au piège : il ne peut ni agir ni bouger et subit { $percent } % de dégâts en plus. Le premier coup qui lui ôte des PV le libère.
     }
 state-poisoned-hint = Perd une part de ses PV max chaque seconde, jusqu'à la fin du poison.
+state-paralysed-hint = Ne peut ni agir ni bouger, mais reste exposé aux coups, qui ne le libèrent pas.
 final-duel = Duel final
 elimination-next = Élimination dans { $seconds } s : { $out ->
         [1] 1 combattant sort
@@ -1137,6 +1154,7 @@ title-quit = Quitter
 new-continent = Continent
 new-culture = Culture
 new-name = Nom du club
+new-colour = Couleur du club
 new-wealth = Commencer avec :
 game = Partie
 main-menu = Menu principal
@@ -1154,10 +1172,14 @@ effects = Effets
 class-gladiateur = Gladiateur
 class-maitre-terrain = Maître du terrain
 class-chasseur = Chasseur
+class-retiaire = Rétiaire
+class-pugiliste = Pugiliste
 
 weapon-sword = Épée
 weapon-rune-dagger = Dague runique
 weapon-bow = Arc
+weapon-trident = Trident
+weapon-cestus = Cestes
 weapon-shield = Bouclier
 loadout-sword-shield = Épée et bouclier
 loadout-two-swords = Double épée
@@ -1165,6 +1187,10 @@ loadout-dagger-shield = Dague et bouclier
 loadout-two-daggers = Double dague
 loadout-heavy-bow = Arc lourd
 loadout-light-bow = Arc léger
+loadout-trident-net = Trident et filet
+loadout-trident-dagger = Trident et dague
+loadout-leaded-cestus = Cestes plombés
+loadout-leather-cestus = Cestes de cuir
 
 colosseum-arles = Arles
 colosseum-rome = Rome

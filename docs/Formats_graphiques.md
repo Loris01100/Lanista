@@ -28,15 +28,15 @@ Une spritesheet de **4 colonnes × 4 lignes, 128 × 128 px** : une ligne par ani
 | 1 | `move` | Déplacement | 0,1 s | oui |
 | 2 | `attack` | Attaque ou sort | 0,06 s | non, l'impact est la 3ᵉ image |
 | 3 | `death` | Mort | 0,15 s | non, la dernière image est le corps au sol |
-| 4 | `throw` | Lancer d'une mine ou d'un piège, facultatif | 0,06 s | non, l'impact est la 3ᵉ image |
+| 4 | `throw` | Lancer d'une mine, d'un piège ou d'un filet, ou ruée ; facultatif | 0,06 s | non, l'impact est la 3ᵉ image |
 
 Les durées sont celles du jeu ; les mettre aussi dans Aseprite pour que l'aperçu soit fidèle.
 
-La 5ᵉ ligne n'existe que dans les dessins d'une apparence qui lance (`throws` dans `art/scripts/fighter_looks.lua`) : ses feuilles font alors **128 × 160 px**, sur 20 images. Le jeu la montre quand le combattant pose une mine ou un piège (événement `Lay`, `Look::throwing`). Une apparence sans elle montre l'attaque à la place, et le jeu le voit à la hauteur de ses dessins (`fighter_sprite::shown_frame`).
+La 5ᵉ ligne n'existe que dans les dessins d'une apparence qui lance ou se rue (`throws` dans `art/scripts/fighter_looks.lua`) : ses feuilles font alors **128 × 160 px**, sur 20 images. Le jeu la montre quand le combattant pose une mine ou un piège (événement `Lay`), lance un filet (un sort qui ne fait que retenir) ou se rue sur sa cible (`rushes` dans `data/classes.ron`) : `Look::special`. Une apparence sans elle montre l'attaque à la place, et le jeu le voit à la hauteur de ses dessins (`fighter_sprite::shown_frame`).
 
 ### Calques
 
-Le personnage est découpé en calques superposés, un fichier par calque. Chaque classe peut avoir son propre jeu de calques, son **apparence** (`classes` dans `appearance`, `data/fighter.ron`, par clé de classe) ; une classe sans la sienne prend l'apparence commune (`layers`, variante `build`). Chaque calque y a un nom, une teinte (`paint` : `Skin` pour la peau, `Hair` pour les cheveux, `Tunic` pour la tunique, plus tard la couleur du club, ou `Plain`, dessiné dans ses propres couleurs), la partie du corps qu'il suit (`part` : il disparaît avec elle) et, pour l'armement, la main secondaire avec laquelle il est dessiné (`with` : `Shield` ou `Weapon`, selon l'équipement du combattant dans `data/classes.ron`) ou la configuration dans laquelle il l'est (`loadout` : la clé d'une des `loadouts` de sa classe, par exemple l'arc lourd ou l'arc léger du chasseur ; le combattant de combat la garde dans `Fighter::loadout`).
+Le personnage est découpé en calques superposés, un fichier par calque. Chaque classe peut avoir son propre jeu de calques, son **apparence** (`classes` dans `appearance`, `data/fighter.ron`, par clé de classe) ; une classe sans la sienne prend l'apparence commune (`layers`, variante `build`). Chaque calque y a un nom, une teinte (`paint` : `Skin` pour la peau, `Hair` pour les cheveux, `Tunic` pour la tunique, à la couleur du club, ou `Plain`, dessiné dans ses propres couleurs), la partie du corps qu'il suit (`part` : il disparaît avec elle) et, pour l'armement, la main secondaire avec laquelle il est dessiné (`with` : `Shield` ou `Weapon`, selon l'équipement du combattant dans `data/classes.ron`) ou la configuration dans laquelle il l'est (`loadout` : la clé d'une des `loadouts` de sa classe, par exemple l'arc lourd ou l'arc léger du chasseur ; le combattant de combat la garde dans `Fighter::loadout`).
 
 Apparence commune :
 
@@ -100,9 +100,41 @@ Chasseur (`chasseur`) : capuche à la couleur du club, qui couvre les cheveux, e
 | `bow_light` (arc court, corde, flèche ; avec `light-bow`) | 11 | non | |
 | `arm_front` | 12 | peau | manche et brassard |
 
+Rétiaire (`retiaire`) : un pêcheur, tête nue sous un bandeau à la couleur du club, petite épaulière de cuir et brassard au bras du trident, ceinture de corde, pagne à la couleur du club, pieds nus, corde aux chevilles et à l'autre poignet. Il tient un trident à barbelures dans la main avant et, dans la main arrière, le filet (`trident-net`) ou une dague, le filet alors plié à la ceinture (`trident-dagger`). Chaque équipement a son attaque, donc ses calques de bras et de trident : coup de trident d'un côté, coup de dague de l'autre, trident ramené en arrière. Le lancer (5ᵉ ligne), le même pour les deux, jette le filet de la main arrière. Dans le tableau, `*` vaut `net` (avec `trident-net`) ou `dagger` (avec `trident-dagger`).
+
+| Calque | Ordre de dessin | Teinté | Détail non teinté |
+| --- | --- | --- | --- |
+| `leg_back` | 1 | peau | corde de la cheville |
+| `arm_back_*` (bras arrière, derrière le corps) | 2 | peau | corde du poignet |
+| `net` (filet en main ; avec `trident-net`) | 3 | non | |
+| `dagger` (dague, ou filet pendant le lancer ; avec `trident-dagger`) | 4 | non | |
+| `body` (torse nu) | 5 | peau | cicatrice |
+| `leg_front` | 6 | peau | corde de la cheville |
+| `loincloth` (pagne) | 7 | tunique | ceinture de corde |
+| `net_belt` (filet plié ; avec `trident-dagger`) | 8 | non | |
+| `head` (visage et cou) | 9 | peau | œil, bouche |
+| `hair` (cheveux) | 10 | cheveux | |
+| `headband` (bandeau) | 11 | tunique | |
+| `reach_*` (bras arrière, quand il passe devant le corps) | 12 | peau | corde du poignet |
+| `trident_*` | 13 | non | |
+| `arm_front_*` | 14 | peau | épaulière, brassard |
+
+Pugiliste (`pugiliste`) : un lutteur au crâne rasé, sauf une mèche nouée derrière par un ruban à la couleur du club, torse nu, pagne court à la couleur du club noué sur la hanche, pieds nus, avant-bras bandés de lin jusqu'aux cestes : plaques d'acier sur les phalanges (`leaded-cestus`) ou cuir uni (`leather-cestus`). Chaque équipement a son attaque, donc ses calques de bras : uppercut du bras avant avec les cestes plombés, direct du bras arrière puis du bras avant avec ceux de cuir. Sa 5ᵉ ligne est la ruée, la même pour les deux : ramassé, il bondit penché en avant, le poing tendu. Il n'a pas de calque de cheveux. Dans le tableau, `*` vaut `leaded` ou `leather`.
+
+| Calque | Ordre de dessin | Teinté | Détail non teinté |
+| --- | --- | --- | --- |
+| `leg_back` | 1 | peau | |
+| `arm_back_*` | 2 | peau | bandages, ceste |
+| `body` (torse nu) | 3 | peau | |
+| `leg_front` | 4 | peau | |
+| `loincloth` (pagne) | 5 | tunique | |
+| `head` (visage, cou et crâne rasé) | 6 | peau | œil, bouche, cicatrice |
+| `ribbon` (ruban) | 7 | tunique | mèche de cheveux |
+| `arm_front_*` | 8 | peau | bandages, ceste |
+
 - Une seule teinte par fichier : la tête et les cheveux sont donc deux calques, et ce qui, sur un calque, n'a pas sa teinte (une jambe nue sous la tunique, un col…) va dans un autre calque ou dans le fichier de détail.
-- Chaque calque de corps, de membre et d'arme est une feuille complète de 128 × 128 px (128 × 160 avec le lancer) sur la même grille, transparente hors de sa partie.
-- Les calques de tête (`part: Head` : tête, cheveux, crête) sont chacun **une seule image de 32 × 32 px** par variante, placée comme dans l'image de repos. Le jeu les décale et les tourne image par image autour du cou pour suivre le corps : le point de rotation (`head_pivot`) et, pour chacune des 20 images (les 4 dernières, celles du lancer, ne servent qu'aux apparences qui l'ont), le décalage en pixels et l'angle en degrés dans le sens horaire (`head_frames`) sont dans `appearance`, dans `data/fighter.ron`. Une nouvelle carrure dont le cou bouge autrement demande d'y reporter ses valeurs.
+- Chaque calque de corps, de membre et d'arme est une feuille complète de 128 × 128 px (128 × 160 avec la 5ᵉ ligne) sur la même grille, transparente hors de sa partie.
+- Les calques de tête (`part: Head` : tête, cheveux, crête) sont chacun **une seule image de 32 × 32 px** par variante, placée comme dans l'image de repos. Le jeu les décale et les tourne image par image autour du cou pour suivre le corps : le point de rotation (`head_pivot`) et, pour chacune des 20 images (les 4 dernières, celles de la 5ᵉ ligne, ne servent qu'aux apparences qui l'ont), le décalage en pixels et l'angle en degrés dans le sens horaire (`head_frames`) sont dans `appearance`, dans `data/fighter.ron`. Une nouvelle carrure dont le cou bouge autrement demande d'y reporter ses valeurs.
 - « Avant » et « arrière » sont vus du combattant tourné vers la droite. Le côté anatomique (gauche ou droit, main dominante) est géré par le jeu. L'arme principale est dans la main avant, le bouclier ou la seconde arme dans la main arrière.
 - Le jeu dessine une classe avec l'apparence commune tant que tous les calques de la sienne ne sont pas dans `assets/fighters/`.
 - Les scripts Aseprite lisent les calques de chaque apparence dans `art/scripts/fighter_looks.lua`, à tenir identique à `data/fighter.ron`.
@@ -112,7 +144,9 @@ Chasseur (`chasseur`) : capuche à la couleur du club, qui couvre les cheveux, e
 - Une variante par **forme** seulement (chauve, cheveux courts, longs, crête…), jamais une par couleur.
 - Les parties qui changent de couleur (peau, cheveux, tunique) sont dessinées en **niveaux de gris clairs**. Le jeu multiplie le dessin par une couleur : le blanc donne la couleur pure, les gris ses ombres.
 - La teinte s'applique à tout un fichier. Ce qui garde sa couleur (yeux, métal, cuir, contours sombres) va dans un **fichier de détail non teinté** du même calque, suffixé `_detail`.
-- Pour débuter : 2 formes de cheveux et 3 teintes.
+- Pour débuter : 2 formes de cheveux, 3 teintes de cheveux et 3 de peau.
+- La tunique a la **couleur du club** (`tunics` dans `appearance`, `data/fighter.ron`) : d'abord le tissu écru, porté par les combattants sans club, puis les 10 couleurs des clubs. Le joueur choisit la sienne à la création du club et aucun rival ne la porte ; deux clubs rivaux d'un même continent n'en partagent une qu'une fois toutes prises. Dans un combat, chacun garde la sienne : l'adversaire d'un duel n'a donc jamais celle du joueur, mais deux rivaux d'une mêlée peuvent avoir la même.
+- Une couleur ajoutée va à la fin de la liste (les sauvegardes gardent son rang) et doit se distinguer des autres, du sable et de la peau, de jour comme de nuit.
 
 ### Fichiers
 
@@ -124,7 +158,7 @@ assets/fighters/<calque>/<variante>_detail.png   non teinté, facultatif
 
 La variante d'un calque est la clé de la classe pour une apparence de classe (`gladiateur`), la carrure pour l'apparence commune (`build` dans `data/fighter.ron`, `average` pour l'instant), et la forme pour les cheveux (`hair`). Exemples : `assets/fighters/head/average.png`, `assets/fighters/head/average_detail.png` (les yeux), `assets/fighters/hair/long.png`, `assets/fighters/shield/gladiateur.png`.
 
-Les calques de l'apparence commune sont **provisoires** : des formes simples en gris clair (carrure `average`, cheveux `short` et `long`), générées par un script en attendant les vrais dessins, qui les remplacent sous les mêmes noms. Ceux du gladiateur, du maître du terrain et du chasseur sont dessinés par `art/scripts/draw_gladiator.lua`, `art/scripts/draw_maitre_terrain.lua` et `art/scripts/draw_chasseur.lua` (voir « Aseprite »), des bases à reprendre à la main.
+Les calques de l'apparence commune sont **provisoires** : des formes simples en gris clair (carrure `average`, cheveux `short` et `long`), générées par un script en attendant les vrais dessins, qui les remplacent sous les mêmes noms. Ceux du gladiateur, du maître du terrain, du chasseur, du rétiaire et du pugiliste sont dessinés par `art/scripts/draw_gladiator.lua`, `art/scripts/draw_maitre_terrain.lua`, `art/scripts/draw_chasseur.lua`, `art/scripts/draw_retiaire.lua` et `art/scripts/draw_pugiliste.lua` (voir « Aseprite »), des bases à reprendre à la main.
 
 ### Personnages uniques
 
@@ -136,20 +170,48 @@ Un personnage unique est dessiné à la main, sans calques générés ni teintes
 
 ## Arènes
 
-- Sol d'un duel : une image par type d'arène, à 20 px/m : 20 × 20 m, soit **400 × 400 px**, pour le sable et les piliers ; 8 × 6 m, soit **160 × 120 px**, pour l'arène étroite (`arenas` dans `data/combat.ron`).
-- En mêlée, le sol grandit avec le nombre de combattants (30 m² chacun, `melee` dans `data/combat.ron`) : environ 24,5 m de côté à 20, soit près de 490 px, piliers compris. Le sol d'une mêlée doit donc se répéter ou s'étirer sans se voir, ou exister en plusieurs tailles.
-- Autour du sol, le jeu montre 1 m de marge puis des gradins jusqu'au bord de l'écran, dont la largeur dépend de l'écran et de l'agrandissement (64 × 40 m en tout sur un écran de 1280 × 800 px, autour d'un duel de 20 m). Les gradins sont une **texture répétable**, par exemple 64 × 64 px.
+Le décor d'un combat (`crates/lanista/src/arena_scene.rs`) dépend de son colisée et de son enjeu (`Setting`) :
+
+- le **continent** donne les couleurs : sable, pierre, bois, bannières et habits de la foule ;
+- le **prestige** donne la construction : en bois, aux gradins clairsemés, au prestige 1 ; en pierre, pleine et pavoisée, à partir du prestige 2 (`STONE_PRESTIGE`) ;
+- un **combat de titre** se joue la nuit, aux torches, bannières dehors même dans un petit colisée. La nuit n'a pas de dessins à elle : le jeu assombrit le décor (`NIGHT`) et pose les torches et leur lumière ; les combattants gardent leurs couleurs.
+
+Une planche par continent et par construction, `assets/arenas/<continent>_<wood|stone>.png` (sources dans `art/arenas/`), de **160 × 712 px**. Tout s'y répète sur 160 px (8 m), bord à bord, sauf les pièces du bas ; les places sont les constantes en tête d'`arena_scene.rs` :
+
+| Place (x, y) | Taille | Dessin |
+| --- | --- | --- |
+| 0, 0 | 160 × 160 | sable ; ses taches restent discrètes, sinon la répétition se voit |
+| 0, 160 | 160 × 160 | sable profond, qui ralentit : ses vaguelettes le font reconnaître sans la couleur |
+| 0, 320 | 160 × 36 | mur du fond, vu de face, son faîte sur les 6 premiers pixels |
+| 0, 356 | 160 × 10 | faîte du mur de devant |
+| 0, 366 | 160 × 15, 4 fois | rangées de gradins au-dessus du sol, l'arène en bas |
+| 0, 426 | 160 × 15, 4 fois | rangées en dessous, l'arène en haut |
+| 0, 486 | 15 × 160, 4 fois | rangées à gauche, l'arène à droite |
+| 60, 486 | 15 × 160, 4 fois | rangées à droite, l'arène à gauche |
+| 120, 486 | 10 × 160 | faîte des murs de côté |
+| 130, 486 et 145, 486 | 15 × 15 | escaliers des rangées du haut et du bas, puis des côtés |
+| 0, 646 | 56 × 66 | pilier de 1,2 m de rayon, son centre en (24, 38), son ombre comprise |
+| 56, 646 | 40 × 36 | porte dans le mur du fond |
+| 56, 682 | 40 × 12 | porte dans le mur de devant, vue d'en haut |
+| 96, 646 | 14 × 23 | bannière |
+
+Une pièce ne déborde jamais sur sa voisine. Communs à toutes les arènes : `shadow.png` (32 × 32 px, l'ombre d'un combattant debout, dans sa case), `torch.png` (4 images de 12 × 24 px) et `glow.png` (200 × 200 px, la lumière d'une torche).
+
+Le sol prend la taille de l'arène (`arenas` et `melee` dans `data/combat.ron` : 20 × 20 m, 8 × 6 m, environ 24,5 m de côté dans une mêlée à 20). Les gradins vont jusqu'au bord de l'écran, de plus en plus sombres.
+
+Première version par `art/scripts/draw_arenas.lua` (`Aseprite.exe -b --script art/scripts/draw_arenas.lua`), qui remplace toutes les sources et tous les PNG. Un nouveau continent est une entrée de `CONTINENTS`. Une planche reprise à la main s'exporte par File > Export As.
 
 ## Effets
 
 - Tache de sang : 1,4 m de diamètre, environ **28 × 28 px**. Le jeu la fait grandir.
 - Projectiles et sorts : cases de 16 × 16 ou 32 × 32 px, même échelle.
+- Filet du rétiaire (`assets/effects/net.png`, source `art/effects/net.aseprite`) : deux cases de **32 × 32 px** côte à côte, ouvert en vol, puis retombé sur un combattant ; le jeu dessine la seconde par-dessus la cible retenue, donc les mailles restent ouvertes. Première version par `art/scripts/draw_net.lua` (`Aseprite.exe -b --script art/scripts/draw_net.lua`), qui remplace la source et le PNG.
 - Mine au sol : 0,6 m de diamètre (`radius` de `mines` dans `data/combat.ron`), soit une case de **16 × 16 px**, en deux images : posée, puis armée. Le jeu la dessine pour l'instant en cercles. Son explosion : 3 m de diamètre (`blast_radius`), soit **64 × 64 px**, à venir.
 
 ## Interface
 
 - L'interface (egui) est conçue pour 800 px de haut et agrandie au-delà ; icônes de 16 ou 32 px.
-- Le portrait de la fiche combattant réutilise les calques de tête, agrandis ×4.
+- Portraits des combattants (`crates/lanista/src/portrait.rs`) : les dessins du combat, sur un carré de bois clair, agrandis d'un facteur entier. En entier et animés au repos : ×5 sur la fiche, ×3 sur les cartes de la liste et du marché (à 800 px de haut). En buste et immobiles dans les lignes du marché, ×2 : le jeu y montre le haut de l'image de repos, environ 20 px de large centrés dans la case, donc la tête et les épaules doivent y tenir.
 - Polices : TTF ou OTF.
 - Cadres (`assets/ui/`, `wood.png` pour les fenêtres du combat, `parchment.png` pour le journal) : PNG découpé en 9 (« 9-slice ») de **24 × 24 px**, bordure de **8 px** de chaque côté (`theme::FRAME_BORDER`). Les coins gardent leur taille ; les bords et le centre sont étirés, donc un bord ne doit varier que perpendiculairement à sa longueur, et le centre rester uni.
 - Plaque des étiquettes (`assets/ui/plaque.png`) : même découpe en 9, **16 × 16 px**, bordure de **4 px** (`theme::PLAQUE_BORDER`), sans couleur : une seule plaque sombre, incrustée dans le bois, pour toutes les étiquettes.
@@ -182,6 +244,10 @@ Pour le gladiateur, `draw_gladiator.lua` dessine une première version sur le `g
 
 `draw_chasseur.lua` fait de même pour le chasseur sur `chasseur.aseprite` (gabarit avec l'apparence `chasseur`, qui crée les 20 images) : les deux arcs, chacun sur son calque, la corde tendue jusqu'à la main arrière et la flèche encochée pendant l'attaque, le piège dans la main puis en vol pendant le lancer. Sans l'interface : `Aseprite.exe -b art/fighters/chasseur.aseprite --script-param save=yes --script art/scripts/draw_chasseur.lua`, puis `export_fighter.lua`.
 
+`draw_retiaire.lua` fait de même pour le rétiaire sur `retiaire.aseprite` (gabarit avec l'apparence `retiaire`, 20 images), sans toucher aux cheveux, communs à toutes les apparences. Sans l'interface : `Aseprite.exe -b art/fighters/retiaire.aseprite --script-param save=yes --script art/scripts/draw_retiaire.lua`, puis `export_fighter.lua`.
+
+`draw_pugiliste.lua` fait de même pour le pugiliste sur `pugiliste.aseprite` (gabarit avec l'apparence `pugiliste`, 20 images). Sans l'interface : `Aseprite.exe -b art/fighters/pugiliste.aseprite --script-param save=yes --script art/scripts/draw_pugiliste.lua`, puis `export_fighter.lua`.
+
 ### Exporter
 
 Le script `art/scripts/export_fighter.lua` exporte d'un coup le fichier ouvert, apparence tirée du nom du fichier : chaque calque vers `assets/fighters/<calque>/<apparence>.png`, chaque calque `_detail` non vide vers `<apparence>_detail.png` (un calque de détail vidé supprime l'ancien fichier), les calques de tête depuis la première image, les cheveux sous leur forme (retenue sur le calque `hair` par `fighter_template.lua`). Il exporte des feuilles de 5 lignes pour un fichier de 20 images, et refuse un fichier dont le nombre d'images ne va pas avec `throws` dans `fighter_looks.lua`. Il ignore les calques dont le nom commence par `_` et signale ceux qu'il ne connaît pas ou qui sont vides. À la main sinon, File > Export Sprite Sheet, une exportation par calque :
@@ -195,4 +261,4 @@ Pour la tête et les cheveux, exporter seulement la première image des calques 
 
 ## Agrandissement
 
-Le combat en grand est agrandi d'un facteur entier, le plus grand qui montre toute l'arène et sa marge (`reesch::pixel_view`) : chaque pixel d'un dessin couvre le même nombre de pixels d'écran. Autour d'un duel de 20 m, cela donne ×1 sur un écran de 800 px de haut (Steam Deck), ×2 en 1080p et ×3 en 1440p ; le reste de l'écran montre plus de gradins. Un écran trop petit pour montrer l'arène à ×1 la réduit sans facteur entier, comme les vignettes de la vue multi-combats. Cela ne change rien aux dessins.
+Le combat en grand est agrandi d'un facteur entier, le plus grand qui montre les combattants encore debout entre les panneaux (`lanista::fight_camera`) : une fois la caméra posée, chaque pixel d'un dessin couvre le même nombre de pixels d'écran. Un duel sur 20 m va de ×2, de loin, à ×3, au contact, sur un écran de 800 px de haut (Steam Deck), et de ×2 à ×4 en 1080p ; une mêlée à 20 part de ×1. Le reste de l'écran montre plus de gradins. Un écran trop petit pour montrer l'arène à ×1 la réduit sans facteur entier, comme les vignettes de la vue multi-combats. Cela ne change rien aux dessins.

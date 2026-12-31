@@ -2,7 +2,8 @@
 -- them: keep both the same. `head` layers are one 32 x 32 image that the game moves
 -- with the head; the `hair` layer is saved under the hair shape, the others under the
 -- look's name. `average` is the common look, a class's own look is named after its key.
--- `throws` gives a look the fifth animation, the throw of a mine or a trap.
+-- `throws` gives a look the fifth animation: the throw of a mine, a trap or a net, or a
+-- rush.
 -- Read by fighter_template.lua and export_fighter.lua; running it does nothing.
 return {
   average = {
@@ -55,5 +56,39 @@ return {
     { name = "bow_heavy" },
     { name = "bow_light" },
     { name = "arm_front" },
+  },
+  retiaire = {
+    throws = true,
+    { name = "leg_back" },
+    { name = "arm_back_net" },
+    { name = "arm_back_dagger" },
+    { name = "net" },
+    { name = "dagger" },
+    { name = "body" },
+    { name = "leg_front" },
+    { name = "loincloth" },
+    { name = "net_belt" },
+    { name = "head", head = true },
+    { name = "hair", head = true },
+    { name = "headband", head = true },
+    { name = "reach_net" },
+    { name = "reach_dagger" },
+    { name = "trident_net" },
+    { name = "trident_dagger" },
+    { name = "arm_front_net" },
+    { name = "arm_front_dagger" },
+  },
+  pugiliste = {
+    throws = true,
+    { name = "leg_back" },
+    { name = "arm_back_leaded" },
+    { name = "arm_back_leather" },
+    { name = "body" },
+    { name = "leg_front" },
+    { name = "loincloth" },
+    { name = "head", head = true },
+    { name = "ribbon", head = true },
+    { name = "arm_front_leaded" },
+    { name = "arm_front_leather" },
   },
 }

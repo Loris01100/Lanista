@@ -1,16 +1,19 @@
 //! The game: the main menu, then one club managed week after week, its fights
 //! watched on screen.
 
+mod arena_scene;
 mod bug_report;
 mod club_screen;
 mod combat_screen;
 mod debug;
 mod entrance;
 mod fatal_blow;
+mod fight_camera;
 mod fight_view;
 mod fighter_sprite;
 mod lang;
 mod options;
+mod portrait;
 mod saves;
 mod texts;
 mod theme;
@@ -91,6 +94,16 @@ async fn main() {
     for path in &optional {
         let _ = assets.load_texture(path).await;
     }
+    for path in &arena_scene::texture_paths() {
+        assets
+            .load_texture(path)
+            .await
+            .unwrap_or_else(|e| panic!("load the arena drawing {path}: {e}"));
+    }
+    assets
+        .load_texture(fight_view::NET)
+        .await
+        .expect("load the net");
     for sound in [HIT_SOUND, DEATH_SOUND, MUSIC] {
         assets.load_sound(sound).await.expect("load a sound");
     }

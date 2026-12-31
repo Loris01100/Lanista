@@ -84,6 +84,26 @@ fn staffed(state: &GameState, club: usize, data: &DesignData) -> bool {
         || rivals::staff_moves(staff, money, rules, &state.staff_market).is_empty()
 }
 
+/// Every fighter in activity wears its club's colour, or none on the market, and no open
+/// rival club has the player's.
+fn assert_colours_worn(state: &GameState, week: u64) {
+    let wear = |fighters: &[CareerFighter], colour: u32| {
+        for f in fighters.iter().filter(|f| f.status == Status::Active) {
+            let Appearance::Layered { tunic, .. } = f.appearance else {
+                continue;
+            };
+            assert_eq!(tunic, colour, "week {week}: {:?}", f.name);
+        }
+    };
+    wear(&state.fighters, state.tunic);
+    wear(&state.free_agents, UNDYED);
+    for rival in &state.rivals {
+        wear(&rival.fighters, rival.tunic);
+        assert_ne!(rival.tunic, state.tunic);
+        assert_ne!(rival.tunic, UNDYED);
+    }
+}
+
 /// Every fighter in activity has a name, and no two share it.
 fn assert_names_apart(state: &GameState, week: u64) {
     let rivals = state.rivals.iter().flat_map(|r| &r.fighters);
@@ -219,7 +239,8 @@ fn three_seasons_where_the_player_builds_a_renowned_school_and_loses_it_while_ri
 #[test]
 fn three_seasons_live_without_the_player() {
     let data = DesignData::load().unwrap();
-    let mut state = GameState::new(8, &data);
+    // About one world in ten sees no club closed in three seasons: not this one.
+    let mut state = GameState::new(9, &data);
     state.fighters[0].status = Status::Retired;
     let start = state.clone();
     let season = u64::from(data.calendar.season_weeks());
@@ -244,6 +265,7 @@ fn three_seasons_live_without_the_player() {
             );
         }
         assert_names_apart(&state, week);
+        assert_colours_worn(&state, week);
         if week % season == 0 {
             let rosters = state.rosters();
             let firsts: Vec<Contender> = state

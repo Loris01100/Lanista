@@ -8,12 +8,12 @@ use lanista_core::fighter::appearance::{
     Appearance, AppearanceRules, LayerRule, Paint, Part, Tint,
 };
 use lanista_core::fighter::equipment::OffHand;
-use lanista_core::fighter::injury::{Location, Side};
+use lanista_core::fighter::injury::{self, Injury, Location, Side};
 use macroquad::prelude::*;
 use reesch::{Assets, SpriteSheet};
 
 /// The spritesheet grid of every layer: 4 animations of 4 images of 32 × 32 px, and a
-/// fifth, the throw, in the drawings of a look that has one.
+/// fifth, a throw or a rush, in the drawings of a look that has one.
 pub const SHEET: SpriteSheet = SpriteSheet {
     columns: 4,
     frame_width: 32.0,
@@ -23,12 +23,14 @@ pub const SHEET: SpriteSheet = SpriteSheet {
 pub const PIXELS_PER_METRE: f32 = 20.0;
 /// Drawn size of a fighter, in meters (its body is 1 m wide): 32 px.
 pub const SPRITE_SIZE: f32 = 1.6;
+/// Seconds each image at rest is shown.
+pub const IDLE_SECONDS: f32 = 0.25;
 /// Pixels on a side of a fighter's image.
 const PIXELS: f32 = 32.0;
-/// Images from an attack's to the throw's, a row of the same length further down.
-const THROW_OFFSET: u16 = 2 * 4;
-/// Pixel height of the drawings of a look with the throw: five rows.
-const THROW_HEIGHT: f32 = 5.0 * PIXELS;
+/// Images from an attack's to the fifth row's, two rows of the same length further down.
+const SPECIAL_OFFSET: u16 = 2 * 4;
+/// Pixel height of the drawings of a look with the fifth row.
+const SPECIAL_HEIGHT: f32 = 5.0 * PIXELS;
 
 /// A layer's drawing: `fighters/<layer>/<variant>.png`.
 fn layer_path(layer: &str, variant: &str) -> String {
@@ -114,9 +116,9 @@ pub struct Placement {
     pub y: f32,
     /// The spritesheet image to show.
     pub frame: u16,
-    /// Throwing a mine or a trap: an attack image is shown from the throw's row if
-    /// the look has one.
-    pub throwing: bool,
+    /// Throwing a mine, a trap or a net, or rushing: an attack image is shown from the
+    /// fifth row if the look has one.
+    pub special: bool,
     /// Facing left.
     pub flip_x: bool,
     /// Brightness, from 0 to 1: dimmer once dead.
@@ -145,17 +147,28 @@ impl Missing {
     /// What `fighter` has lost, drawn facing left if `flip_x`.
     #[must_use]
     pub fn of(fighter: &Fighter, flip_x: bool) -> Self {
+        Self::facing(flip_x, |part| fighter.has_lost(part))
+    }
+
+    /// What a fighter out of a fight has lost, by its `injuries`, drawn facing right.
+    #[must_use]
+    pub fn from_injuries(injuries: &[Injury]) -> Self {
+        Self::facing(false, |part| injury::has_lost(injuries, part))
+    }
+
+    /// The parts `lost`, drawn facing left if `flip_x`.
+    fn facing(flip_x: bool, lost: impl Fn(Location) -> bool) -> Self {
         let (front, back) = if flip_x {
             (Side::Left, Side::Right)
         } else {
             (Side::Right, Side::Left)
         };
         Self {
-            head: fighter.has_lost(Location::Head),
-            arm_front: fighter.has_lost(Location::Arm(front)),
-            arm_back: fighter.has_lost(Location::Arm(back)),
-            leg_front: fighter.has_lost(Location::Leg(front)),
-            leg_back: fighter.has_lost(Location::Leg(back)),
+            head: lost(Location::Head),
+            arm_front: lost(Location::Arm(front)),
+            arm_back: lost(Location::Arm(back)),
+            leg_front: lost(Location::Leg(front)),
+            leg_back: lost(Location::Leg(back)),
         }
     }
 
@@ -233,12 +246,12 @@ pub struct Dress<'a> {
     pub loadout: &'a str,
 }
 
-/// The image shown for `frame`: the throw's instead of an attack's when `throwing`
+/// The image shown for `frame`: the fifth row's instead of an attack's when `special`
 /// with a look that has it.
-fn shown_frame(frame: u16, throwing: bool, has_throw: bool) -> u16 {
+fn shown_frame(frame: u16, special: bool, has_special: bool) -> u16 {
     let attack = 2 * SHEET.columns..3 * SHEET.columns;
-    if throwing && has_throw && attack.contains(&frame) {
-        frame + THROW_OFFSET
+    if special && has_special && attack.contains(&frame) {
+        frame + SPECIAL_OFFSET
     } else {
         frame
     }
@@ -250,12 +263,12 @@ fn shown_frame(frame: u16, throwing: bool, has_throw: bool) -> u16 {
 pub fn draw_fighter(assets: &Assets, rules: &AppearanceRules, who: &Dress, at: &Placement) {
     let look = who.look;
     let (variant, layers) = look_of(assets, rules, who);
-    let has_throw = layers
+    let has_special = layers
         .iter()
         .find(|l| l.part != Part::Head && l.paint != Paint::Hair)
         .and_then(|l| assets.try_texture(&layer_path(&l.name, variant)))
-        .is_some_and(|t| t.height() >= THROW_HEIGHT);
-    let shown = shown_frame(at.frame, at.throwing, has_throw);
+        .is_some_and(|t| t.height() >= SPECIAL_HEIGHT);
+    let shown = shown_frame(at.frame, at.special, has_special);
     let dest = vec2(SPRITE_SIZE, SPRITE_SIZE);
     let (left, top) = (at.x - SPRITE_SIZE / 2.0, at.y - SPRITE_SIZE / 2.0);
     let sheet = |texture: &Texture2D, color: Color| {
@@ -361,6 +374,21 @@ mod tests {
     }
 
     #[test]
+    fn every_class_has_all_its_drawings() {
+        let data = DesignData::load().unwrap();
+        let rules = &data.fighter.appearance;
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        for class in &data.classes {
+            assert!(rules.classes.contains_key(&class.key), "{}", class.key);
+            for (layer, variant) in files(rules, rules.look(&class.key)) {
+                let path = layer_path(layer, variant);
+                assert!(root.join(&path).is_file(), "missing {path}");
+            }
+        }
+        assert!(root.join(crate::fight_view::NET).is_file());
+    }
+
+    #[test]
     fn a_class_waits_for_all_its_drawings_and_its_off_hand_picks_layers() {
         let rules = DesignData::load().unwrap().fighter.appearance;
         // Nothing loaded: the common look, whatever the class.
@@ -386,7 +414,7 @@ mod tests {
     }
 
     #[test]
-    fn a_throw_shows_its_own_row_only_in_a_look_that_has_one() {
+    fn a_throw_or_a_rush_shows_its_own_row_only_in_a_look_that_has_one() {
         // The third attack image, the impact.
         assert_eq!(shown_frame(10, true, true), 18);
         assert_eq!(shown_frame(10, true, false), 10);
@@ -409,6 +437,9 @@ mod tests {
         fighter.severed = Some(Location::Leg(Side::Left));
         let right = Missing::of(&fighter, false);
         assert!(right.arm_front && right.leg_back && !right.arm_back && !right.leg_front);
+        // Out of the fight, only what it had lost before.
+        let sheet = Missing::from_injuries(&fighter.condition.injuries);
+        assert!(sheet.arm_front && !sheet.leg_back);
         assert!(right.hides(Part::ArmFront) && !right.hides(Part::Body));
         assert!(!right.hides(Part::Head));
         let left = Missing::of(&fighter, true);
@@ -436,10 +467,10 @@ mod tests {
         assert_eq!(tints.of(Paint::Plain), (255, 255, 255));
         // Out of the data or unique: the first shape and tints.
         let unknown = Appearance::Layered {
-            hair: 9,
-            skin: 9,
-            hair_tint: 9,
-            tunic: 9,
+            hair: 99,
+            skin: 99,
+            hair_tint: 99,
+            tunic: 99,
         };
         let (shape, tints) = colors(&rules, &unknown);
         assert_eq!(shape, rules.hair[0]);

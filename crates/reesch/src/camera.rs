@@ -16,16 +16,6 @@ pub fn fit_camera(view: Rect) -> Camera2D {
     camera
 }
 
-/// Like `fit_camera`, for pixel art drawn `pixels_per_unit` pixels a world unit: see
-/// `pixel_view`.
-#[must_use]
-pub fn pixel_camera(view: Rect, pixels_per_unit: f32) -> Camera2D {
-    let shown = pixel_view(view, vec2(screen_width(), screen_height()), pixels_per_unit);
-    let mut camera = Camera2D::from_display_rect(shown);
-    camera.zoom.y = -camera.zoom.y;
-    camera
-}
-
 /// The area shown `t` of the way from `from` to `to` (0 to 1, clamped), eased in and
 /// out: a camera moving from one framing to another. Two areas of the screen's aspect
 /// ratio (`fit_view`, `pixel_view`) blend into one of that ratio, which `fit_camera`

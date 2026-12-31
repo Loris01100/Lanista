@@ -6,18 +6,9 @@ Priorité : **P1** à faire avant la sortie, **P2** gros gain pour peu d'effort,
 
 ## 1. Combat
 
-### 1.1 Deux classes de plus (P1)
+### 1.1 Deux classes de plus : fait
 
-Trois classes, c'est peu pour un jeu dont la variété vient des combattants, et aucune n'est contondante depuis le retrait de l'augure : l'étourdissement ne vient plus que de la pierre d'Europe et des mines. Je proposerais deux classes qui remplissent des trous, pas des copies :
-
-- **Rétiaire** (filet et trident, distance moyenne). Comble le vide entre le corps à corps et l'arc.
-  1. *Filet* : lancé à courte portée, retient la cible comme le piège à ours (réutiliser l'effet), mais se voit et s'esquive.
-  2. *Coup de trident* : allonge supérieure à l'épée ; configuration « trident et filet » ou « trident et dague ».
-  3. *Ramener* : tire une cible retenue vers soi.
-  Un nouveau type de dégâts **perforant** (`DamageKind::Piercing`) ignorerait une part de l'armure : il donne enfin un sens au refus de l'armure face à certaines classes.
-- **Pugiliste** (cestes, contondant pur). La classe de l'étourdissement : faibles dégâts, beaucoup d'étourdissements, des K.-O. plutôt que des morts. Donne aux clubs prudents un style qui tue peu, en accord avec le tempérament survivant.
-
-Données dans `data/classes.ron`, textes dans `fr.ftl`, sprites aux formats de `Formats_graphiques.md`. À chaque classe : `batch`, `calibrate`, `compare`, et l'IA apprise à réentraîner (phase 9).
+Le rétiaire et le pugiliste proposés ici sont dans le jeu, voir `Classes.md`.
 
 ### 1.2 La grâce du public, *missio* (P2)
 

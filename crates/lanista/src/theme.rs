@@ -11,6 +11,11 @@ pub const BLOOD: Color32 = Color32::from_rgb(0xC0, 0x3A, 0x30);
 pub const LAUREL: Color32 = Color32::from_rgb(0x7E, 0x9A, 0x48);
 /// Faded blue: morale, the calm traits.
 pub const SEA: Color32 = Color32::from_rgb(0x4E, 0x7C, 0x9A);
+/// A fighter's bars, dark enough for the parchment text over them.
+pub const HP_BAR: Color32 = Color32::from_rgb(0xA0, 0x2C, 0x24);
+pub const MANA_BAR: Color32 = Color32::from_rgb(0x2F, 0x5D, 0x80);
+pub const ENDURANCE_BAR: Color32 = Color32::from_rgb(0x4C, 0x68, 0x28);
+pub const ELEMENTS_BAR: Color32 = Color32::from_rgb(0x74, 0x4C, 0x86);
 const WOOD_DARKEST: Color32 = Color32::from_rgb(0x1A, 0x15, 0x12);
 /// Text on parchment: the newspaper, the calendar's weeks.
 pub const INK: Color32 = WOOD_DARKEST;
@@ -237,6 +242,9 @@ fn icon_atlas(ui: &egui::Context) -> egui::TextureHandle {
     atlas
 }
 
+/// Size of the body text at 100 %, in points.
+pub const BODY_SIZE: f32 = 18.0;
+
 /// Sizes the text styles at `percent` of the theme's; texts drawn at a set size keep it.
 pub fn set_text_size(ui: &egui::Context, percent: u16) {
     let scale = f32::from(percent) / 100.0;
@@ -244,7 +252,7 @@ pub fn set_text_size(ui: &egui::Context, percent: u16) {
         // Valve asks for text of at least 9 px at 1280 × 800; aim well above.
         style.text_styles = [
             (TextStyle::Small, 14.0, FontFamily::Proportional),
-            (TextStyle::Body, 18.0, FontFamily::Proportional),
+            (TextStyle::Body, BODY_SIZE, FontFamily::Proportional),
             (TextStyle::Button, 18.0, FontFamily::Proportional),
             (TextStyle::Heading, 26.0, FontFamily::Name(DISPLAY.into())),
             (TextStyle::Monospace, 16.0, FontFamily::Monospace),
@@ -297,6 +305,20 @@ pub fn apply(ui: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// WCAG's relative luminance.
+    fn luminance(color: Color32) -> f32 {
+        let [r, g, b, _] = egui::Rgba::from(color).to_array();
+        0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+
+    #[test]
+    fn the_text_over_a_bar_reads_whatever_its_colour() {
+        for bar in [HP_BAR, MANA_BAR, ENDURANCE_BAR, ELEMENTS_BAR] {
+            let contrast = (luminance(PARCHMENT) + 0.05) / (luminance(bar) + 0.05);
+            assert!(contrast >= 4.5, "{bar:?}: {contrast}");
+        }
+    }
 
     #[test]
     fn the_theme_is_dark_parchment_on_wood() {

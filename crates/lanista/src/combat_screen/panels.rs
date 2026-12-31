@@ -1,5 +1,5 @@
 //! The panels drawn over a watched fight: the fighters' presentation, the duelists'
-//! card and scoreboard, the feed, the damage popups and the fighter sheets with
+//! card, the timer, the feed, the damage popups and the fighter sheets with
 //! their spells, anatomy and states.
 
 use lanista_core::combat::TICKS_PER_SECOND;
@@ -18,9 +18,8 @@ use crate::texts::{part_injury_text, part_name, record_text};
 use crate::theme;
 
 use super::{
-    CLUB_HURT, CONTROLS, CONTROLS_HEIGHT, CombatScreen, FEED_LINES, FEED_WIDTH, INTRO_HEADINGS,
-    MARGIN, POPUP_SIZE, PRESENTATION_HEIGHT, RESULT_SIZE, SCORE_WIDTH, SHEET_WIDTH,
-    thumbnail_rects,
+    CLUB_HURT, CombatScreen, FEED_LINES, INTRO_HEADINGS, MARGIN, POPUP_SIZE, PRESENTATION_HEIGHT,
+    RESULT_SIZE, SHEET_WIDTH, thumbnail_rects,
 };
 
 impl CombatScreen {
@@ -91,12 +90,10 @@ impl CombatScreen {
     }
 
     /// Top middle, the time left before the time limit of the fight shown big, the next
-    /// elimination of a melee under it; a duel's fighters face to face on each side with
-    /// their bars, the club's on the left.
-    pub(super) fn scoreboard(&self, ui: &egui::Context) {
+    /// elimination of a melee under it.
+    pub(super) fn timer(&self, ui: &egui::Context) {
         let fight = self.fight();
         let arena = &fight.arena;
-        let duel = duelists(fight);
         egui::Window::new(tr!("timer"))
             .title_bar(false)
             .resizable(false)
@@ -104,45 +101,32 @@ impl CombatScreen {
             .frame(egui::Frame::NONE)
             .show(ui, |ui| {
                 theme::Frame::Wood.show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        if let Some([left, _]) = duel {
-                            score(ui, fight, left);
+                    ui.vertical(|ui| {
+                        ui.heading(clock(arena.max_ticks.saturating_sub(arena.tick)));
+                        for line in fight.elimination_lines() {
+                            ui.label(line);
                         }
-                        ui.vertical(|ui| {
-                            ui.heading(clock(arena.max_ticks.saturating_sub(arena.tick)));
-                            for line in fight.elimination_lines() {
-                                ui.label(line);
-                            }
-                        });
-                        if let Some([_, right]) = duel {
-                            score(ui, fight, right);
-                        }
-                    })
+                    });
                 });
             });
     }
 
-    /// The last moments of the fight shown big, under the arena: who hit whom, for how
-    /// much and where, the wounds and falls.
-    pub(super) fn feed(&self, ui: &egui::Context) {
+    /// The last moments of the fight shown big, in the bottom right corner: who hit whom,
+    /// for how much and where, the wounds and falls. Returns the points it takes at the
+    /// bottom of the screen.
+    pub(super) fn feed(&self, ui: &egui::Context) -> f32 {
         let lines = self.fight().feed(FEED_LINES);
         if lines.is_empty() {
-            return;
+            return 0.0;
         }
-        // Above the controls as laid out last frame: their height follows the theme.
-        let above = ui
-            .memory(|m| m.area_rect(egui::Id::new(CONTROLS)))
-            .map_or(CONTROLS_HEIGHT, |r| {
-                ui.screen_rect().bottom() - r.top() + MARGIN / 2.0
-            });
         egui::Window::new(tr!("feed"))
             .title_bar(false)
             .resizable(false)
-            .anchor(egui::Align2::CENTER_BOTTOM, [0.0, -above])
+            .anchor(egui::Align2::RIGHT_BOTTOM, [-MARGIN, -MARGIN])
             .frame(egui::Frame::NONE)
             .show(ui, |ui| {
                 theme::Frame::Wood.show(ui, |ui| {
-                    ui.set_width(FEED_WIDTH);
+                    ui.set_width(SHEET_WIDTH);
                     let weak = ui.visuals().weak_text_color();
                     let last = lines.len() - 1;
                     for (k, line) in lines.iter().enumerate() {
@@ -150,7 +134,8 @@ impl CombatScreen {
                         ui.label(if k == last { text } else { text.color(weak) });
                     }
                 });
-            });
+            })
+            .map_or(0.0, |shown| shown.response.rect.height() + MARGIN)
     }
 
     /// Over the fighters of the fight shown big, the words of their last hits and
@@ -165,9 +150,10 @@ impl CombatScreen {
             egui::Id::new("popups"),
         ));
         let font = egui::FontId::proportional(POPUP_SIZE);
+        let line = ui.fonts(|fonts| fonts.row_height(&font));
         for (at, popup) in fight.shown_popups() {
             let screen = camera.world_to_screen(at) / points;
-            let pos = egui::pos2(screen.x, screen.y);
+            let pos = egui::pos2(screen.x, screen.y - popup.lift() * line);
             let color = match popup.tone {
                 Tone::Damage if fight.cast.club.contains(&popup.fighter) => CLUB_HURT,
                 Tone::Damage => theme::PARCHMENT,
@@ -196,11 +182,11 @@ impl CombatScreen {
         }
     }
 
-    /// Down each side, the left one above the thumbnails, the sheets of the fight shown
-    /// big: the spells each fighter has, where it was hit and what still lasts on it. A
-    /// duel's fighters one each side, the club's on the left, their bars on the
-    /// scoreboard; a melee's club fighters on the left, with their bars.
-    pub(super) fn sheets(&self, ui: &egui::Context) {
+    /// Down each side, the left one above the thumbnails, the right one above the feed
+    /// and the `feed` points it takes, the sheets of the fight shown big: each fighter's
+    /// bars, its spells, where it was hit and what still lasts on it. A duel's fighters
+    /// one each side, the club's on the left; a melee's club fighters on the left.
+    pub(super) fn sheets(&self, ui: &egui::Context, feed: f32) {
         let fight = self.fight();
         let thumbnails = thumbnail_rects(self.views.len() - 1, 1.0, 0.0)
             .first()
@@ -208,11 +194,11 @@ impl CombatScreen {
         let left = egui::Align2::LEFT_TOP;
         if let Some([club, other]) = duelists(fight) {
             sheet_window(ui, "sheet-left", left, thumbnails, |ui| {
-                sheet(ui, fight, club, false);
+                sheet(ui, fight, club);
             });
             let right = egui::Align2::RIGHT_TOP;
-            sheet_window(ui, "sheet-right", right, 0.0, |ui| {
-                sheet(ui, fight, other, false);
+            sheet_window(ui, "sheet-right", right, feed, |ui| {
+                sheet(ui, fight, other);
             });
             return;
         }
@@ -227,7 +213,7 @@ impl CombatScreen {
         }
         sheet_window(ui, "sheet-left", left, thumbnails, |ui| {
             for f in club {
-                sheet(ui, fight, f, true);
+                sheet(ui, fight, f);
                 ui.add_space(6.0);
             }
         });
@@ -247,27 +233,17 @@ fn duelists(fight: &FightView) -> Option<[&Fighter; 2]> {
     })
 }
 
-/// `f`'s name and Elo over its bars, on the scoreboard.
-fn score(ui: &mut egui::Ui, fight: &FightView, f: &Fighter) {
-    ui.vertical(|ui| {
-        ui.set_width(SCORE_WIDTH);
-        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
-        ui.strong(fight.name_and_elo(f.id));
-        bars(ui, f);
-    });
-}
-
-/// `f`'s hit points, mana, endurance and elements, a bar each, those its class has not
-/// left out.
+/// `f`'s hit points, mana, endurance and elements, a bar and a colour each, those its
+/// class has not left out.
 fn bars(ui: &mut egui::Ui, f: &Fighter) {
-    gauge(ui, &tr!("stat-hp"), f.hp, f.stats.hp);
-    for (name, g) in [
-        (tr!("mana"), &f.mana),
-        (tr!("endurance"), &f.endurance),
-        (tr!("elements"), &f.elements),
+    gauge(ui, &tr!("stat-hp"), f.hp, f.stats.hp, theme::HP_BAR);
+    for (name, g, color) in [
+        (tr!("mana"), &f.mana, theme::MANA_BAR),
+        (tr!("endurance"), &f.endurance, theme::ENDURANCE_BAR),
+        (tr!("elements"), &f.elements, theme::ELEMENTS_BAR),
     ] {
         if g.max > 0 {
-            gauge(ui, &name, g.current, g.max);
+            gauge(ui, &name, g.current, g.max, color);
         }
     }
 }
@@ -297,21 +273,26 @@ fn sheet_window(
                 let height = ui.ctx().screen_rect().height() - below - 4.0 * MARGIN;
                 egui::ScrollArea::vertical()
                     .max_height(height)
+                    // As tall as it needs: a window would stop at egui's default height.
+                    .min_scrolled_height(height)
                     .show(ui, contents);
             });
         });
 }
 
-/// `f`'s sheet: its name, its bars if `with_bars`, its spells, where it was hit and
-/// what lasts on it.
-fn sheet(ui: &mut egui::Ui, fight: &FightView, f: &Fighter, with_bars: bool) {
+/// `f`'s sheet: its name and Elo, on as many lines as they take, its bars, its spells,
+/// where it was hit and what lasts on it.
+fn sheet(ui: &mut egui::Ui, fight: &FightView, f: &Fighter) {
     ui.strong(fight.name_and_elo(f.id));
-    if with_bars {
-        bars(ui, f);
-    }
-    spells(ui, f);
+    bars(ui, f);
+    ui.scope(|ui| {
+        // Lines of text, not of buttons.
+        ui.spacing_mut().interact_size.y = 0.0;
+        spells(ui, f);
+    });
     ui.separator();
-    anatomy(ui, &fight.arena.log, f);
+    // Its style is its own: what follows still wraps.
+    ui.scope(|ui| anatomy(ui, &fight.arena.log, f));
     for (line, wound, hint) in states(f) {
         let color = if wound {
             ui.visuals().error_fg_color
@@ -475,7 +456,8 @@ fn anatomy(ui: &mut egui::Ui, log: &[Event], f: &Fighter) {
     let dark = ui.visuals().extreme_bg_color;
     // A third of the sheet a column, each part's name on one line.
     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-    let column = SHEET_WIDTH / 3.0 - ui.spacing().item_spacing.x;
+    let column = SHEET_WIDTH / 3.0;
+    ui.spacing_mut().item_spacing.x = 0.0;
     egui::Grid::new(("anatomy", f.id.0))
         .min_col_width(column)
         .max_col_width(column)
@@ -568,6 +550,11 @@ pub(super) fn states(f: &Fighter) -> Vec<(String, bool, String)> {
                 tr!("state-poisoned", percent = hp_percent, seconds = seconds),
                 true,
                 tr!("state-poisoned-hint"),
+            ),
+            Effect::Paralysed => (
+                tr!("state-paralysed", seconds = seconds),
+                false,
+                tr!("state-paralysed-hint"),
             ),
         });
     }

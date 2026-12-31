@@ -48,6 +48,7 @@ use crate::combat_screen::{CombatScreen, Watched};
 use crate::debug;
 use crate::lang::tr;
 use crate::options;
+use crate::portrait::Portraits;
 use crate::saves;
 use crate::texts::{
     Article, activity_name, club_name, continent_in, fight_text, fighter_name, ludus_move_text,
@@ -60,14 +61,15 @@ use crate::title_screen::{Slot, read_slots};
 
 pub(crate) use fighter_sheet::sheet;
 use fighter_sheet::{
-    SHEET_WIDE, best_stats, history, neighbours, profile, record_chips, sheet_header, three_columns,
+    SHEET_WIDE, best_stats, full_portrait, history, neighbours, profile, record_chips,
+    sheet_header, three_columns,
 };
 use fights::{face_row, fight_card, half_bar, injury_icon, to_watch};
 use week::{Likely, SheetWeek, WeekKind, exception, here, ordered, settle_plan, week_panel};
 pub(crate) use widgets::gauge;
 use widgets::{
-    TABS_RESERVE, arrow_link, chip, fraction, meter, phase_color, phase_key, section, side_by_side,
-    tabs_width, week_cell, wrapped_chip,
+    TABS_RESERVE, arrow_link, chip, fraction, meter_sized, phase_color, phase_key, section,
+    side_by_side, tabs_width, week_cell, wrapped_chip,
 };
 
 const BACKGROUND: Color = Color::new(0.16, 0.13, 0.11, 1.0);
@@ -123,6 +125,8 @@ struct FightReport {
     /// Index of the club's fighter.
     fighter: usize,
     colosseum: ColosseumId,
+    /// Whether the colosseum's title was at stake.
+    title: bool,
     fight: FightSummary,
     /// The fight as the journal tells it.
     line: FightLine,
@@ -206,6 +210,8 @@ pub struct ClubScreen {
     /// The colosseum chosen on the world map, where the club's fighters may be sent.
     map_chosen: Option<ColosseumId>,
     bindings: Bindings<Action>,
+    /// The fighters shown in the views.
+    portraits: Portraits,
     /// Debug builds: the `data/` files reloaded when they change.
     data_watch: debug::DataWatch,
     /// Debug builds: the console opened by F2.
@@ -257,6 +263,7 @@ impl ClubScreen {
             game_open: false,
             held: None,
             bindings,
+            portraits: Portraits::default(),
             data_watch: debug::DataWatch::default(),
             console: debug::Console::default(),
         };
@@ -339,6 +346,7 @@ impl ClubScreen {
                 self.fights.push(FightReport {
                     fighter: i,
                     colosseum,
+                    title: matches!(report.plan.activity, Activity::TitleFight(_)),
                     fight: fight.clone(),
                     line: line.clone(),
                     money,
@@ -810,11 +818,17 @@ impl ClubScreen {
         let named = neighbours.map(|n| n.map(|i| (i, fighter_name(i, &state.fighters[i], data))));
         let (list, clicked) = sheet_header(ui, index, f, named, data);
         goto = goto.or(clicked);
+        // As it is sent out this week, shown at once when the player changes it.
+        let plan = self.decisions.plans.get(index);
+        let loadout = plan.map_or(f.loadout, |p| p.loadout);
         let best = best_stats(state);
         let profile = |ui: &mut egui::Ui| {
             egui::ScrollArea::vertical()
                 .id_salt("profile")
-                .show(ui, |ui| profile(ui, f, (best, None), data));
+                .show(ui, |ui| {
+                    full_portrait(ui, f, loadout);
+                    profile(ui, f, (best, None), data);
+                });
         };
         let weeks = self.histories.get(index).map_or(&[][..], Vec::as_slice);
         let week = SheetWeek {
@@ -1008,7 +1022,9 @@ impl Screen for ClubScreen {
             self.next();
         }
         let mut play = keys && self.bindings.pressed(ui, &Action::NextWeek);
+        self.portraits.open(ui);
         let (top, again) = self.panels(ui);
+        self.portraits.collect(ui);
         play |= top;
         if let Some(failed) =
             options::window(ui, audio, self.saves.as_deref(), &mut self.options_open)
@@ -1041,7 +1057,8 @@ impl Screen for ClubScreen {
         Transition::None
     }
 
-    fn draw(&self, _assets: &Assets) {
+    fn draw(&self, assets: &Assets) {
+        self.portraits.draw(assets, &self.data);
         clear_background(BACKGROUND);
     }
 }

@@ -6,7 +6,7 @@ use serde::Deserialize;
 use crate::ai::{Action, CombatAi};
 use crate::design_data::TrapData;
 use crate::fighter::injury::{Location, LocationWeights};
-use crate::fighter::{Effect, Fighter, FighterId, percent_of};
+use crate::fighter::{Effect, Fighter, FighterId, Lasting, percent_of};
 use crate::log::{Event, EventKind};
 use crate::melee::{EliminationRules, PactRules, eliminate, update_pacts};
 
@@ -15,15 +15,16 @@ mod movement;
 mod rules;
 mod spells;
 
+pub(crate) use formulas::rush_looks_clear;
 pub use formulas::{
     Range, THREAT_MARGIN, can_cast_on, damage, edge_distance, hit_percent, longest_reach, of_use,
-    path_direction, rise_percent, severed_limb, severs, shot_blocked, spell_blocked, spell_damage,
-    spell_hit_percent, stun_chance,
+    paralyse_chance, path_direction, pulled_to, rise_percent, rushed_to, severed_limb, severs,
+    shot_blocked, spell_blocked, spell_damage, spell_hit_percent, stun_chance,
 };
 use movement::{escape, keep_inside, move_fighters, run_for_the_door, separate};
 pub use rules::{
     AccuracyRules, ArenaKind, ArenaLayout, ArenaLayouts, BleedRules, CombatRules, CutRules,
-    DamageKind, Element, Floor, Mine, MineRules, Pillar, StunRules,
+    DamageKind, Element, Floor, Mine, MineRules, PierceRules, Pillar, StunRules,
 };
 pub(crate) use spells::shuffle;
 use spells::{blast_mines, cast_spells};
@@ -79,6 +80,9 @@ pub struct Arena {
     pub stun: StunRules,
     /// How cutting hits sever; never, unless set with [`Arena::with_rules`].
     pub cut: CutRules,
+    /// How piercing hits ignore defenses and paralyse; never, unless set with
+    /// [`Arena::with_rules`].
+    pub pierce: PierceRules,
     /// Where hits land; none is drawn, unless set with [`Arena::with_rules`].
     pub hits: Option<LocationWeights>,
     /// How long and how much a part hit bleeds; never, unless set with
@@ -143,6 +147,7 @@ impl Arena {
             accuracy: AccuracyRules::ALWAYS,
             stun: StunRules::NEVER,
             cut: CutRules::NEVER,
+            pierce: PierceRules::NEVER,
             hits: None,
             bleed: BleedRules::NEVER,
             speed_percent: 100,
@@ -177,13 +182,14 @@ impl Arena {
         self
     }
 
-    /// This arena, where attacks hit, land, stun and sever following `rules`, as in real
+    /// This arena, where attacks hit, land, stun, sever and pierce following `rules`, as in real
     /// fights.
     #[must_use]
     pub fn with_rules(mut self, rules: &CombatRules) -> Self {
         self.accuracy = rules.accuracy;
         self.stun = rules.stun;
         self.cut = rules.cut;
+        self.pierce = rules.pierce;
         self.hits = Some(rules.hits);
         self.bleed = rules.bleed;
         self.mine_rules = rules.mines;
@@ -412,7 +418,8 @@ fn wear_off(arena: &mut Arena) {
                 Effect::Bleeding { .. }
                 | Effect::Poisoned { .. }
                 | Effect::Blinded { .. }
-                | Effect::Trapped { .. } => {}
+                | Effect::Trapped { .. }
+                | Effect::Paralysed => {}
             }
             freed |= matches!(lasting.effect, Effect::Trapped { .. }) && lasting.ticks_left == 0;
         }
@@ -501,12 +508,13 @@ fn wound(arena: &mut Arena, t: usize, amount: u32) -> (u32, bool) {
 /// is out, given up, and nothing else follows; else a cut on its head may sever it,
 /// killing, or on a limb, taking it out of the fight alive (`severs`, for sure if
 /// `sure`); it dies at 0 HP, gives up at its surrender threshold, or else may be
-/// stunned with `stun_chance`, drawn only above 0.
+/// stunned with `stun_chance`, at `stun_percent` of it, or paralysed with
+/// `paralyse_chance`, drawn only above 0.
 fn strike(
     arena: &mut Arena,
     (target, t): (FighterId, usize),
     (damage, sure, down): (u32, bool, bool),
-    kind: DamageKind,
+    (kind, stun_percent): (DamageKind, u32),
     cut: Option<Location>,
 ) {
     if down {
@@ -529,15 +537,26 @@ fn strike(
     }
     let died = !defender.is_alive();
     let surrendered = defender.surrendered;
-    let chance = if died || surrendered || severed.is_some() {
-        0
+    let (chance, paralysing) = if died || surrendered || severed.is_some() {
+        (0, 0)
     } else {
-        stun_chance(damage, kind, defender, &arena.stun)
+        (
+            stun_chance(damage, (kind, stun_percent), defender, &arena.stun),
+            paralyse_chance(damage, kind, defender, &arena.pierce),
+        )
     };
     let stunned = chance > 0 && arena.rng.random_range(0..10_000) < chance;
     if stunned {
         defender.stunned_ticks = arena.stun.ticks.max(1);
         defender.stuns += 1;
+        defender.action = Action::Wait;
+    }
+    let paralysed = paralysing > 0 && arena.rng.random_range(0..10_000) < paralysing;
+    if paralysed {
+        defender.effects.push(Lasting {
+            effect: Effect::Paralysed,
+            ticks_left: arena.pierce.ticks.max(1),
+        });
         defender.action = Action::Wait;
     }
     let gave_up = if died { None } else { give_up(arena, t) };
@@ -555,6 +574,11 @@ fn strike(
         log(kind);
     } else if stunned {
         log(EventKind::Stun { fighter: target });
+    } else if paralysed {
+        log(EventKind::Afflicted {
+            fighter: target,
+            effect: Effect::Paralysed,
+        });
     }
 }
 

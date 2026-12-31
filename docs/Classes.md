@@ -32,6 +32,22 @@ Certains coups ont un pourcentage de chance de faire saigner la partie du corps 
 
 Un saignement peut tuer, ou pousser à l'abandon. Il laisse au plus une blessure moyenne après le combat.
 
+### Étourdissement
+
+Plus un coup est fort, plus il risque d'étourdir, surtout s'il est contondant (voir « Armes et étourdissement » du plan de conception). Un sort peut multiplier cette chance, pour une classe qui étourdit sans frapper fort, ou la réduire. Un étourdi est à terre et ne peut plus être touché : s'il tombe au milieu d'un enchaînement de plusieurs coups, il ne reçoit pas la suite.
+
+### Dégâts perforants et paralysie
+
+Un coup perforant ignore une part de la défense de sa cible, bouclier compris. Il n'étourdit pas et ne tranche rien, mais peut paralyser, d'autant plus souvent qu'il est fort : la cible ne peut ni agir ni bouger un court instant, tout en restant frappable. Un coup ne la libère pas, et elle ne peut pas être paralysée de nouveau tant qu'elle l'est. Seul le trident du rétiaire perce.
+
+### Ramener une cible
+
+Certains sorts ramènent vers le lanceur une cible déjà retenue, quoi que ce soit qui la retienne : filet, piège à ours ou varech. Le sort ne rate pas et ne fait aucun dégât : la cible reste retenue, puisque seul un coup qui lui ôte des PV la libère. Elle est tirée en ligne droite jusqu'au contact, et s'arrête avant contre un pilier ou un autre combattant. Si elle passe sur une mine ou un piège armé, elle s'arrête dessus et le déclenche : l'explosion la libère, le piège la retient à son tour. Seul le rétiaire en a un, *Ramener*.
+
+### Se ruer sur une cible
+
+Certains sorts portent le lanceur en ligne droite au contact d'une cible éloignée, puis la frappent. Contrairement à *Ramener*, la cible n'a pas besoin d'être retenue, et le coup peut rater. Un pilier ou un autre combattant sur le chemin arrête le lanceur : le coup ne part que si la cible est alors assez proche, et le sort est dépensé dans tous les cas. Une mine ou un piège armé l'arrête aussi et se déclenche sous lui. Le sort ne se lance ni sur une cible déjà au contact, ni par un combattant retenu ou paralysé. Seul le pugiliste en a un, *Ruée*.
+
 ## Gladiateur
 
 Combattant de corps à corps uniquement, armes tranchantes uniquement.
@@ -95,9 +111,43 @@ Archer qui combat à distance. Ses deux configurations ont les mêmes sorts : l'
 | 3 | Piège à ours | Piège posé aux pieds de la cible, que seul le chasseur voit. Armé, il mord le premier qui marche dessus et le retient : il ne bouge ni n'agit plus, mais reste frappable et prend plus de dégâts. Le premier coup qui lui ôte des PV le libère ; sinon, il se libère au bout d'un temps fixe. |
 | Attaque de base | Tir simple | Flèche simple, peu précise, aux dégâts modérés. |
 
+## Rétiaire
+
+Combattant à moyenne distance, entre le corps à corps et l'arc : il retient sa cible au filet, puis la frappe sans lui laisser rendre les coups. Le trident porte plus loin que l'épée. Il a l'allure d'un pêcheur : bandeau et pagne à la couleur du club, épaulière de cuir, ceinture de corde, pieds nus.
+
+| Configuration | Équipement | Façon de combattre |
+| --- | --- | --- |
+| Trident et filet | un trident, la main du filet libre | garde ses distances : filet, quelques pas jusqu'à l'allonge du trident, coup, puis recul |
+| Trident et dague | un trident, une dague | cherche le contact : filet, *Ramener*, coup de dague ; plus rapide que l'autre, mais avec le malus de la double arme |
+
+| Emplacement | Sort | Description |
+| --- | --- | --- |
+| 1 | Filet | Lancé à courte portée, il retient la cible sans la blesser ; elle prend alors plus de dégâts. Il peut rater, d'autant plus que la cible est rapide, et un pilier l'arrête. Il ne se lance pas sur une cible déjà retenue. |
+| 2 | Coup de trident (trident et filet) | Coup perforant, à une allonge supérieure à celle de l'épée. |
+| 2 | Coup de dague (trident et dague) | Coup tranchant, rapide, au contact seulement ; bien plus fort sur une cible retenue, ramenée ou non. |
+| 3 | Ramener | Tire vers soi une cible retenue (voir « Ramener une cible »). |
+| Attaque de base | Pique | Piqûre de trident faible et lente, perforante, à peine plus longue qu'un coup d'épée. |
+
+## Pugiliste
+
+Combattant de pur contact, et le seul dont tous les coups sont contondants : il fait peu de dégâts mais étourdit souvent, et gagne par K.-O. plutôt qu'en tuant. Ses cestes occupent les deux mains : ni bouclier, ni malus de double arme. Un peu moins de la moitié de ses victoires viennent d'un K.-O., contre environ une sur dix au plus pour les autres classes.
+
+| Configuration | Équipement | Façon de combattre |
+| --- | --- | --- |
+| Cestes plombés | des cestes lestés de plomb | plus lent : peu de coups, chacun peut coucher l'adversaire |
+| Cestes de cuir | des cestes légers | plus rapide : harcèle, avec beaucoup de petites chances d'étourdir |
+
+| Emplacement | Sort | Description |
+| --- | --- | --- |
+| 1 | Direct | Coup rapide et peu coûteux, qui étourdit plus que ses dégâts ne le voudraient. |
+| 2 | Uppercut (cestes plombés) | Coup très fort mais moins précis, qui étourdit très souvent. |
+| 2 | Enchaînement (cestes de cuir) | Trois petits coups qui touchent ou ratent ensemble, chacun pouvant étourdir ; la suite s'arrête si la cible tombe. |
+| 3 | Ruée | Porte au contact d'une cible éloignée et la frappe (voir « Se ruer sur une cible »), sans étourdir plus qu'un autre coup. |
+| Attaque de base | Coup de ceste | Coup faible et lent, presque gratuit. |
+
 ## Ce qui reste à faire
 
-Les étapes déjà faites (partie du corps touchée, modificateurs par sort, effets dans la durée, attaque automatique, configurations, aisance, armure refusée seule, éléments du sol, mines, les trois classes, retrait du mirmillon et de l'augure, observation et actions de l'IA apprise) sont décrites dans `docs/feuille_de_route/phase-5-bis.md`. Chaque étape finit par `cargo test`, clippy et, quand le combat change, `calibrate` puis `compare`.
+Les étapes déjà faites (partie du corps touchée, modificateurs par sort, effets dans la durée, attaque automatique, configurations, aisance, armure refusée seule, éléments du sol, mines, les trois premières classes, retrait du mirmillon et de l'augure, observation et actions de l'IA apprise) sont décrites dans `docs/feuille_de_route/phase-5-bis.md`. Chaque étape finit par `cargo test`, clippy et, quand le combat change, `calibrate` puis `compare`.
 
 - **Modèle statistique** (`stat_model.rs`) : il gagne la configuration et l'aisance ; relancer `calibrate` et `compare`.
 - **Documents** : reporter dans la feuille de route (phase 9) et le plan de conception ce qui a été fait.

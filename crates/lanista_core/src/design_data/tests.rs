@@ -18,7 +18,7 @@ fn shipped_data_loads() {
         CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
     )
     .unwrap();
-    assert_eq!(data.classes.len(), 3);
+    assert_eq!(data.classes.len(), 5);
     for class in &data.classes {
         assert_eq!(class.loadouts.len(), 2, "{}", class.key);
         for (i, loadout) in class.loadouts.iter().enumerate() {
@@ -81,6 +81,57 @@ fn shipped_data_loads() {
     assert_eq!(world.first_colosseum(Continent::Europe).0, 0);
 }
 
+/// Both of the retiarius's loadouts net and pull; the trident outranges a sword, the
+/// dagger only strikes at arm's length, harder on a held target.
+#[test]
+fn a_retiarius_changes_its_blow_with_its_loadout() {
+    let data = DesignData::from_ron(
+        CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
+    )
+    .unwrap();
+    let retiarius = &data.classes[3];
+    assert_eq!(retiarius.key, "retiaire");
+    let (trident, dagger) = (retiarius.spells_in(0), retiarius.spells_in(1));
+    for spells in [&trident, &dagger] {
+        assert!(spells[0].only_holds() && spells[2].pulls);
+        assert!(spells[0].sets_up() && spells[2].sets_up() && !spells[1].sets_up());
+    }
+    assert_eq!((&trident[0], &trident[2]), (&dagger[0], &dagger[2]));
+    let sword = &data.classes[0].spells_in(0)[1];
+    assert_eq!(trident[1].damage_kind, crate::combat::DamageKind::Piercing);
+    assert!(trident[1].reach > sword.reach && dagger[1].reach <= sword.reach);
+    assert!(dagger[1].held_damage_percent > 0 && trident[1].held_damage_percent == 0);
+}
+
+/// Every blow of the pugilist is blunt, its weapon's included; both loadouts take both
+/// hands and rush, and only their own second spell differs, stunning more than the others.
+#[test]
+fn a_pugilist_only_strikes_blunt_blows_and_rushes_in_both_loadouts() {
+    let data = DesignData::from_ron(
+        CLASSES, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
+    )
+    .unwrap();
+    let pugilist = &data.classes[4];
+    assert_eq!(pugilist.key, "pugiliste");
+    let (leaded, leather) = (pugilist.spells_in(0), pugilist.spells_in(1));
+    for (loadout, spells) in pugilist.loadouts.iter().zip([&leaded, &leather]) {
+        assert_eq!(
+            loadout.off_hand,
+            crate::fighter::equipment::OffHand::BothHands
+        );
+        let weapon = &data.combat.weapons[&loadout.weapon];
+        let blunt = |s: &SpellData| s.damage_kind == crate::combat::DamageKind::Blunt;
+        assert!(spells.iter().chain([weapon]).all(blunt));
+        assert!(spells[2].rushes.is_some() && spells[2].stun_percent == 100);
+        // A cast of the second spell stuns more than one of the first, all blows together.
+        let stuns = |s: &SpellData| s.stun_percent * s.blows;
+        assert!(stuns(&spells[1]) > stuns(&spells[0]));
+        assert!(spells[0].stun_percent > 100);
+    }
+    assert_eq!((&leaded[0], &leaded[2]), (&leather[0], &leather[2]));
+    assert!(leaded[1].blows == 1 && leather[1].blows > 1);
+}
+
 #[test]
 fn finds_a_class_by_id() {
     let data = DesignData::from_ron(
@@ -88,7 +139,7 @@ fn finds_a_class_by_id() {
     )
     .unwrap();
     assert_eq!(data.class(ClassId(2)), data.classes.get(2));
-    assert_eq!(data.class(ClassId(3)), None);
+    assert_eq!(data.class(ClassId(5)), None);
 }
 
 #[test]
@@ -100,6 +151,100 @@ fn rejects_unknown_fields() {
         ),
         Err(LoadError::Ron {
             file: CLASSES_FILE,
+            ..
+        })
+    ));
+}
+
+#[test]
+fn rejects_a_pull_that_would_also_hit() {
+    let pulling = CLASSES.replacen("power: 70,", "power: 70, pulls: true,", 1);
+    let loaded = DesignData::from_ron(
+        &pulling, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
+    );
+    assert!(matches!(
+        loaded,
+        Err(LoadError::Invalid { field: "pulls", .. })
+    ));
+}
+
+#[test]
+fn rejects_a_rush_that_would_not_strike_in_contact() {
+    let load = |classes: &str| {
+        DesignData::from_ron(
+            classes, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
+        )
+    };
+    let refused = |loaded: Result<DesignData, LoadError>| {
+        matches!(
+            loaded,
+            Err(LoadError::Invalid {
+                field: "rushes",
+                ..
+            })
+        )
+    };
+    // The gladiator's first spell, a melee blow reaching 1 m.
+    let with = |field: &str| CLASSES.replacen("power: 70,", &format!("power: 70, {field},"), 1);
+    assert!(load(&with("rushes: Some(0.5)")).is_ok());
+    for wrong in [
+        "rushes: Some(1.0)",
+        "rushes: Some(-0.5)",
+        "rushes: Some(NaN)",
+        "rushes: Some(0.5), mine: true",
+        "rushes: Some(0.5), gathers: 1",
+    ] {
+        assert!(refused(load(&with(wrong))), "{wrong}");
+    }
+    let blow = "range: Melee,
+                reach: 1.0,
+                power: 70,";
+    for (range, power) in [("Ranged", 70), ("Melee", 0)] {
+        let rush = format!("range: {range}, reach: 1.0, power: {power}, rushes: Some(0.5),");
+        let classes = CLASSES.replacen(blow, &rush, 1);
+        assert_ne!(classes, CLASSES);
+        assert!(refused(load(&classes)), "{rush}");
+    }
+}
+
+#[test]
+fn rejects_a_stun_chance_on_a_spell_that_never_stuns() {
+    let piercing = "damage_kind: Piercing,";
+    let harmless = CLASSES.replacen(piercing, "damage_kind: Piercing, stun_percent: 200,", 1);
+    assert_ne!(harmless, CLASSES);
+    let loaded = DesignData::from_ron(
+        &harmless, COMBAT, FIGHTER, CALENDAR, ECONOMY, WORLD, NAMES, STAT_MODEL, LUDUS, LEARNING,
+    );
+    assert!(matches!(
+        loaded,
+        Err(LoadError::Invalid {
+            field: "stun_percent",
+            ..
+        })
+    ));
+}
+
+#[test]
+fn rejects_too_few_colours_for_the_clubs() {
+    let (before, tunics) = FIGHTER.split_once("tunics: [").unwrap();
+    let after = tunics.split_once("],").unwrap().1;
+    let colourless = format!("{before}tunics: [(1, 2, 3), (4, 5, 6)],{after}");
+    let read = DesignData::from_ron(
+        CLASSES,
+        COMBAT,
+        &colourless,
+        CALENDAR,
+        ECONOMY,
+        WORLD,
+        NAMES,
+        STAT_MODEL,
+        LUDUS,
+        LEARNING,
+    );
+    assert!(matches!(
+        read,
+        Err(LoadError::Invalid {
+            field: "appearance.tunics",
             ..
         })
     ));
@@ -200,6 +345,12 @@ fn rejects_values_the_game_would_panic_on() {
     assert_eq!(combat_field(&against_the_wall), "arenas");
     let no_way_out = COMBAT.replacen("door: (x: 4.0, y: 0.0)", "door: (x: 4.0, y: 3.0)", 1);
     assert_eq!(combat_field(&no_way_out), "arenas");
+    let through = COMBAT.replacen(
+        "defense_ignored_percent: 50",
+        "defense_ignored_percent: 101",
+        1,
+    );
+    assert_eq!(combat_field(&through), "pierce.defense_ignored_percent");
 }
 
 #[test]

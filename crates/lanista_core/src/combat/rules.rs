@@ -17,6 +17,7 @@ pub struct CombatRules {
     pub accuracy: AccuracyRules,
     pub stun: StunRules,
     pub cut: CutRules,
+    pub pierce: PierceRules,
     /// Where a hit lands: relative chances of the head, the body, an arm and a leg.
     pub hits: LocationWeights,
     pub bleed: BleedRules,
@@ -187,6 +188,29 @@ impl CutRules {
     };
 }
 
+/// How a piercing hit goes through its target's defense (`Fighter::stats_against`), and
+/// may paralyse it (see [`paralyse_chance`](super::paralyse_chance)).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PierceRules {
+    /// Percentage of its target's defense a piercing hit ignores.
+    pub defense_ignored_percent: u32,
+    /// Chance a piercing hit paralyses, in hundredths of a percent per tenth of the
+    /// target's max HP it takes.
+    pub paralyse_hundredths: u32,
+    /// Ticks a paralysed fighter neither acts nor moves; it may still be hit.
+    pub ticks: u32,
+}
+
+impl PierceRules {
+    /// A piercing hit is like a neutral one.
+    pub const NEVER: Self = Self {
+        defense_ignored_percent: 0,
+        paralyse_hundredths: 0,
+        ticks: 0,
+    };
+}
+
 /// How a part bleeds once a hit made it (`SpellData::bleed_percent`): each second for
 /// its part's seconds, it takes `hp_percent_per_second` of the fighter's max HP, at
 /// least 1.
@@ -264,12 +288,13 @@ pub struct Mine {
 }
 
 /// What a spell hits with: a blunt blow stuns more often than a cutting one, a cutting
-/// one may sever a limb or the head, a neutral one (spells without an element yet) does
-/// neither.
+/// one may sever a limb or the head, a piercing one ignores a part of the defense and may
+/// paralyse, a neutral one (spells without an element yet) does none of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 pub enum DamageKind {
     Blunt,
     Cutting,
+    Piercing,
     Neutral,
 }
 

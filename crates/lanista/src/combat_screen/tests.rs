@@ -92,19 +92,14 @@ fn three_fights_watched_together_are_the_simulated_ones() {
             "seed {seed}"
         );
     }
-    // The big view leaves room for the sheets on each side, the scoreboard above, the
-    // feed and the controls below.
-    let main = screen.main_view(vec2(1280.0, 800.0));
-    let world = screen.fight().world();
-    let scale = 1280.0 / main.w;
-    let side = world.x - main.x;
-    assert!(
-        side * scale >= SHEET_WIDTH + 2.0 * MARGIN - 1e-3,
-        "{main:?}"
-    );
-    assert!((main.right() - world.right() - side).abs() < 1e-3);
-    assert!((world.y - main.y) * scale >= TOP_ROOM - 1e-3);
-    assert!((main.bottom() - world.bottom()) * scale >= BOTTOM_ROOM - 1e-3);
+    // At 1280 × 800, the camera keeps the fighters between the sheets, under the timer
+    // and above the controls.
+    let on = screen.frame(vec2(1280.0, 800.0));
+    let side = SHEET_WIDTH + 2.0 * (MARGIN + theme::FRAME_BORDER);
+    assert!((on.free.x - side).abs() < 1e-3, "{on:?}");
+    assert!((1280.0 - on.free.right() - side).abs() < 1e-3);
+    assert!((on.free.y - TOP_ROOM).abs() < 1e-3);
+    assert!((800.0 - on.free.bottom() - BOTTOM_ROOM).abs() < 1e-3);
 }
 
 #[test]
@@ -141,12 +136,12 @@ fn thumbnails_stack_in_the_bottom_left_corner() {
     assert!(rects.iter().all(|r| (r.x - 1.5 * MARGIN).abs() < 1e-6));
 }
 
-/// The loser of seed 13 dies: its stain starts at the death and keeps
+/// The loser of seed 402 dies: its stain starts at the death and keeps
 /// spreading after the fight, the winner never bleeds.
 #[test]
 fn only_the_dead_bleed_from_their_death_on() {
-    let mut screen = screen(13);
-    // The fight lasts 151 ticks, about 5 s.
+    let mut screen = screen(402);
+    // The fight lasts 115 ticks, about 4 s.
     for _ in 0..60 * 6 {
         if screen
             .fight()
@@ -173,11 +168,11 @@ fn only_the_dead_bleed_from_their_death_on() {
     assert!(screen.fight().looks[1 - dead].dead_for.is_none());
 }
 
-/// In the standard duel of seed 128, fighter 0 is knocked out: it lies down, alive,
+/// In the standard duel of seed 1087, fighter 0 is knocked out: it lies down, alive,
 /// without blood.
 #[test]
 fn a_fighter_knocked_out_lies_down_without_bleeding() {
-    let mut screen = screen(128);
+    let mut screen = screen(1087);
     while screen.running() {
         screen.advance(1.0 / 60.0);
     }
@@ -235,10 +230,10 @@ fn a_survivor_of_the_fatal_blow_falls_and_lies_down_alive() {
     assert!(view.result().contains(&fell), "{:?}", view.result());
 }
 
-/// In the standard duel of seed 23, fighter 1 loses an arm: it lies down, alive.
+/// In the standard duel of seed 459, fighter 1 loses an arm: it lies down, alive.
 #[test]
 fn a_fighter_that_lost_a_limb_lies_down_alive() {
-    let mut screen = screen(23);
+    let mut screen = screen(459);
     while screen.running() {
         screen.advance(1.0 / 60.0);
     }
@@ -259,14 +254,14 @@ fn a_fighter_that_lost_a_limb_lies_down_alive() {
     );
 }
 
-/// In the standard duel of seed 128, fighter 1 knocks fighter 0 out: a defeat for the
+/// In the standard duel of seed 1087, fighter 1 knocks fighter 0 out: a defeat for the
 /// club of fighter 0, its opponent told as such; a victory for the club of fighter 1.
 #[test]
 fn the_result_tells_the_club_whether_it_won() {
     let data = Rc::new(DesignData::load().unwrap());
     let watch = |club: u32| {
         let duel = Watched {
-            arena: random_duel(&data, 128),
+            arena: random_duel(&data, 1087),
             cast: Cast {
                 names: vec!["Datis".into(), "Chasseur".into()],
                 club: vec![FighterId(club)],
@@ -326,11 +321,11 @@ fn the_fighters_walk_in_and_are_shown_in_turn_before_the_fight() {
     assert_eq!(screen.fight().arena.tick, 0);
 }
 
-/// Seed 13 ends in a death at tick 115: the blow is shown slowed down, then played
+/// Seed 402 ends in a death at tick 115: the blow is shown slowed down, then played
 /// again close on the killer, then mirrored, and the fight stays the simulated one.
 #[test]
 fn the_fatal_blow_is_slowed_down_then_played_again_twice() {
-    let mut screen = screen(13);
+    let mut screen = screen(402);
     let mut shots = Vec::new();
     let mut seconds = 0.0;
     while screen.running() || screen.fatal_blow.is_some() {
@@ -351,17 +346,17 @@ fn the_fatal_blow_is_slowed_down_then_played_again_twice() {
     // The walk in, 2.3 s, the fight, 3.6 s, then the live shot and two replays
     // of 3.5 s each.
     assert!((14.0..19.0).contains(&seconds), "{seconds} s");
-    assert_same_fight(&screen, 13);
+    assert_same_fight(&screen, 402);
 }
 
 #[test]
 fn a_melee_has_no_fatal_blow() {
     let data = DesignData::load().unwrap();
-    let mut melee = random_duel(&data, 13);
+    let mut melee = random_duel(&data, 402);
     let third = melee.fighters[0].clone();
     melee.fighters.push(third);
     assert!(FatalBlow::find(&melee).is_none());
-    assert!(FatalBlow::find(&random_duel(&data, 13)).is_some());
+    assert!(FatalBlow::find(&random_duel(&data, 402)).is_some());
 }
 
 /// The standard duel of `seed`, watched.
@@ -480,15 +475,15 @@ fn the_anatomy_counts_every_hit_point_lost() {
     assert!(bled, "no fight bled");
 }
 
-/// In the standard duel of seed 128, fighter 1's Tir précis takes 29 HP off fighter
-/// 0's right leg at tick 18 and stuns it: its damage and its stun rise over fighter 0
+/// In the standard duel of seed 1087, fighter 1's Tir précis takes 29 HP off fighter
+/// 0's body at tick 36 and stuns it: its damage and its stun rise over fighter 0
 /// once the blow lands, then fade away; the feed tells the blow, the stun and the
 /// knock-out.
 #[test]
 fn a_hit_shows_its_damage_over_its_target_and_in_the_feed() {
     use crate::fight_view::POPUP_SECONDS;
 
-    let mut screen = screen(128);
+    let mut screen = screen(1087);
     while screen.fight().arena.log.is_empty() {
         screen.advance(1.0 / 60.0);
     }
@@ -514,12 +509,15 @@ fn a_hit_shows_its_damage_over_its_target_and_in_the_feed() {
         ]
     );
     let shown = screen.fight().shown_popups();
-    assert!(shown[1].0.y < shown[0].0.y, "stacked over the first");
+    assert!(
+        shown[1].1.lift() >= shown[0].1.lift() + 1.0,
+        "stacked over the first"
+    );
     let lines = screen.fight().feed(6);
     assert_eq!(
         lines,
         [
-            "combattant 1 : Tir précis sur combattant 0, -29 PV (jambe droite)",
+            "combattant 1 : Tir précis sur combattant 0, -29 PV (corps)",
             "combattant 0 est étourdi."
         ]
     );
@@ -530,6 +528,29 @@ fn a_hit_shows_its_damage_over_its_target_and_in_the_feed() {
     screen.skip();
     assert_eq!(screen.fight().feed(6)[2], "combattant 0 est mis K.-O.");
     assert_eq!(screen.fight().popups, Vec::new());
+}
+
+/// Whenever they come, two words over a fighter are a line apart at least.
+#[test]
+fn words_over_a_fighter_never_overlap() {
+    let mut stacked = 0;
+    for seed in 0..20 {
+        let mut screen = screen(seed);
+        while screen.fight().running() {
+            screen.advance(1.0 / 60.0);
+            let shown = screen.fight().shown_popups();
+            for (n, (_, a)) in shown.iter().enumerate() {
+                for (_, b) in &shown[..n] {
+                    if a.fighter == b.fighter {
+                        stacked += 1;
+                        let apart = (a.lift() - b.lift()).abs();
+                        assert!(apart > 0.98, "seed {seed}: {a:?} over {b:?}");
+                    }
+                }
+            }
+        }
+    }
+    assert!(stacked > 0, "no words stacked");
 }
 
 /// A stunned fighter tells how long it stays down, a bleeding part how long it bleeds.
@@ -591,10 +612,10 @@ fn a_held_fight_steps_one_decision_at_a_time() {
     assert_same_fight(&screen, 42);
 }
 
-/// The knock-out of seed 128 slows the fight down for a real second.
+/// The knock-out of seed 1087 slows the fight down for a real second.
 #[test]
 fn a_knock_out_slows_the_fight_down_for_a_second() {
-    let mut screen = screen(128);
+    let mut screen = screen(1087);
     screen.entrance = None;
     while screen.slow_motion == 0.0 {
         assert!(screen.running(), "no slow motion");

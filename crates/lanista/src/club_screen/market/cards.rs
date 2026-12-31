@@ -16,11 +16,15 @@ use super::{
 };
 use crate::club_screen::ClubScreen;
 use crate::lang::tr;
+use crate::portrait::{self, Shot};
 use crate::texts::{
     class_name, club_name, potential_text, range_texts, stage_name, stat_names, temperament_name,
     unsellable_text,
 };
 use crate::theme::{self};
+
+/// Side of the fighter's picture on its card: three times its drawing's.
+const PORTRAIT: f32 = 96.0;
 
 impl ClubScreen {
     /// The card of a free agent or a rival club's fighter: its club, who it is, how
@@ -67,8 +71,7 @@ impl ClubScreen {
                         }
                     }
                 }
-                ui.heading(stage_name(&f.name));
-                card_profile(ui, f, data);
+                card_title(ui, f, data);
                 ui.horizontal_wrapped(|ui| {
                     let seen = f.observed_weeks > 0;
                     pill(ui, observed_text(f), seen.then_some(theme::BRONZE));
@@ -111,6 +114,18 @@ impl ClubScreen {
 pub(super) fn pick_hint(ui: &mut egui::Ui) {
     ui.add_space(12.0);
     ui.label(egui::RichText::new(tr!("market-pick")).weak());
+}
+
+/// The top of a card: the fighter as it fights, beside its name and its profile.
+fn card_title(ui: &mut egui::Ui, f: &CareerFighter, data: &DesignData) {
+    ui.horizontal(|ui| {
+        portrait::show(ui, f, f.loadout, (Shot::Whole, PORTRAIT));
+        ui.vertical(|ui| {
+            ui.add_space(PORTRAIT / 4.0);
+            ui.heading(stage_name(&f.name));
+            card_profile(ui, f, data);
+        });
+    });
 }
 
 /// A fighter's class, age and fame, faded, under its name on the card.
@@ -372,8 +387,7 @@ pub(super) fn club_card(
         .id_salt("market club card")
         .show(ui, |ui| {
             ui.add_space(6.0);
-            ui.heading(stage_name(&f.name));
-            card_profile(ui, f, data);
+            card_title(ui, f, data);
             crate::club_screen::record_chips(ui, f.record);
             ui.add_space(10.0);
             let title = |text: String| egui::RichText::new(text).strong().color(theme::BRONZE);

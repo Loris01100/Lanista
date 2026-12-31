@@ -6,7 +6,8 @@ use super::{
     ECONOMY_FILE, FIGHTER_FILE, LEARNING_FILE, LUDUS_FILE, LoadError, NAMES_FILE, WORLD_FILE,
 };
 use crate::colosseum::Continent;
-use crate::combat::{ArenaKind, ArenaLayout, Pillar, RADIUS};
+use crate::combat::{ArenaKind, ArenaLayout, Pillar, RADIUS, Range};
+use crate::design_data::SpellData;
 use crate::economy::Wealth;
 use crate::fighter::appearance::LayerRule;
 use crate::melee::MeleeRules;
@@ -238,13 +239,20 @@ impl DesignData {
             ("appearance.hair", looks.hair.is_empty()),
             ("appearance.skins", looks.skins.is_empty()),
             ("appearance.hair_tints", looks.hair_tints.is_empty()),
-            ("appearance.tunics", looks.tunics.is_empty()),
         ];
         if let Some(&(field, _)) = empty.iter().find(|(_, empty)| *empty) {
             return Err(LoadError::Invalid {
                 file: FIGHTER_FILE,
                 field,
                 problem: "empty",
+            });
+        }
+        // Undyed cloth, the player's colour and one at least for the rival clubs.
+        if looks.tunics.len() < 3 {
+            return Err(LoadError::Invalid {
+                file: FIGHTER_FILE,
+                field: "appearance.tunics",
+                problem: "fewer than three",
             });
         }
         if looks.layers.is_empty() || looks.classes.values().any(Vec::is_empty) {
@@ -389,6 +397,13 @@ impl DesignData {
                 problem: "above 100",
             });
         }
+        if self.combat.pierce.defense_ignored_percent > 100 {
+            return Err(LoadError::Invalid {
+                file: COMBAT_FILE,
+                field: "pierce.defense_ignored_percent",
+                problem: "above 100",
+            });
+        }
         if let Some((field, problem)) = melee_problem(&self.combat.melee) {
             return Err(LoadError::Invalid {
                 file: COMBAT_FILE,
@@ -450,7 +465,10 @@ fn melee_problem(rules: &MeleeRules) -> Option<(&'static str, &'static str)> {
 }
 
 /// The field and the problem of a class that would break fights: a loadout of no speed,
-/// a spell's area not a number or below 0, or a trap on a spell that lays no mine.
+/// a spell's area not a number or below 0, a trap on a spell that lays no mine, a
+/// pull that would also hit, gather or lay a mine, a rush that would not strike in melee
+/// farther than it stops (`rush_problem`), or a stun chance changed on a spell
+/// that never stuns.
 fn class_problem(class: &ClassData) -> Option<(&'static str, &'static str)> {
     let spells = class
         .spells
@@ -466,8 +484,28 @@ fn class_problem(class: &ClassData) -> Option<(&'static str, &'static str)> {
         if spell.trap.is_some() && !spell.mine {
             return Some(("trap", "on a spell that lays no mine"));
         }
+        if spell.pulls && (spell.power > 0 || spell.mine || spell.gathers > 0) {
+            return Some(("pulls", "on a spell with a power, a mine or a gathering"));
+        }
+        if let Some(problem) = rush_problem(spell) {
+            return Some(("rushes", problem));
+        }
+        if spell.stun_percent != 100 && !spell.may_stun() {
+            return Some(("stun_percent", "on a spell that never stuns"));
+        }
     }
     None
+}
+
+/// What is wrong with a spell that carries its caster to its target
+/// (`SpellData::rushes`); nothing for one cast in place.
+fn rush_problem(spell: &SpellData) -> Option<&'static str> {
+    let stop = spell.rushes?;
+    if !(0.0..spell.reach).contains(&stop) {
+        return Some("not a distance under the spell's reach");
+    }
+    let strikes = spell.range == Range::Melee && spell.power > 0;
+    (!strikes || spell.mine || spell.gathers > 0).then_some("on a spell that strikes no melee blow")
 }
 
 /// What would break fights on `layout`: a floor too small for two fighters, no speed,

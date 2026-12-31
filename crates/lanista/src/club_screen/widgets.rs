@@ -277,7 +277,18 @@ pub(super) fn fraction(value: u32, max: u32) -> f32 {
     share.min(1.0)
 }
 
-pub(crate) fn gauge(ui: &mut egui::Ui, name: &str, value: u32, max: u32) {
+/// A bar of `color`, `value` full out of `max`, its name and value over it.
+pub(crate) fn gauge(ui: &mut egui::Ui, name: &str, value: u32, max: u32, color: egui::Color32) {
     let fraction = fraction(value, max);
-    ui.add(egui::ProgressBar::new(fraction).text(format!("{name} {value}")));
+    // Empty, egui's bar keeps a round end as wide as it is high.
+    let color = if value == 0 {
+        egui::Color32::TRANSPARENT
+    } else {
+        color
+    };
+    ui.add(
+        egui::ProgressBar::new(fraction)
+            .fill(color)
+            .text(format!("{name} {value}")),
+    );
 }

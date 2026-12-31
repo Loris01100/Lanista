@@ -163,7 +163,7 @@ impl ClubScreen {
 
 /// A page of the newspaper: dark ink on parchment in a bronze frame, centred, no wider
 /// than `PAPER_WIDTH`.
-fn parchment(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+pub(super) fn parchment(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     // Inside the frame's own border.
     let margin = 16;
     let width =
@@ -176,6 +176,8 @@ fn parchment(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
                     ui.set_width(width);
                     let visuals = ui.visuals_mut();
                     visuals.override_text_color = Some(theme::INK);
+                    // `RichText::strong` takes this one, over the colour above.
+                    visuals.widgets.active.fg_stroke.color = theme::INK;
                     visuals.widgets.noninteractive.bg_stroke.color = theme::INK;
                     ui.with_layout(egui::Layout::top_down(egui::Align::Min), add);
                 });

@@ -46,7 +46,7 @@ fn rookies_arrive_and_old_fighters_worth_less_are_released_in_the_off_season() {
 #[test]
 fn everyone_ages_at_the_start_of_the_off_season_whenever_they_arrived() {
     let data = data();
-    let mut state = game(4, &data);
+    let mut state = game(1, &data);
     let calendar = &data.calendar;
     let off_season = u64::from(calendar.competition_weeks + calendar.great_event_weeks + 1);
     while state.week < off_season / 2 {
@@ -74,7 +74,13 @@ fn everyone_ages_at_the_start_of_the_off_season_whenever_they_arrived() {
         .iter()
         .chain(state.rivals.iter().flat_map(|r| &r.fighters));
     let same: Vec<_> = now
-        .filter(|f| f.potential == agent.potential && f.appearance == agent.appearance)
+        .filter(|f| {
+            // But for its tunic, of the club it joined.
+            let (mut now, mut then) = (f.appearance.clone(), agent.appearance.clone());
+            now.wear(UNDYED);
+            then.wear(UNDYED);
+            f.potential == agent.potential && now == then
+        })
         .collect();
     assert_eq!(same.len(), 1);
     assert_eq!(same[0].age, agent.age + 1);

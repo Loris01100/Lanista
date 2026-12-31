@@ -3,7 +3,8 @@
 use rand::RngExt;
 use serde::Deserialize;
 
-use super::rules::{AccuracyRules, CutRules, DamageKind, Pillar, StunRules};
+use super::rules::{AccuracyRules, CutRules, DamageKind, Mine, PierceRules, Pillar, StunRules};
+use super::spells::distance;
 use super::{Arena, RADIUS, Vec2};
 use crate::ai::Action;
 use crate::design_data::SpellData;
@@ -82,13 +83,19 @@ fn per_tenth(hundredths: u32, damage: u32, max_hp: u32) -> u64 {
 
 /// Chance, in hundredths of a percent (10 000 for sure), that a hit taking `damage` HP
 /// with a `kind` weapon stuns `target`: the kind's hundredths per tenth of the target's
-/// max HP the hit takes, raised by `head_injury_percent` of it per head injury.
+/// max HP the hit takes, raised by `head_injury_percent` of it per head injury, then
+/// `percent` of that (the spell's `SpellData::stun_percent`).
 #[must_use]
-pub fn stun_chance(damage: u32, kind: DamageKind, target: &Fighter, rules: &StunRules) -> u32 {
+pub fn stun_chance(
+    damage: u32,
+    (kind, percent): (DamageKind, u32),
+    target: &Fighter,
+    rules: &StunRules,
+) -> u32 {
     let hundredths = match kind {
         DamageKind::Blunt => rules.blunt_hundredths,
         DamageKind::Cutting => rules.cutting_hundredths,
-        DamageKind::Neutral => 0,
+        DamageKind::Piercing | DamageKind::Neutral => 0,
     };
     let heads = target
         .condition
@@ -100,12 +107,30 @@ pub fn stun_chance(damage: u32, kind: DamageKind, target: &Fighter, rules: &Stun
     let raise = heads
         .saturating_mul(u64::from(rules.head_injury_percent))
         .saturating_add(100);
-    // hundredths × damage / (max HP / 10) × raise / 100.
+    // hundredths × damage / (max HP / 10) × raise / 100 × percent / 100.
     let chance = (u64::from(hundredths) * u64::from(damage) * 10)
         .saturating_mul(raise)
-        .checked_div(u64::from(target.stats.hp).saturating_mul(100))
+        .saturating_mul(u64::from(percent))
+        .checked_div(u64::from(target.stats.hp).saturating_mul(10_000))
         .unwrap_or(0);
     u32::try_from(chance.min(10_000)).unwrap_or(10_000)
+}
+
+/// Chance, in hundredths of a percent (10 000 for sure), that a hit taking `damage` HP
+/// with a `kind` weapon paralyses `target`: `paralyse_hundredths` per tenth of its max HP
+/// for a piercing one, unless it already is; 0 for any other.
+#[must_use]
+pub fn paralyse_chance(
+    damage: u32,
+    kind: DamageKind,
+    target: &Fighter,
+    rules: &PierceRules,
+) -> u32 {
+    if kind != DamageKind::Piercing || target.paralysed() {
+        return 0;
+    }
+    let chance = per_tenth(rules.paralyse_hundredths, damage, target.stats.hp);
+    u32::try_from(chance).unwrap_or(10_000)
 }
 
 /// Whether a cutting hit on `part` taking `damage` HP severs it from `target`, as the
@@ -202,7 +227,9 @@ pub fn spell_blocked(arena: &Arena, caster: &Fighter, spell: &SpellData, target:
 
 /// Whether `caster`'s spell `spell` would do anything now against `target`, cooldown
 /// and cost aside: a gathering spell on a floor with an element, its reserve not full;
-/// any other in reach, a ranged one with a clear shot (`spell_blocked`), a mine that
+/// one that rushes, on a target too far to strike without it (`SpellData::rushes`);
+/// one that pulls, on a target held it can bring
+/// closer by [`PULL_MIN`]; one that only holds, on a target nothing holds yet; any other in reach, a ranged one with a clear shot (`spell_blocked`), a mine that
 /// blasts with the target out of its own blast.
 #[must_use]
 pub fn of_use(arena: &Arena, caster: &Fighter, spell: usize, target: &Fighter) -> bool {
@@ -215,9 +242,103 @@ pub fn of_use(arena: &Arena, caster: &Fighter, spell: usize, target: &Fighter) -
     let distance = edge_distance(caster, target);
     distance <= data.reach
         && !spell_blocked(arena, caster, data, target)
+        && data.rushes.is_none_or(|stop| distance > stop)
+        && (!data.pulls || can_pull(arena, caster, target))
+        && !(data.only_holds() && target.trapped().is_some())
         && !(data.mine
             && data.trap.is_none()
             && distance + 2.0 * RADIUS <= arena.mine_rules.blast_radius)
+}
+
+/// Least distance a pull must bring its target closer to be of use, in meters.
+const PULL_MIN: f64 = RADIUS;
+
+/// Whether `target` is held (`Fighter::trapped`) and pulling it brings it closer to
+/// `caster` by at least [`PULL_MIN`].
+fn can_pull(arena: &Arena, caster: &Fighter, target: &Fighter) -> bool {
+    target.trapped().is_some()
+        && distance(target.position, pulled_to(arena, caster, target)) >= PULL_MIN
+}
+
+/// Where `target` ends up, pulled by `caster` (`SpellData::pulls`), by `carried_to`.
+#[must_use]
+pub fn pulled_to(arena: &Arena, caster: &Fighter, target: &Fighter) -> Vec2 {
+    carried_to(arena, target, caster, |_| true)
+}
+
+/// Where `caster` ends up, rushing at `target` (`SpellData::rushes`), by `carried_to`.
+#[must_use]
+pub fn rushed_to(arena: &Arena, caster: &Fighter, target: &Fighter) -> Vec2 {
+    carried_to(arena, caster, target, |_| true)
+}
+
+/// Whether a rush at `target` ends within `stop` meters of it, to strike, and off any
+/// mine, as far as `caster` can tell: the traps it does not see (`Arena::sees`) are left
+/// out.
+pub(crate) fn rush_looks_clear(
+    arena: &Arena,
+    caster: &Fighter,
+    target: &Fighter,
+    stop: f64,
+) -> bool {
+    let seen = |m: &Mine| arena.sees(caster.id, m);
+    let to = carried_to(arena, caster, target, seen);
+    let mined = arena
+        .mines
+        .iter()
+        .any(|m| seen(m) && distance(m.position, to) < arena.mine_rules.radius + RADIUS);
+    !mined && distance(to, target.position) - 2.0 * RADIUS <= stop
+}
+
+/// Where `moving` ends up, carried straight to `other` until they touch, stopped before
+/// by a pillar or another fighter still in the fight, or on the first armed mine or trap
+/// in the way among those that `counts`, which goes off under it on the next tick.
+fn carried_to(
+    arena: &Arena,
+    moving: &Fighter,
+    other: &Fighter,
+    counts: impl Fn(&Mine) -> bool,
+) -> Vec2 {
+    let from = moving.position;
+    let line = Vec2::new(other.position.x - from.x, other.position.y - from.y);
+    let length = line.length();
+    let room = length - 2.0 * RADIUS;
+    if room <= 0.0 {
+        return from;
+    }
+    let along = Vec2::new(line.x / length, line.y / length);
+    // How far ahead on the way the point nearest to (x, y) is, if the way passes
+    // within `clearance` of it, and how far aside.
+    let crossed = |x: f64, y: f64, clearance: f64| {
+        let offset = Vec2::new(x - from.x, y - from.y);
+        let ahead = offset.x * along.x + offset.y * along.y;
+        let aside = (offset.x * along.y - offset.y * along.x).abs();
+        (ahead > 0.0 && aside < clearance).then_some((ahead, aside))
+    };
+    let others = arena
+        .fighters
+        .iter()
+        .filter(|f| f.is_fighting() && f.id != moving.id && f.id != other.id)
+        .map(|f| Pillar {
+            x: f.position.x,
+            y: f.position.y,
+            radius: RADIUS,
+        });
+    let edges = arena.pillars.iter().copied().chain(others).filter_map(|p| {
+        let clearance = p.radius + RADIUS;
+        crossed(p.x, p.y, clearance)
+            .map(|(ahead, aside)| ahead - libm::sqrt(clearance * clearance - aside * aside))
+    });
+    let mines = arena
+        .mines
+        .iter()
+        .filter(|m| m.armed_at <= arena.tick && counts(m))
+        .filter_map(|m| {
+            let reach = arena.mine_rules.radius + RADIUS;
+            crossed(m.position.x, m.position.y, reach).map(|(ahead, _)| ahead)
+        });
+    let travel = edges.chain(mines).fold(room, f64::min).max(0.0);
+    Vec2::new(from.x + along.x * travel, from.y + along.y * travel)
 }
 
 /// `Fighter::can_cast` against `target`: the auto attack as soon as none of the other
@@ -241,10 +362,16 @@ pub fn can_cast_on(arena: &Arena, caster: &Fighter, spell: usize, target: &Fight
 /// An enemy threatens a fighter within its longest reach plus this margin, in meters.
 pub const THREAT_MARGIN: f64 = 1.0;
 
-/// The longest reach among `f`'s spells, in meters.
+/// The longest reach `f` strikes at (`SpellData::strike_reach`: a rush first closes in,
+/// it does not strike from afar), among its spells but those that only set up a blow
+/// (`SpellData::sets_up`), harmless by themselves, in meters.
 #[must_use]
 pub fn longest_reach(f: &Fighter) -> f64 {
-    f.spells.iter().map(|s| s.reach).fold(0.0, f64::max)
+    f.spells
+        .iter()
+        .filter(|s| !s.sets_up())
+        .map(SpellData::strike_reach)
+        .fold(0.0, f64::max)
 }
 
 /// Whether `caster` outranges `target` (its longest reach beyond `target`'s threat) but

@@ -11,7 +11,7 @@
     ),
     // A hit that neither kills nor makes its target give up may stun it: a chance in
     // hundredths of a percent per tenth of the target's max HP the hit takes, by the
-    // spell's damage kind (Cutting a third of Blunt, Neutral never), raised by
+    // spell's damage kind (Cutting a third of Blunt, Piercing and Neutral never), raised by
     // head_injury_percent of it per head injury.
     // A stunned fighter stays down for `ticks` (30 per second), its opponent waiting,
     // then gets up with a chance from its boldness, lower for each stun after the
@@ -34,6 +34,15 @@
         limb_hundredths: 75,
         head_hundredths: 10,
         fatal_head_percent: 25,
+    ),
+    // A piercing hit ignores defense_ignored_percent of its target's defense. One that
+    // neither kills nor makes give up may paralyse it, unless it already is, with
+    // paralyse_hundredths per tenth of the target's max HP the hit takes: it neither acts
+    // nor moves for `ticks`, but may be hit, which does not free it. Provisional.
+    pierce: (
+        defense_ignored_percent: 50,
+        paralyse_hundredths: 500,
+        ticks: 30,
     ),
     // Where a hit lands, by relative chances; the side of an arm or leg is drawn 50/50.
     // The model draws a lost limb's arm or leg by these weights too.
@@ -102,6 +111,27 @@
             cost: (endurance: 1),
             damage_kind: Cutting,
             accuracy_percent: 80,
+        ),
+        // A last resort, a little longer than a sword but well short of the retiarius's own
+        // trident blow. Its reach weighs a lot on the dagger loadout (`batch`).
+        "trident": (
+            name: "Pique",
+            range: Melee,
+            reach: 1.3,
+            power: 25,
+            cooldown: 65,
+            cost: (endurance: 1),
+            damage_kind: Piercing,
+        ),
+        // Slow and weak: a last resort once out of breath.
+        "cestus": (
+            name: "Coup de ceste",
+            range: Melee,
+            reach: 1.0,
+            power: 30,
+            cooldown: 60,
+            cost: (endurance: 1),
+            damage_kind: Blunt,
         ),
     },
     // Each colosseum's arena kind (data/world.ron) sets its floor: a size in meters,

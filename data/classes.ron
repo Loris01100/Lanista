@@ -15,6 +15,16 @@
 // for seconds; a new one takes the place of the old. hold: holds the target as a trap
 // does (ticks, damage_percent), unless already caught. ignores_shield: hits as if the
 // target had no shield.
+// pulls: true pulls a target already held, by whatever holds it, to the caster instead of
+// hitting it (power 0): it stays held, and is stopped by a pillar, another fighter, or an
+// armed mine, which then goes off. False if left out.
+// rushes: Some(meters) carries the caster straight into contact with a target farther than
+// that, up to reach, then strikes if it ends within that distance: it is stopped by a
+// pillar, another fighter, or an armed mine or trap, which then goes off under it. Only on
+// a Melee spell with a power. None if left out.
+// held_damage_percent: % of damage added on a target already held, by whatever holds it, on
+// top of what the hold adds; 0 if left out. A spell of power 0 with a hold (a net) only
+// holds: no damage nor harm by itself, cast only on a target nothing holds yet.
 // mine: true lays a mine at the target's feet instead of hitting it; it blasts with the
 // spell's power and damage_kind (mines in data/combat.ron). False if left out; a
 // loadout's mines_per_cast (1 if left out) sets how many mines its mine spells lay.
@@ -25,9 +35,12 @@
 // area: meters around the target's center where every other fighter standing is hit
 // too (but the caster and its ally), each on its own hit roll; 0 if left out.
 // blows: a cast's blows, landing all or none on one hit roll, each with the spell's
-// damage on its own part; 1 if left out.
+// damage on its own part, until one takes the target out or stuns it; 1 if left out.
+// stun_percent: % of its damage_kind's chance to stun each hit has (stun in
+// data/combat.ron), at most a sure stun; only on a Blunt or Cutting spell. 100 if left out.
 // damage_kind: Blunt stuns three times as often as Cutting, which may sever a limb or
-// the head instead (data/combat.ron); Neutral (spells without an element yet) does neither.
+// the head instead (data/combat.ron); Piercing ignores
+// a part of the defense and may paralyse (data/combat.ron); Neutral (spells without an element yet) does none of it.
 // spells: the first and third slots. Each of the class's two loadouts brings the second
 // (spell: Some((...))), its weapon (a key of weapons in data/combat.ron, whose auto attack the fighter
 // strikes with once none of its spells is both affordable and of use) and what its off
@@ -254,6 +267,141 @@
                 damage_kind: Neutral,
                 mine: true,
                 trap: Some((ticks: 150, damage_percent: 50)),
+            ),
+        ],
+    ),
+    // Its net holds the target, which it
+    // then pulls in or strikes from out of a sword's reach.
+    (
+        key: "retiaire",
+        max_mana: 0,
+        max_endurance: 100,
+        mana_per_second: 0,
+        endurance_per_second: 3,
+        loadouts: [
+            (
+                key: "trident-net",
+                speed_percent: 90,
+                weapon: "trident",
+                off_hand: Free,
+                spell: Some((
+                    name: "Coup de trident",
+                    range: Melee,
+                    reach: 2.5,
+                    power: 120,
+                    cooldown: 45,
+                    cost: (endurance: 10),
+                    damage_kind: Piercing,
+                )),
+            ),
+            (
+                key: "trident-dagger",
+                speed_percent: 105,
+                weapon: "trident",
+                off_hand: Weapon,
+                // Quick, at arm's length only, and at its best on a target caught and pulled in:
+                // half the standard HP there. Keep the total bonus there (net included) at 90 % at least: under it,
+                // one more blow is needed to kill and the loadout collapses (`batch`).
+                spell: Some((
+                    name: "Coup de dague",
+                    range: Melee,
+                    reach: 1.0,
+                    power: 130,
+                    cooldown: 35,
+                    cost: (endurance: 10),
+                    damage_kind: Cutting,
+                    held_damage_percent: 70,
+                )),
+            ),
+        ],
+        spells: [
+            (
+                name: "Filet",
+                range: Ranged,
+                reach: 6.0,
+                power: 0,
+                cooldown: 210,
+                cost: (endurance: 15),
+                damage_kind: Neutral,
+                accuracy_percent: 95,
+                hold: Some((ticks: 75, damage_percent: 30)),
+            ),
+            (
+                name: "Ramener",
+                range: Ranged,
+                reach: 5.0,
+                power: 0,
+                cooldown: 210,
+                cost: (endurance: 20),
+                damage_kind: Neutral,
+                pulls: true,
+            ),
+        ],
+    ),
+    // Weak blows, all blunt, that stun far more often than their damage would: it wins by
+    // knock-outs, a little under half of its wins (`batch`), and kills less than any other.
+    (
+        key: "pugiliste",
+        max_mana: 0,
+        max_endurance: 100,
+        mana_per_second: 0,
+        endurance_per_second: 3,
+        loadouts: [
+            (
+                key: "leaded-cestus",
+                speed_percent: 95,
+                weapon: "cestus",
+                off_hand: BothHands,
+                spell: Some((
+                    name: "Uppercut",
+                    range: Melee,
+                    reach: 1.0,
+                    power: 200,
+                    cooldown: 120,
+                    cost: (endurance: 20),
+                    damage_kind: Blunt,
+                    accuracy_percent: 80,
+                    stun_percent: 225,
+                )),
+            ),
+            (
+                key: "leather-cestus",
+                speed_percent: 115,
+                weapon: "cestus",
+                off_hand: BothHands,
+                spell: Some((
+                    name: "Enchaînement",
+                    range: Melee,
+                    reach: 1.0,
+                    power: 35,
+                    cooldown: 90,
+                    cost: (endurance: 24),
+                    damage_kind: Blunt,
+                    blows: 3,
+                    stun_percent: 175,
+                )),
+            ),
+        ],
+        spells: [
+            (
+                name: "Direct",
+                range: Melee,
+                reach: 1.0,
+                power: 60,
+                cooldown: 25,
+                cost: (endurance: 7),
+                damage_kind: Blunt,
+                stun_percent: 175,
+            ),
+            (
+                name: "Ruée",
+                range: Melee,
+                reach: 5.0,
+                power: 40,
+                cooldown: 240,
+                cost: (endurance: 20),
+                damage_kind: Blunt,
+                rushes: Some(1.0),
             ),
         ],
     ),
