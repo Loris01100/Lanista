@@ -173,7 +173,8 @@ fn inside(source: Rect) -> Rect {
     )
 }
 
-/// Draws the part `source` of `texture` with its corner at `at`, in pixels of the art.
+/// Draws the part `source` of `texture` with its corner at `at`, in pixels of the art,
+/// a hair over the next one: rounding would leave a line between two while the camera zooms.
 fn piece(texture: &Texture2D, source: Rect, at: Vec2, color: Color) {
     draw_texture_ex(
         texture,
@@ -181,7 +182,7 @@ fn piece(texture: &Texture2D, source: Rect, at: Vec2, color: Color) {
         at.y / PIXELS_PER_METRE,
         color,
         DrawTextureParams {
-            dest_size: Some(source.size() / PIXELS_PER_METRE),
+            dest_size: Some(source.size() / PIXELS_PER_METRE + Vec2::splat(0.001)),
             source: Some(inside(source)),
             ..Default::default()
         },

@@ -92,19 +92,14 @@ fn three_fights_watched_together_are_the_simulated_ones() {
             "seed {seed}"
         );
     }
-    // The big view leaves room for the sheets on each side, the scoreboard above, the
-    // feed and the controls below.
-    let main = screen.main_view(vec2(1280.0, 800.0));
-    let world = screen.fight().world();
-    let scale = 1280.0 / main.w;
-    let side = world.x - main.x;
-    assert!(
-        side * scale >= SHEET_WIDTH + 2.0 * MARGIN - 1e-3,
-        "{main:?}"
-    );
-    assert!((main.right() - world.right() - side).abs() < 1e-3);
-    assert!((world.y - main.y) * scale >= TOP_ROOM - 1e-3);
-    assert!((main.bottom() - world.bottom()) * scale >= BOTTOM_ROOM - 1e-3);
+    // At 1280 × 800, the camera keeps the fighters between the sheets, under the timer
+    // and above the controls.
+    let on = screen.frame(vec2(1280.0, 800.0));
+    let side = SHEET_WIDTH + 2.0 * (MARGIN + theme::FRAME_BORDER);
+    assert!((on.free.x - side).abs() < 1e-3, "{on:?}");
+    assert!((1280.0 - on.free.right() - side).abs() < 1e-3);
+    assert!((on.free.y - TOP_ROOM).abs() < 1e-3);
+    assert!((800.0 - on.free.bottom() - BOTTOM_ROOM).abs() < 1e-3);
 }
 
 #[test]

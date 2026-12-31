@@ -9,14 +9,14 @@ use lanista_core::design_data::DesignData;
 use lanista_core::log::EventKind;
 use macroquad::prelude::*;
 use reesch::{
-    Assets, Audio, Bindings, SceneTarget, Screen, Transition, egui, fit_camera, pixel_camera,
-    pixel_view,
+    Assets, Audio, Bindings, SceneTarget, Screen, Transition, egui, fit_camera, pixel_view,
 };
 
 use crate::Action;
 use crate::arena_scene::STANDS;
 use crate::entrance::{self, Entrance};
 use crate::fatal_blow::FatalBlow;
+use crate::fight_camera::{FightCamera, Frame};
 use crate::fight_view::{Cast, FightView};
 use crate::fighter_sprite::PIXELS_PER_METRE;
 use crate::lang::tr;
@@ -45,18 +45,12 @@ const THUMBNAIL_PIXELS: (u32, u32) = (384, 240);
 const MARGIN: f32 = 12.0;
 /// Width of a fighter's sheet down each side, in points.
 const SHEET_WIDTH: f32 = 240.0;
-/// Width of a fighter's bars on the scoreboard, in points.
-const SCORE_WIDTH: f32 = 220.0;
-/// Points kept free above the arena for the scoreboard, and below it for the feed and
-/// the controls.
-const TOP_ROOM: f32 = 120.0;
-const BOTTOM_ROOM: f32 = 150.0;
-/// Height of the controls with their margin, in points, before their first frame: the
-/// feed goes above.
-const CONTROLS_HEIGHT: f32 = 60.0;
-const CONTROLS: &str = "controls";
-/// The largest interface size the fight's windows take: past it, the sheets, the
-/// scoreboard and the feed leave no room for the arena.
+/// Points the camera keeps its fighters off, at the top for the timer and at the bottom
+/// for the controls: the floor goes on under both.
+const TOP_ROOM: f32 = 60.0;
+const BOTTOM_ROOM: f32 = 70.0;
+/// The largest interface size the fight's windows take: past it, the sheets
+/// and the feed leave no room for the arena.
 const MAX_UI_SCALE: f32 = 1.0;
 const THUMBNAIL_FRAME: Color = Color::new(0.9, 0.85, 0.7, 1.0);
 /// Over a thumbnail whose fight is over.
@@ -75,9 +69,8 @@ const INTRO_HEADINGS: [&str; 7] = [
     "presentation-career",
     "presentation-armour",
 ];
-/// Lines of the fight's feed, and its width.
+/// Lines of the fight's feed.
 const FEED_LINES: usize = 4;
-const FEED_WIDTH: f32 = 520.0;
 /// Size of the words over the fighters, in points.
 const POPUP_SIZE: f32 = 22.0;
 /// Size of « Victoire ! » or « Défaite » over the arena, in points.
@@ -124,6 +117,8 @@ pub struct CombatScreen {
     fatal_blow: Option<FatalBlow>,
     /// Screen pixels per UI point at the last update: the room the windows take.
     pixels_per_point: f32,
+    /// The camera of the fight shown big.
+    camera: FightCamera,
 }
 
 impl CombatScreen {
@@ -160,6 +155,7 @@ impl CombatScreen {
             entrance,
             fatal_blow,
             pixels_per_point: 1.0,
+            camera: FightCamera::default(),
         }
     }
 
@@ -324,20 +320,23 @@ impl CombatScreen {
             .unwrap_or_else(|| self.fight())
     }
 
-    /// The camera of the fight shown big: its art's pixels enlarged by a whole factor,
-    /// going from one fighter to the next during the entrance, closing in on the fatal
-    /// blow.
+    /// The camera of the fight shown big: following its fighters (`FightCamera`), going
+    /// from one fighter to the next during the entrance, closing in on the fatal blow.
     fn main_camera(&self) -> Camera2D {
         let screen = vec2(screen_width(), screen_height());
         let shown = |view| pixel_view(view, screen, PIXELS_PER_METRE);
-        let main = self.main_view(screen);
+        let fight = self.fight();
+        let main = self.camera.view(fight.framed(), self.frame(screen));
         if let Some(entrance) = &self.entrance {
-            let fight = self.fight();
-            let close_up = |id| fight.place(id).map_or(main, entrance::close_up);
-            return fit_camera(entrance.view(shown(main), |id| shown(close_up(id))));
+            let close_up = |id| {
+                fight
+                    .place(id)
+                    .map_or(main, |at| shown(entrance::close_up(at)))
+            };
+            return fit_camera(entrance.view(main, close_up));
         }
         let Some(blow) = self.fatal_blow.as_ref().filter(|_| self.striking()) else {
-            return pixel_camera(main, PIXELS_PER_METRE);
+            return fit_camera(main);
         };
         let mut camera = fit_camera(blow.view(main, shown));
         if blow.mirrored() {
@@ -346,26 +345,45 @@ impl CombatScreen {
         camera
     }
 
-    /// The world area the big view shows on a `screen` of that many pixels: its fight in
-    /// the middle, with room around for the scoreboard on top, a sheet on each side, the
-    /// feed and the controls below.
-    fn main_view(&self, screen: Vec2) -> Rect {
-        let world = self.fight().world();
+    /// Moves the camera `dt` seconds after the fighters standing, the whole floor during
+    /// the entrance; it waits during the fatal blow, which has its own shots.
+    fn follow(&mut self, dt: f32) {
+        if self.striking() {
+            return;
+        }
+        let on = self.frame(vec2(screen_width(), screen_height()));
+        let fight = &self.views[self.focus];
+        let floor = fight.floor();
+        let standing = if self.entrance.is_some() {
+            self.camera.cut();
+            Some(floor)
+        } else {
+            fight.standing()
+        };
+        self.camera
+            .follow(standing, floor.size(), fight.framed(), on, dt);
+    }
+
+    /// A `screen` of that many pixels, and what the panels leave free of it: a sheet on
+    /// each side, the timer above, the controls below.
+    fn frame(&self, screen: Vec2) -> Frame {
         let points = self.pixels_per_point;
-        let side = (SHEET_WIDTH + 2.0 * MARGIN) * points;
+        let side = (SHEET_WIDTH + 2.0 * (MARGIN + theme::FRAME_BORDER)) * points;
         let (top, bottom) = (TOP_ROOM * points, BOTTOM_ROOM * points);
         let free = vec2(screen.x - 2.0 * side, screen.y - top - bottom).max(Vec2::ONE);
-        let scale = (free.x / world.w).min(free.y / world.h);
-        let centre = vec2(screen.x / 2.0, top + free.y / 2.0);
-        let corner = world.center() - centre / scale;
-        Rect::new(corner.x, corner.y, screen.x / scale, screen.y / scale)
+        Frame {
+            screen,
+            free: Rect::new((screen.x - free.x) / 2.0, top, free.x, free.y),
+        }
     }
 
     /// Speed buttons and « Passer au résultat » while the fights go on. Returns whether
     /// to go back, from the result's « Continuer ».
     fn controls(&mut self, ui: &egui::Context) -> bool {
+        if self.cutscene() && !self.running() {
+            return false; // the last blow replayed: no control left to show
+        }
         egui::Window::new(tr!("controls"))
-            .id(egui::Id::new(CONTROLS))
             .title_bar(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_BOTTOM, [0.0, -MARGIN])
@@ -465,6 +483,7 @@ impl CombatScreen {
             if !self.cutscene() && is_mouse_button_pressed(MouseButton::Left) {
                 self.focus = self.thumbnailed()[slot];
                 self.seen_events = self.fight().arena.log.len();
+                self.camera.cut();
             }
             return;
         }
@@ -529,6 +548,7 @@ impl Screen for CombatScreen {
             let (w, h) = THUMBNAIL_PIXELS;
             self.targets.push(SceneTarget::new(w, h));
         }
+        self.follow(get_frame_time());
         self.point(ui);
         if let Some(name) = &self.hovered
             && let Some(at) = ui.pointer_hover_pos()
@@ -541,9 +561,9 @@ impl Screen for CombatScreen {
                 });
         }
         if !self.cutscene() {
-            self.scoreboard(ui);
-            self.feed(ui);
-            self.sheets(ui);
+            self.timer(ui);
+            let feed = self.feed(ui);
+            self.sheets(ui, feed);
         }
         if self.entrance.is_none() {
             self.popups(ui);

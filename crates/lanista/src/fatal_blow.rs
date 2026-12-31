@@ -147,14 +147,14 @@ impl FatalBlow {
         sounds
     }
 
-    /// The area the camera shows, through `shown`: from `whole` closing in on both
-    /// fighters live, then on one of them each replay.
+    /// The area the camera shows: from `whole` closing in on both fighters live, then on
+    /// one of them each replay, these through `shown`.
     #[must_use]
     pub fn view(&self, whole: Rect, shown: impl Fn(Rect) -> Rect) -> Rect {
         match self.shot {
-            None => shown(whole),
+            None => whole,
             Some(0) => blend_views(
-                shown(whole),
+                whole,
                 shown(around(&[self.killer, self.victim])),
                 self.elapsed / MOVE_SECONDS,
             ),
