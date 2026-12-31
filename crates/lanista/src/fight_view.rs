@@ -15,7 +15,9 @@ use macroquad::prelude::*;
 use reesch::{Animation, AnimationEvent, AnimationPlayer, Assets, FixedStep};
 
 use crate::arena_scene::{self, Setting};
-use crate::fighter_sprite::{Dress, Missing, Placement, SHEET, SPRITE_SIZE, draw_fighter};
+use crate::fighter_sprite::{
+    Dress, IDLE_SECONDS, Missing, Placement, SHEET, SPRITE_SIZE, draw_fighter,
+};
 use crate::lang::tr;
 use crate::texts::part_name;
 
@@ -356,7 +358,7 @@ impl FightView {
             hold_at: None,
             // Same order as `Pose`.
             animations: [
-                animation(0, 0.25, true),
+                animation(0, IDLE_SECONDS, true),
                 animation(1, 0.1, true),
                 Animation {
                     markers: vec![(2, "impact".into())],

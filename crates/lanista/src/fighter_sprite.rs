@@ -8,7 +8,7 @@ use lanista_core::fighter::appearance::{
     Appearance, AppearanceRules, LayerRule, Paint, Part, Tint,
 };
 use lanista_core::fighter::equipment::OffHand;
-use lanista_core::fighter::injury::{Location, Side};
+use lanista_core::fighter::injury::{self, Injury, Location, Side};
 use macroquad::prelude::*;
 use reesch::{Assets, SpriteSheet};
 
@@ -23,6 +23,8 @@ pub const SHEET: SpriteSheet = SpriteSheet {
 pub const PIXELS_PER_METRE: f32 = 20.0;
 /// Drawn size of a fighter, in meters (its body is 1 m wide): 32 px.
 pub const SPRITE_SIZE: f32 = 1.6;
+/// Seconds each image at rest is shown.
+pub const IDLE_SECONDS: f32 = 0.25;
 /// Pixels on a side of a fighter's image.
 const PIXELS: f32 = 32.0;
 /// Images from an attack's to the fifth row's, two rows of the same length further down.
@@ -145,17 +147,28 @@ impl Missing {
     /// What `fighter` has lost, drawn facing left if `flip_x`.
     #[must_use]
     pub fn of(fighter: &Fighter, flip_x: bool) -> Self {
+        Self::facing(flip_x, |part| fighter.has_lost(part))
+    }
+
+    /// What a fighter out of a fight has lost, by its `injuries`, drawn facing right.
+    #[must_use]
+    pub fn from_injuries(injuries: &[Injury]) -> Self {
+        Self::facing(false, |part| injury::has_lost(injuries, part))
+    }
+
+    /// The parts `lost`, drawn facing left if `flip_x`.
+    fn facing(flip_x: bool, lost: impl Fn(Location) -> bool) -> Self {
         let (front, back) = if flip_x {
             (Side::Left, Side::Right)
         } else {
             (Side::Right, Side::Left)
         };
         Self {
-            head: fighter.has_lost(Location::Head),
-            arm_front: fighter.has_lost(Location::Arm(front)),
-            arm_back: fighter.has_lost(Location::Arm(back)),
-            leg_front: fighter.has_lost(Location::Leg(front)),
-            leg_back: fighter.has_lost(Location::Leg(back)),
+            head: lost(Location::Head),
+            arm_front: lost(Location::Arm(front)),
+            arm_back: lost(Location::Arm(back)),
+            leg_front: lost(Location::Leg(front)),
+            leg_back: lost(Location::Leg(back)),
         }
     }
 
@@ -424,6 +437,9 @@ mod tests {
         fighter.severed = Some(Location::Leg(Side::Left));
         let right = Missing::of(&fighter, false);
         assert!(right.arm_front && right.leg_back && !right.arm_back && !right.leg_front);
+        // Out of the fight, only what it had lost before.
+        let sheet = Missing::from_injuries(&fighter.condition.injuries);
+        assert!(sheet.arm_front && !sheet.leg_back);
         assert!(right.hides(Part::ArmFront) && !right.hides(Part::Body));
         assert!(!right.hides(Part::Head));
         let left = Missing::of(&fighter, true);

@@ -4,12 +4,14 @@
 use macroquad::camera::{Camera2D, set_camera, set_default_camera};
 use macroquad::color::Color;
 use macroquad::math::{Rect, Vec2, vec2};
+use macroquad::miniquad::RawId;
 use macroquad::texture::{
     self, DrawTextureParams, FilterMode, RenderTarget, Texture2D, draw_texture_ex,
 };
 use macroquad::window::clear_background;
 
 use crate::camera::fit_view;
+use crate::egui;
 
 /// A texture of `size` pixels to draw a scene into.
 pub struct SceneTarget {
@@ -66,6 +68,22 @@ impl SceneTarget {
     #[must_use]
     pub fn texture(&self) -> &Texture2D {
         &self.target.texture
+    }
+
+    /// The scene last drawn, for egui to show: upside down, so with a `uv` whose
+    /// `v` goes from 1 at the top to 0. Valid as long as the target.
+    #[must_use]
+    pub fn egui_id(&self) -> egui::TextureId {
+        let id = self.texture().raw_miniquad_id();
+        // SAFETY: called from the game's loop, on the only thread that draws; the
+        // context is used for this lookup alone, nothing is changed in it.
+        let raw = unsafe {
+            let gl = macroquad::window::get_internal_gl();
+            gl.quad_context.texture_raw_id(id)
+        };
+        match raw {
+            RawId::OpenGl(id) => egui::TextureId::User(u64::from(id)),
+        }
     }
 }
 

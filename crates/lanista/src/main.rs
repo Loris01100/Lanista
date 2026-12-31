@@ -13,6 +13,7 @@ mod fight_view;
 mod fighter_sprite;
 mod lang;
 mod options;
+mod portrait;
 mod saves;
 mod texts;
 mod theme;

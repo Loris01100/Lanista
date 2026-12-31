@@ -10,10 +10,11 @@ use lanista_core::state::GameState;
 use reesch::egui;
 
 use super::{
-    ClubScreen, View, chip, exception, fraction, injury_icon, meter, ordered, settle_plan,
+    ClubScreen, View, chip, exception, fraction, injury_icon, meter_sized, ordered, settle_plan,
     wrapped_chip,
 };
 use crate::lang::tr;
+use crate::portrait::{self, Shot};
 use crate::texts::{
     activity_name, class_name, colosseum_rules_name, condition_text, continent_name,
     date_in_sentence, duty_name, illness_effect, illness_text, injury_effect, injury_text,
@@ -23,6 +24,10 @@ use crate::theme::{self, Icon};
 
 /// Width a card needs: the bars and their names, the tags beside the name.
 const CARD_WIDTH: f32 = 420.0;
+/// Side of the fighter's picture on its card: three times its drawing's.
+const PORTRAIT: f32 = 96.0;
+/// Width of the bars beside it.
+const BAR_WIDTH: f32 = 140.0;
 
 impl ClubScreen {
     /// A card per fighter in activity, side by side as the width allows: its name,
@@ -157,9 +162,14 @@ fn fighter_card(
                 ui.add(egui::Label::new(egui::RichText::new(age).weak()).extend());
             });
             ui.add_space(2.0);
-            bars(ui, index, fighter);
-            ui.add_space(2.0);
-            health_chips(ui, fighter, state, data);
+            ui.horizontal(|ui| {
+                portrait::show(ui, fighter, plan.loadout, (Shot::Whole, PORTRAIT));
+                ui.vertical(|ui| {
+                    bars(ui, index, fighter);
+                    ui.add_space(2.0);
+                    health_chips(ui, fighter, state, data);
+                });
+            });
             ui.horizontal(|ui| {
                 ui.label(tr!("roster-orders"))
                     .on_hover_text(tr!("roster-orders-hint"));
@@ -215,7 +225,7 @@ fn bars(ui: &mut egui::Ui, index: usize, fighter: &CareerFighter) {
             (tr!("roster-morale"), morale, Morale::MAX),
         ] {
             ui.label(name);
-            meter(ui, value, max, level_color(value, max), None);
+            meter_sized(ui, BAR_WIDTH, value, max, level_color(value, max), None);
             ui.label(value.to_string());
             ui.end_row();
         }

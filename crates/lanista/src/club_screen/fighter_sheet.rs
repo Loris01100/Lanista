@@ -19,6 +19,7 @@ use reesch::egui;
 use super::fights::injury_icon;
 use super::widgets::{arrow_link, chip, meter, meter_sized, section, week_card};
 use crate::lang::tr;
+use crate::portrait::{self, Shot};
 use crate::texts::{
     fighter_name, illness_effect, illness_text, injury_effect, injury_text, loadout_name,
     origin_place, potential_text, range_texts, stat_names, temperament_name, temperament_text,
@@ -34,6 +35,8 @@ const PROFILE_WIDTH: f32 = 400.0;
 pub(super) const WEEK_WIDTH: f32 = 480.0;
 /// Width of the gauges across the top of a fighter's page.
 const GAUGE_WIDTH: f32 = 100.0;
+/// Side of the fighter's picture on its page: five times its drawing's.
+const PORTRAIT: f32 = 160.0;
 /// Room a place's fee keeps on the right of its row.
 pub(super) const FEE_WIDTH: f32 = 70.0;
 
@@ -237,6 +240,11 @@ fn record_line(period: &str, record: Record) -> String {
     )
 }
 
+/// The fighter as it enters the arena in `loadout`, in the middle of the column.
+pub(super) fn full_portrait(ui: &mut egui::Ui, f: &CareerFighter, loadout: usize) {
+    ui.vertical_centered(|ui| portrait::show(ui, f, loadout, (Shot::Whole, PORTRAIT)));
+}
+
 /// The fighter's weeks, newest first, a card each.
 pub(super) fn history(ui: &mut egui::Ui, weeks: &[(u64, Vec<String>)]) {
     section(ui, &tr!("sheet-history"));
@@ -268,6 +276,7 @@ pub(crate) fn sheet(
     egui::ScrollArea::vertical()
         .id_salt("sheet")
         .show(ui, |ui| {
+            full_portrait(ui, f, f.loadout);
             section(ui, &tr!("sheet-condition"));
             egui::Grid::new("condition").show(ui, |ui| {
                 for (name, value, max, color) in [

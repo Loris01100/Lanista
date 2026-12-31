@@ -209,7 +209,7 @@ Première version par `art/scripts/draw_arenas.lua` (`Aseprite.exe -b --script a
 ## Interface
 
 - L'interface (egui) est conçue pour 800 px de haut et agrandie au-delà ; icônes de 16 ou 32 px.
-- Le portrait de la fiche combattant réutilise les calques de tête, agrandis ×4.
+- Portraits des combattants (`crates/lanista/src/portrait.rs`) : les dessins du combat, sur un carré de bois clair, agrandis d'un facteur entier. En entier et animés au repos : ×5 sur la fiche, ×3 sur les cartes de la liste et du marché (à 800 px de haut). En buste et immobiles dans les lignes du marché, ×2 : le jeu y montre le haut de l'image de repos, environ 20 px de large centrés dans la case, donc la tête et les épaules doivent y tenir.
 - Polices : TTF ou OTF.
 - Cadres (`assets/ui/`, `wood.png` pour les fenêtres du combat, `parchment.png` pour le journal) : PNG découpé en 9 (« 9-slice ») de **24 × 24 px**, bordure de **8 px** de chaque côté (`theme::FRAME_BORDER`). Les coins gardent leur taille ; les bords et le centre sont étirés, donc un bord ne doit varier que perpendiculairement à sa longueur, et le centre rester uni.
 - Plaque des étiquettes (`assets/ui/plaque.png`) : même découpe en 9, **16 × 16 px**, bordure de **4 px** (`theme::PLAQUE_BORDER`), sans couleur : une seule plaque sombre, incrustée dans le bois, pour toutes les étiquettes.

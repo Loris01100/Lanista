@@ -18,8 +18,12 @@ use super::{
 use crate::club_screen::chip;
 use crate::club_screen::colosseums::ranked_name;
 use crate::lang::tr;
+use crate::portrait::{self, Shot};
 use crate::texts::{club_name, stage_name, unsellable_text};
 use crate::theme::{self, Icon};
+
+/// Side of a fighter's picture in a row: twice its bust's.
+const PORTRAIT: f32 = 40.0;
 
 /// A column of a market list after the name's: its width, and whether its figures are
 /// aligned right.
@@ -29,7 +33,7 @@ type Column = (f32, bool);
 const FREE_COLUMNS: [Column; 5] = [
     (44.0, true),
     (60.0, true),
-    (150.0, false),
+    (132.0, false),
     (80.0, true),
     (70.0, true),
 ];
@@ -39,7 +43,7 @@ const FREE_COLUMNS: [Column; 5] = [
 const RIVAL_COLUMNS: [Column; 6] = [
     (44.0, true),
     (60.0, true),
-    (150.0, false),
+    (132.0, false),
     (80.0, true),
     (80.0, true),
     (70.0, true),
@@ -49,7 +53,7 @@ const RIVAL_COLUMNS: [Column; 6] = [
 const SALE_COLUMNS: [Column; 5] = [
     (44.0, true),
     (60.0, true),
-    (150.0, false),
+    (132.0, false),
     (240.0, false),
     (140.0, false),
 ];
@@ -57,7 +61,8 @@ const SALE_COLUMNS: [Column; 5] = [
 /// A row of a market list across the whole width, `height` high, its name's cell
 /// taking what `columns` leave up to `NAME_MAX_WIDTH`, the columns widened alike to
 /// share the rest; striped, framed in bronze when `selected`, clicked
-/// anywhere when `sense` says so, a line under it. Returns its response, the name's
+/// anywhere when `sense` says so, a line under it. A list of hundreds fills only the
+/// rows on screen. Returns its response, the name's
 /// cell and the others; a text too long for its cell is cut.
 fn list_row<const N: usize>(
     ui: &mut egui::Ui,
@@ -154,10 +159,17 @@ pub(super) fn header_text(title: &str) -> egui::RichText {
     egui::RichText::new(title.to_uppercase()).small().weak()
 }
 
-/// A fighter's name, in bronze when `picked`, just over the line `below` draws in
-/// small print, the two in the middle of the row.
-fn name_lines(ui: &mut egui::Ui, name: String, picked: bool, below: impl FnOnce(&mut egui::Ui)) {
-    let rect = ui.max_rect();
+/// The bust of `fighter`, then its name, in bronze when `picked`, just over the line
+/// `below` draws in small print, the two in the middle of the row.
+fn name_lines(
+    ui: &mut egui::Ui,
+    fighter: &CareerFighter,
+    (name, picked): (String, bool),
+    below: impl FnOnce(&mut egui::Ui),
+) {
+    portrait::show(ui, fighter, fighter.loadout, (Shot::Bust, PORTRAIT));
+    ui.add_space(ROW_PADDING);
+    let rect = ui.available_rect_before_wrap();
     let middle = rect.center().y;
     let mut name = egui::RichText::new(name).strong();
     if picked {
@@ -272,11 +284,14 @@ pub(super) fn free_agent_list(
         let marks = (n % 2 == 1, shown == Some(contender));
         let (row, mut name, [mut age, mut fame, mut record, mut wage, mut seen]) =
             list_row(ui, FREE_COLUMNS, marks, (egui::Sense::click(), ROW_HEIGHT));
+        if !ui.is_rect_visible(row.rect) {
+            continue;
+        }
         let (shown_name, class) = ranked_name(contender, state, data);
         name_lines(
             &mut name,
-            shown_name,
-            picked(moves, Target::FreeAgent(a)),
+            f,
+            (shown_name, picked(moves, Target::FreeAgent(a))),
             |ui| {
                 ui.label(egui::RichText::new(class).small().weak());
             },
@@ -334,11 +349,14 @@ pub(super) fn rival_list(
         let marks = (n % 2 == 1, shown == Some(contender));
         let (row, mut name, [mut age, mut fame, mut record, mut value, mut wage, mut seen]) =
             list_row(ui, RIVAL_COLUMNS, marks, (egui::Sense::click(), ROW_HEIGHT));
+        if !ui.is_rect_visible(row.rect) {
+            continue;
+        }
         let (shown_name, class) = ranked_name(contender, state, data);
         name_lines(
             &mut name,
-            shown_name,
-            picked(moves, Target::Rival(id)),
+            f,
+            (shown_name, picked(moves, Target::Rival(id))),
             |ui| {
                 ui.label(egui::RichText::new(format!("{class} · ")).small().weak());
                 let club = egui::RichText::new(club_name(id.club, state)).small();
@@ -387,8 +405,11 @@ pub(super) fn sale_list(
         let marks = (n % 2 == 1, shown == Some(contender));
         let (row, mut name, [mut age, mut fame, mut record, mut contract, mut sale]) =
             list_row(ui, SALE_COLUMNS, marks, (egui::Sense::click(), ROW_HEIGHT));
+        if !ui.is_rect_visible(row.rect) {
+            continue;
+        }
         let (shown_name, class) = ranked_name(contender, state, data);
-        name_lines(&mut name, shown_name, false, |ui| {
+        name_lines(&mut name, f, (shown_name, false), |ui| {
             ui.label(egui::RichText::new(class).small().weak());
         });
         age_fame_cells(&mut age, &mut fame, f);
