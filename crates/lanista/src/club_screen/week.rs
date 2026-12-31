@@ -269,18 +269,30 @@ fn kind_buttons(
     data: &DesignData,
 ) -> Option<WeekKind> {
     let mut clicked = None;
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         // Tighter than other buttons, for the five and their keys to fit the column.
         ui.spacing_mut().button_padding.x = 4.0;
+        ui.spacing_mut().item_spacing.x = 6.0;
         let spacing = ui.spacing().item_spacing.x;
-        let count = WeekKind::ALL.len();
+        let font = egui::TextStyle::Button.resolve(ui.style());
+        let text_width = |text: String| {
+            let color = egui::Color32::PLACEHOLDER;
+            ui.fonts(|fonts| fonts.layout_no_wrap(text, font.clone(), color).size().x)
+        };
+        // Each as wide as its name and key, and an equal share of what is left; a text
+        // too big for one row goes on to the next.
+        let widths = WeekKind::ALL.map(|kind| text_width(kind.name()));
+        let around = 2.0 * ui.spacing().button_padding.x + spacing + text_width("5".to_owned());
         #[expect(clippy::cast_precision_loss, reason = "five buttons")]
-        let width = (ui.available_width() - spacing * (count - 1) as f32) / count as f32;
-        for (n, kind) in WeekKind::ALL.into_iter().enumerate() {
+        let count = WeekKind::ALL.len() as f32;
+        let taken = widths.iter().sum::<f32>() + count * around + (count - 1.0) * spacing;
+        // A point kept for the rounding of the positions.
+        let share = ((ui.available_width() - taken - 1.0) / count).max(0.0);
+        for (n, (kind, width)) in WeekKind::ALL.into_iter().zip(widths).enumerate() {
             let button = egui::Button::new(kind.name())
                 .selected(WeekKind::of(current) == kind)
                 .shortcut_text((n + 1).to_string())
-                .min_size(egui::vec2(width, 32.0));
+                .min_size(egui::vec2(width + around + share, 32.0));
             let possible = !f.homebound && kind.week(current, special, (state, f), data).is_some();
             if ui.add_enabled(possible, button).clicked() {
                 clicked = Some(kind);
@@ -294,7 +306,9 @@ fn kind_buttons(
 /// faded unless `enabled`, then its entry `fee`. Returns whether it was clicked.
 fn place_row(ui: &mut egui::Ui, selected: bool, enabled: bool, name: String, fee: u32) -> bool {
     ui.horizontal(|ui| {
-        let width = (ui.available_width() - FEE_WIDTH).max(0.0);
+        // The fee's room grows with the size of the text (`theme::set_text_size`).
+        let text = egui::TextStyle::Body.resolve(ui.style()).size / theme::BODY_SIZE;
+        let width = (ui.available_width() - FEE_WIDTH * text).max(0.0);
         let button = egui::Button::new(name)
             .selected(selected)
             .min_size(egui::vec2(width, 0.0));
@@ -513,6 +527,7 @@ fn opponent_list(
     egui::ComboBox::from_id_salt("opponent")
         .selected_text(chosen)
         .width(ui.available_width())
+        .wrap()
         .show_ui(ui, |ui| {
             ui.selectable_value(&mut plan.activity, Activity::Fight(id), likely);
             let Some(colosseum) = colosseum.filter(|_| home || ranked) else {
@@ -669,6 +684,7 @@ fn surrender_picker(
     let chosen = name(orders.surrender);
     egui::ComboBox::from_id_salt("surrender")
         .selected_text(tr!("plan-surrender", choice = chosen.as_str()))
+        .wrap()
         .show_ui(ui, |ui| {
             ui.selectable_value(&mut orders.surrender, None, name(None));
             for &percent in &data.fighter.personality.surrender_orders {
