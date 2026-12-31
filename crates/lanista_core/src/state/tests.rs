@@ -7,6 +7,7 @@ use super::*;
 use crate::colosseum::title_kept;
 use crate::combat::{ArenaKind, Element, Floor};
 use crate::economy::Flow;
+use crate::fighter::appearance::Appearance;
 use crate::fighter::form::Form;
 use crate::fighter::injury::{Injury, Location, Severity};
 use crate::fighter::melee::Pact;

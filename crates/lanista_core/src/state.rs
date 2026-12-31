@@ -11,6 +11,7 @@ use crate::calendar::Date;
 use crate::colosseum::{Colosseum, ColosseumId, Contender, Continent, Odds, Rosters, TitleNews};
 use crate::design_data::DesignData;
 use crate::economy::{Contract, Terms, Wealth};
+use crate::fighter::appearance::UNDYED;
 use crate::fighter::care::CareRules;
 use crate::fighter::career::{
     Activity, CareerFighter, Duty, Orders, Status, WeekPlan, ordered_plan,
@@ -56,6 +57,9 @@ pub struct GameState {
     pub name: ClubName,
     /// The key of the culture its name is of, in `data/names.ron`.
     pub culture: String,
+    /// Its colour, an index in `AppearanceRules::tunics` chosen at the start: its fighters
+    /// wear it, and no rival club has it.
+    pub tunic: u32,
     /// Number of the next week to play, from 1.
     pub week: u64,
     /// The club's money; below 0 when upkeep ran it into debt.
@@ -159,7 +163,7 @@ impl GameState {
     /// from a club, its tie with it moves by `TieRules::released` to the market, by
     /// `sold` to another club. Gone to a club of another continent than the one it is
     /// on, it travels there the next week (`CareerFighter::homebound`); a free agent
-    /// stays where it is.
+    /// stays where it is. It wears the colour of the club it joins, none on the market.
     fn transfer(&mut self, from: Contender, to: Contender, rules: &TieRules) {
         for colosseum in &mut self.colosseums {
             colosseum.transfer(from, to);
@@ -168,6 +172,11 @@ impl GameState {
             Contender::Club(_) => Some(self.continent),
             Contender::Rival(to) => self.rivals.get(to.club).map(|r| r.continent),
             Contender::FreeAgent(_) => None,
+        };
+        let tunic = match to {
+            Contender::Club(_) => self.tunic,
+            Contender::Rival(to) => self.rivals.get(to.club).map_or(UNDYED, |r| r.tunic),
+            Contender::FreeAgent(_) => UNDYED,
         };
         let club = match from {
             Contender::Club(_) => Some(Club::Player),
@@ -183,6 +192,7 @@ impl GameState {
             Contender::FreeAgent(a) => self.free_agents.get_mut(a),
         };
         if let Some(fighter) = arrived {
+            fighter.appearance.wear(tunic);
             fighter.homebound = home.is_some_and(|home| !fighter.is_on(home));
             if let Some(club) = club {
                 let points = match to {

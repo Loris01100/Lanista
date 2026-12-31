@@ -8,6 +8,7 @@ use std::rc::Rc;
 use lanista_core::colosseum::Continent;
 use lanista_core::design_data::DesignData;
 use lanista_core::economy::Wealth;
+use lanista_core::fighter::appearance::{AppearanceRules, UNDYED};
 use lanista_core::names::{self, ClubName};
 use lanista_core::rivals;
 use lanista_core::state::GameState;
@@ -24,10 +25,13 @@ use crate::saves;
 use crate::texts::{
     continent_in, continent_name, culture_name, date_text, named_club, wealth_name,
 };
+use crate::theme;
 
 const BACKGROUND: Color = Color::new(0.16, 0.13, 0.11, 1.0);
 /// Width of the menu's buttons.
 const BUTTON_WIDTH: f32 = 260.0;
+/// Side of a club's colour to choose, its frame included.
+const SWATCH: f32 = 30.0;
 
 /// What a save file holds, as the menus show it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,6 +85,8 @@ pub struct TitleScreen {
     /// The new game's club: the key of its culture, one of `new_continent`'s, and its
     /// name, as the player chose or drew them.
     new_club: (String, ClubName),
+    /// Its colour, an index in `AppearanceRules::tunics`.
+    new_tunic: u32,
     /// Whether the options are laid over the menu.
     options_open: bool,
     /// Set once a game is opened: the files are read again when the player comes back.
@@ -101,6 +107,7 @@ impl TitleScreen {
             confirm: None,
             new_continent: Continent::Europe,
             new_club: (String::new(), ClubName::default()),
+            new_tunic: UNDYED + 1,
             options_open: false,
             stale: false,
         };
@@ -149,7 +156,8 @@ impl TitleScreen {
     /// which the autosave now holds.
     fn new_game(&mut self, wealth: Wealth, continent: Continent) -> ClubScreen {
         let seed = new_seed();
-        let club = self.new_club.clone();
+        let (culture, name) = self.new_club.clone();
+        let club = (culture, name, self.new_tunic);
         let state = GameState::found(seed, (wealth, continent), Some(club), &self.data);
         let message = self.keep(&state).unwrap_or_else(|| {
             tr!(
@@ -332,6 +340,9 @@ impl TitleScreen {
                     let culture = culture.clone();
                     self.draw_new_club(Some(&culture));
                 }
+                ui.label(tr!("new-colour"));
+                colour_picker(ui, &data.fighter.appearance, &mut self.new_tunic);
+                ui.end_row();
             });
         ui.add_space(6.0);
         ui.label(tr!("new-wealth"));
@@ -497,6 +508,32 @@ fn club_name_editor(ui: &mut egui::Ui, data: &DesignData, culture: &str, name: &
             }
         });
     ui.add(egui::TextEdit::singleline(&mut name.name).desired_width(140.0));
+}
+
+/// The colours a club may have, side by side, `picked` framed in bronze.
+fn colour_picker(ui: &mut egui::Ui, rules: &AppearanceRules, picked: &mut u32) {
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        let tunics = (0..).zip(&rules.tunics);
+        for (colour, &(r, g, b)) in tunics.filter(|(c, _)| rules.club_colours().contains(c)) {
+            let (place, response) =
+                ui.allocate_exact_size(egui::Vec2::splat(SWATCH), egui::Sense::click());
+            if response.clicked() {
+                *picked = colour;
+            }
+            let edge = if *picked == colour {
+                egui::Stroke::new(3.0_f32, theme::BRONZE)
+            } else if response.hovered() {
+                egui::Stroke::new(1.0_f32, theme::BRONZE)
+            } else {
+                egui::Stroke::NONE
+            };
+            let fill = egui::Color32::from_rgb(r, g, b);
+            let painter = ui.painter();
+            painter.rect_filled(place.shrink(4.0), 2.0, fill);
+            painter.rect_stroke(place.shrink(1.5), 4.0, edge, egui::StrokeKind::Middle);
+        }
+    });
 }
 
 /// What `file` in `folder` holds; empty without a folder.

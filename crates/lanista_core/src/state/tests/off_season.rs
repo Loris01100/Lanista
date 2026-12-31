@@ -74,7 +74,13 @@ fn everyone_ages_at_the_start_of_the_off_season_whenever_they_arrived() {
         .iter()
         .chain(state.rivals.iter().flat_map(|r| &r.fighters));
     let same: Vec<_> = now
-        .filter(|f| f.potential == agent.potential && f.appearance == agent.appearance)
+        .filter(|f| {
+            // But for its tunic, of the club it joined.
+            let (mut now, mut then) = (f.appearance.clone(), agent.appearance.clone());
+            now.wear(UNDYED);
+            then.wear(UNDYED);
+            f.potential == agent.potential && now == then
+        })
         .collect();
     assert_eq!(same.len(), 1);
     assert_eq!(same[0].age, agent.age + 1);

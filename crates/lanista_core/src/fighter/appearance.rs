@@ -1,7 +1,8 @@
 //! How a fighter looks: drawn at random when it is generated, so that 20 fighters in a
 //! melee can be told apart, and kept for life. The game builds it from layers drawn in
 //! light grey and tinted (see `docs/Formats_graphiques.md`); `lanista_core` only keeps
-//! which shape and which tints.
+//! which shape and which tints. The tunic's tint is its club's colour: a fighter changes
+//! it with its club.
 
 use std::collections::BTreeMap;
 
@@ -9,6 +10,10 @@ use rand::{Rng, RngExt};
 use serde::{Deserialize, Serialize};
 
 use crate::fighter::equipment::OffHand;
+
+/// The index in `AppearanceRules::tunics` of undyed cloth, worn by the fighters without a
+/// club; those after it are the clubs' colours.
+pub const UNDYED: u32 = 0;
 
 /// A fighter's look.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,6 +59,14 @@ impl Appearance {
             skin: index(rules.skins.len()),
             hair_tint: index(rules.hair_tints.len()),
             tunic: index(rules.tunics.len()),
+        }
+    }
+
+    /// Changes its tunic for one of the tint `colour`, an index in
+    /// `AppearanceRules::tunics`; a unique character keeps its own.
+    pub fn wear(&mut self, colour: u32) {
+        if let Self::Layered { tunic, .. } = self {
+            *tunic = colour;
         }
     }
 }
@@ -127,6 +140,7 @@ pub struct AppearanceRules {
     pub hair: Vec<String>,
     pub skins: Vec<Tint>,
     pub hair_tints: Vec<Tint>,
+    /// Undyed cloth ([`UNDYED`]), then the clubs' colours.
     pub tunics: Vec<Tint>,
     /// The point the head and hair images turn around, in pixels of their 32 × 32 image:
     /// the neck.
@@ -138,6 +152,12 @@ pub struct AppearanceRules {
 }
 
 impl AppearanceRules {
+    /// The colours a club may have, as indices in `tunics`.
+    #[must_use]
+    pub fn club_colours(&self) -> std::ops::Range<u32> {
+        UNDYED + 1..u32::try_from(self.tunics.len()).unwrap_or(u32::MAX)
+    }
+
     /// The variant and the layers a fighter of the class `class_key` is drawn with: its
     /// class's own, or the common ones.
     #[must_use]

@@ -676,6 +676,7 @@ mod tests {
             name: crate::names::ClubName::default(),
             culture: "rome".into(),
             continent: Continent::Europe,
+            tunic: 1,
             profile: Profile::Cautious,
             money: 0,
             fighters,

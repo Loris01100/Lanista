@@ -1121,6 +1121,7 @@ title-quit = Quit
 new-continent = Continent
 new-culture = Culture
 new-name = Club name
+new-colour = Club colour
 new-wealth = Start with:
 game = Game
 main-menu = Main menu
