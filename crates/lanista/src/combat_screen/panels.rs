@@ -165,9 +165,10 @@ impl CombatScreen {
             egui::Id::new("popups"),
         ));
         let font = egui::FontId::proportional(POPUP_SIZE);
+        let line = ui.fonts(|fonts| fonts.row_height(&font));
         for (at, popup) in fight.shown_popups() {
             let screen = camera.world_to_screen(at) / points;
-            let pos = egui::pos2(screen.x, screen.y);
+            let pos = egui::pos2(screen.x, screen.y - popup.lift() * line);
             let color = match popup.tone {
                 Tone::Damage if fight.cast.club.contains(&popup.fighter) => CLUB_HURT,
                 Tone::Damage => theme::PARCHMENT,

@@ -31,7 +31,7 @@ pub(super) const SHEET_WIDE: f32 = PROFILE_WIDTH + WEEK_WIDTH + 380.0;
 /// Width of a fighter's stats column, its bars, names and values.
 const PROFILE_WIDTH: f32 = 400.0;
 /// Width of a fighter's week column.
-const WEEK_WIDTH: f32 = 480.0;
+pub(super) const WEEK_WIDTH: f32 = 480.0;
 /// Width of the gauges across the top of a fighter's page.
 const GAUGE_WIDTH: f32 = 100.0;
 /// Room a place's fee keeps on the right of its row.
@@ -67,12 +67,11 @@ pub(super) fn three_columns(
     ui.allocate_rect(all, egui::Sense::hover());
 }
 
-/// `add` drawn within `rect`, what overflows it cut.
+/// `add` drawn within `rect`, what overflows it cut, without widening the page.
 fn strip(ui: &mut egui::Ui, rect: egui::Rect, add: impl FnOnce(&mut egui::Ui)) {
-    ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
-        ui.set_clip_rect(rect.intersect(ui.clip_rect()));
-        add(ui);
-    });
+    let mut strip = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    strip.set_clip_rect(rect.intersect(ui.clip_rect()));
+    add(&mut strip);
 }
 
 /// A block `width` wide as high as the row, filled by `add` from its top.

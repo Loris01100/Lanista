@@ -1377,3 +1377,64 @@ fn every_view_is_drawn() {
     let likely = screen.likely.as_ref().and_then(|(_, l)| l.as_ref());
     assert!(likely.is_some_and(|(_, l)| !l.is_empty()));
 }
+
+/// Text on the newspaper's page is in ink, the strong one included.
+#[test]
+fn the_newspaper_is_written_in_ink() {
+    let ui = egui::Context::default();
+    crate::theme::apply(&ui);
+    let _ = ui.run(egui::RawInput::default(), |ui| {
+        egui::CentralPanel::default().show(ui, |ui| {
+            paper::parchment(ui, |ui| {
+                assert_eq!(ui.visuals().strong_text_color(), crate::theme::INK);
+                assert_eq!(ui.visuals().text_color(), crate::theme::INK);
+            });
+        });
+    });
+}
+
+/// The week column of a fighter's page keeps to its width, whatever the week, the
+/// language and the size of the text.
+#[test]
+fn the_week_column_keeps_to_its_width() {
+    let mut screen = screen(2);
+    screen.next_week();
+    let data = Rc::clone(&screen.data);
+    for (language, text) in [("fr", 100), ("en", 100), ("fr", 150), ("en", 150)] {
+        assert!(crate::lang::set_language(language));
+        let ui = egui::Context::default();
+        crate::theme::apply(&ui);
+        crate::theme::set_text_size(&ui, text);
+        for activity in [
+            Activity::Rest,
+            Activity::Train,
+            Activity::Fight(ColosseumId(0)),
+            Activity::Travel(Continent::Asia),
+        ] {
+            screen.decisions.plans[0].activity = activity;
+            let mut width = 0.0;
+            let _ = ui.run(egui::RawInput::default(), |ui| {
+                egui::CentralPanel::default().show(ui, |ui| {
+                    let size = egui::vec2(fighter_sheet::WEEK_WIDTH, 800.0);
+                    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+                    let mut column = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+                    let week = SheetWeek {
+                        i: 0,
+                        plan: screen.decisions.plans.get_mut(0),
+                        orders: screen.decisions.orders.get_mut(0),
+                        special: &[],
+                        likely: &mut screen.likely,
+                    };
+                    let f = &screen.state.fighters[0];
+                    week_panel(&mut column, f, week, None, &screen.state, &data);
+                    width = column.min_rect().width();
+                });
+            });
+            assert!(
+                width <= fighter_sheet::WEEK_WIDTH + 0.5,
+                "{language}, {text} %, {activity:?}: {width}"
+            );
+        }
+    }
+    assert!(crate::lang::set_language("fr"));
+}

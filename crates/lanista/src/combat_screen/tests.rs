@@ -514,7 +514,10 @@ fn a_hit_shows_its_damage_over_its_target_and_in_the_feed() {
         ]
     );
     let shown = screen.fight().shown_popups();
-    assert!(shown[1].0.y < shown[0].0.y, "stacked over the first");
+    assert!(
+        shown[1].1.lift() >= shown[0].1.lift() + 1.0,
+        "stacked over the first"
+    );
     let lines = screen.fight().feed(6);
     assert_eq!(
         lines,
@@ -530,6 +533,29 @@ fn a_hit_shows_its_damage_over_its_target_and_in_the_feed() {
     screen.skip();
     assert_eq!(screen.fight().feed(6)[2], "combattant 0 est mis K.-O.");
     assert_eq!(screen.fight().popups, Vec::new());
+}
+
+/// Whenever they come, two words over a fighter are a line apart at least.
+#[test]
+fn words_over_a_fighter_never_overlap() {
+    let mut stacked = 0;
+    for seed in 0..20 {
+        let mut screen = screen(seed);
+        while screen.fight().running() {
+            screen.advance(1.0 / 60.0);
+            let shown = screen.fight().shown_popups();
+            for (n, (_, a)) in shown.iter().enumerate() {
+                for (_, b) in &shown[..n] {
+                    if a.fighter == b.fighter {
+                        stacked += 1;
+                        let apart = (a.lift() - b.lift()).abs();
+                        assert!(apart > 0.98, "seed {seed}: {a:?} over {b:?}");
+                    }
+                }
+            }
+        }
+    }
+    assert!(stacked > 0, "no words stacked");
 }
 
 /// A stunned fighter tells how long it stays down, a bleeding part how long it bleeds.

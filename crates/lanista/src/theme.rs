@@ -237,6 +237,9 @@ fn icon_atlas(ui: &egui::Context) -> egui::TextureHandle {
     atlas
 }
 
+/// Size of the body text at 100 %, in points.
+pub const BODY_SIZE: f32 = 18.0;
+
 /// Sizes the text styles at `percent` of the theme's; texts drawn at a set size keep it.
 pub fn set_text_size(ui: &egui::Context, percent: u16) {
     let scale = f32::from(percent) / 100.0;
@@ -244,7 +247,7 @@ pub fn set_text_size(ui: &egui::Context, percent: u16) {
         // Valve asks for text of at least 9 px at 1280 × 800; aim well above.
         style.text_styles = [
             (TextStyle::Small, 14.0, FontFamily::Proportional),
-            (TextStyle::Body, 18.0, FontFamily::Proportional),
+            (TextStyle::Body, BODY_SIZE, FontFamily::Proportional),
             (TextStyle::Button, 18.0, FontFamily::Proportional),
             (TextStyle::Heading, 26.0, FontFamily::Name(DISPLAY.into())),
             (TextStyle::Monospace, 16.0, FontFamily::Monospace),

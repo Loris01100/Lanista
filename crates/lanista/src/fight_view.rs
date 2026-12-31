@@ -77,13 +77,11 @@ const OUT_SHADE: f32 = 0.75;
 pub const POPUP_SECONDS: f32 = 1.2;
 /// A hit's words wait for the impact frame of its cast: two frames of 0.06 s.
 const IMPACT_DELAY: f32 = 0.12;
-/// Words stacked over a fighter at once; the next one takes the lowest place again.
-const POPUP_ROWS: usize = 3;
-/// Where a word appears over a fighter's center, how far it rises in its life, and
-/// the gap between two stacked, in meters.
+/// Where a word appears over a fighter's center, in meters.
 const POPUP_START: f32 = 1.15;
-const POPUP_CLIMB: f32 = 0.6;
-const POPUP_GAP: f32 = 0.4;
+/// How far a word rises in its life, in lines of its text: whatever the zoom, two words
+/// a line apart do not overlap.
+const POPUP_CLIMB: f32 = 1.5;
 
 /// Seconds a fighter pulled or rushing takes to slide to where it already is in the
 /// fight, at fight speed: the move itself takes one tick, too short to be seen.
@@ -278,11 +276,27 @@ pub struct Popup {
     pub tone: Tone,
     /// Seconds since it appeared, at fight speed; below 0 until its hit's impact.
     pub age: f32,
-    /// Its place in the stack over the fighter, 0 the lowest.
-    row: usize,
+    /// The line it appears on over the fighter, 0 the lowest.
+    row: u16,
 }
 
 impl Popup {
+    /// How high it is over where words appear, in lines of its text.
+    #[must_use]
+    pub fn lift(&self) -> f32 {
+        POPUP_CLIMB * self.age / POPUP_SECONDS + f32::from(self.row)
+    }
+
+    /// Puts it on the lowest line where it overlaps none of `others`, now or later: all
+    /// rise at the same pace.
+    fn settle<'a>(&mut self, others: impl Iterator<Item = &'a Self> + Clone) {
+        let overlaps = |p: &Self| (p.lift() - self.lift()).abs() < 0.99;
+        if others.clone().any(overlaps) {
+            self.row += 1;
+            self.settle(others);
+        }
+    }
+
     /// How opaque it is: fully, then fading out over the last third of its life.
     #[must_use]
     pub fn fade(&self) -> f32 {
@@ -469,14 +483,15 @@ impl FightView {
                 }
             }
             if let Some((fighter, text, tone, delay)) = popup(event.kind) {
-                let row = self.popups.iter().filter(|p| p.fighter == fighter).count() % POPUP_ROWS;
-                self.popups.push(Popup {
+                let mut popup = Popup {
                     fighter,
                     text,
                     tone,
                     age: -delay,
-                    row,
-                });
+                    row: 0,
+                };
+                popup.settle(self.popups.iter().filter(|p| p.fighter == fighter));
+                self.popups.push(popup);
             }
         }
         self.seen_events = self.arena.log.len();
@@ -939,7 +954,7 @@ impl FightView {
     }
 
     /// The words over the fighters whose hit has landed, each with the point of the
-    /// world its text stands on: over its fighter, stacked, rising as it ages.
+    /// world it appears at, over its fighter; its text stands `Popup::lift` lines higher.
     #[must_use]
     pub fn shown_popups(&self) -> Vec<(Vec2, &Popup)> {
         let at = self.drawn_positions();
@@ -948,10 +963,7 @@ impl FightView {
             .filter(|p| p.age >= 0.0)
             .filter_map(|p| {
                 let place = index(p.fighter.0).and_then(|i| at.get(i))?;
-                #[expect(clippy::cast_precision_loss, reason = "three rows at most")]
-                let row = p.row as f32;
-                let rise = POPUP_START + POPUP_CLIMB * p.age / POPUP_SECONDS + POPUP_GAP * row;
-                Some((vec2(place.x, place.y - rise), p))
+                Some((vec2(place.x, place.y - POPUP_START), p))
             })
             .collect()
     }
